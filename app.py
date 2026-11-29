@@ -178,6 +178,9 @@ if "chart_period" not in st.session_state:
 if "show_walls" not in st.session_state:
     st.session_state["show_walls"] = True
 
+if "scale_to_walls" not in st.session_state:
+    st.session_state["scale_to_walls"] = False
+
 if "show_all_strikes" not in st.session_state:
     st.session_state["show_all_strikes"] = False
 
@@ -209,6 +212,20 @@ if "calc_refresh_nonce" not in st.session_state:
     st.session_state["calc_refresh_nonce"] = 0
 
 
+def _parse_birthday_str(b_str: str, symbol_seed: str) -> tuple[datetime, str]:
+    raw = str(b_str or "").strip()
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y%m%d"):
+        try:
+            dt_p = datetime.strptime(raw, fmt)
+            return dt_p, f"出生日 {dt_p.strftime('%Y-%m-%d')}"
+        except Exception:
+            continue
+    digest = hashlib.sha256(f"ISOLATED_BIRTHDAY::{symbol_seed}".encode("utf-8")).hexdigest()
+    day_offset = int(digest[:8], 16) % 14000
+    dt_fb = datetime(1985, 1, 1) + timedelta(days=day_offset)
+    return dt_fb, f"独立定盘出生日 {dt_fb.strftime('%Y-%m-%d')}"
+
+
 def _load_birthday_cache() -> dict[str, dict[str, str]]:
     if BIRTHDAY_CACHE_FILE.exists():
         try:
@@ -230,7 +247,7 @@ def _save_birthday_cache(cache: dict[str, dict[str, str]]) -> None:
         pass
 
 
-def _sync_snapshots_to_github(snap_data: dict[str, Any]) -> None:
+def _sync_snapshots_to_github(snap_data: dict[str, Any], force: bool = False) -> None:
     token = _get_secret_or_env("GITHUB_TOKEN")
     repo = _get_secret_or_env("GITHUB_REPO")
     gh_path = _get_secret_or_env("GITHUB_OI_SNAPSHOT_PATH") or "oi_daily_snapshots.json"
@@ -239,7 +256,7 @@ def _sync_snapshots_to_github(snap_data: dict[str, Any]) -> None:
 
     sync_guard_key = "_gh_last_sync_ts"
     now_ts = datetime.now().timestamp()
-    if now_ts - float(st.session_state.get(sync_guard_key, 0.0)) < 120.0:
+    if not force and (now_ts - float(st.session_state.get(sync_guard_key, 0.0)) < 120.0):
         return
 
     url = f"https://api.github.com/repos/{repo}/contents/{gh_path}"
@@ -292,7 +309,7 @@ def _load_oi_snapshots() -> dict[str, Any]:
     return {}
 
 
-def _save_oi_snapshots(snap_data: dict[str, Any]) -> None:
+def _save_oi_snapshots(snap_data: dict[str, Any], force_gh: bool = False) -> None:
     try:
         OI_SNAPSHOT_FILE.write_text(
             json.dumps(snap_data, ensure_ascii=False, indent=2),
@@ -300,7 +317,7 @@ def _save_oi_snapshots(snap_data: dict[str, Any]) -> None:
         )
     except Exception:
         pass
-    _sync_snapshots_to_github(snap_data)
+    _sync_snapshots_to_github(snap_data, force=force_gh)
 
 
 def _record_and_get_prev_day_matrix_oi(
@@ -556,7 +573,7 @@ def _parse_float_clean(val):
         return None
 
 
-# ==================== 1. STOCK & ANALYSIS ENGINE (LOCKED TO NASDAQ) ====================
+# ==================== 1. STOCK & ANALYSIS ENGINE (LOCKED TO NASDAQ + T212 OHLC) ====================
 
 def _build_nasdaq_headers() -> dict[str, str]:
     return {
@@ -643,6 +660,7 @@ def _query_nasdaq_stock_candles(symbol: str, days_back: int = 365) -> pd.DataFra
                 continue
             records = []
             for row in reversed(rows):
+                o_val = _parse_float_clean(row.get("open"))
                 c_val = _parse_float_clean(row.get("close"))
                 h_val = _parse_float_clean(row.get("high"))
                 l_val = _parse_float_clean(row.get("low"))
@@ -650,11 +668,16 @@ def _query_nasdaq_stock_candles(symbol: str, days_back: int = 365) -> pd.DataFra
                 if c_val is not None and d_str:
                     try:
                         dt_parsed = datetime.strptime(d_str, "%m/%d/%Y")
+                        c_f = float(c_val)
+                        o_f = float(o_val) if o_val is not None else c_f
+                        h_f = max(float(h_val) if h_val is not None else c_f, o_f, c_f)
+                        l_f = min(float(l_val) if l_val is not None else c_f, o_f, c_f)
                         records.append({
                             "Date": dt_parsed,
-                            "Close": float(c_val),
-                            "High": float(h_val) if h_val is not None else float(c_val),
-                            "Low": float(l_val) if l_val is not None else float(c_val),
+                            "Open": o_f,
+                            "High": h_f,
+                            "Low": l_f,
+                            "Close": c_f,
                         })
                     except Exception:
                         continue
@@ -789,6 +812,53 @@ def fetch_stock_metrics(symbol, live=True, refresh_nonce: int = 0):
     }
 
 
+def _ensure_ohlc_columns(df_in: pd.DataFrame, fallback_price: float) -> pd.DataFrame:
+    if df_in is None or df_in.empty:
+        return pd.DataFrame(columns=["Date", "Open", "High", "Low", "Close"])
+    out = df_in.copy()
+    out["Close"] = pd.to_numeric(out["Close"], errors="coerce")
+    out = out.dropna(subset=["Date", "Close"]).sort_values("Date").reset_index(drop=True)
+    if out.empty:
+        return pd.DataFrame(columns=["Date", "Open", "High", "Low", "Close"])
+
+    prev_close_s = out["Close"].shift(1).fillna(out["Close"].iloc[0])
+    if "Open" not in out.columns:
+        out["Open"] = prev_close_s
+    else:
+        out["Open"] = pd.to_numeric(out["Open"], errors="coerce").fillna(prev_close_s)
+
+    if "High" not in out.columns:
+        out["High"] = out[["Open", "Close"]].max(axis=1)
+    else:
+        out["High"] = pd.to_numeric(out["High"], errors="coerce").fillna(out[["Open", "Close"]].max(axis=1))
+        out["High"] = np.maximum(out["High"], out[["Open", "Close"]].max(axis=1))
+
+    if "Low" not in out.columns:
+        out["Low"] = out[["Open", "Close"]].min(axis=1)
+    else:
+        out["Low"] = pd.to_numeric(out["Low"], errors="coerce").fillna(out[["Open", "Close"]].min(axis=1))
+        out["Low"] = np.minimum(out["Low"], out[["Open", "Close"]].min(axis=1))
+
+    if fallback_price and fallback_price > 0:
+        last_c = float(out["Close"].iloc[-1])
+        if round(last_c, 2) != round(float(fallback_price), 2):
+            last_dt = pd.to_datetime(out["Date"].iloc[-1])
+            next_dt = last_dt + timedelta(days=1) if last_dt.hour == 0 else last_dt + timedelta(minutes=5)
+            fp = float(fallback_price)
+            out = pd.concat([
+                out,
+                pd.DataFrame([{
+                    "Date": next_dt,
+                    "Open": last_c,
+                    "High": max(last_c, fp),
+                    "Low": min(last_c, fp),
+                    "Close": fp,
+                }])
+            ], ignore_index=True)
+
+    return out[["Date", "Open", "High", "Low", "Close"]]
+
+
 @st.cache_data(ttl=45, show_spinner=False)
 def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     _ = refresh_nonce
@@ -796,16 +866,29 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     yfp = pmap.get(period_str, "6mo")
     days_back = {"1d": 5, "5d": 10, "1mo": 32, "3mo": 95, "6mo": 185, "1y": 365, "max": 1825}.get(yfp, 185)
 
+    # 1日 / 1星期 优先用分钟/小时级 OHLC K 线还原 Trading 212 盘中/周内蜡烛细节
+    if HAS_YF and yfp in ("1d", "5d"):
+        try:
+            tk = yf.Ticker(symbol)
+            interval_str = "5m" if yfp == "1d" else "1h"
+            hist = tk.history(period=yfp, interval=interval_str)
+            if hist is not None and not hist.empty and "Close" in hist.columns:
+                df_h = hist[[c for c in ["Open", "High", "Low", "Close"] if c in hist.columns]].dropna(subset=["Close"]).reset_index()
+                dt_col = df_h.columns[0]
+                df_h = df_h.rename(columns={dt_col: "Date"})
+                df_h["Date"] = pd.to_datetime(df_h["Date"]).dt.tz_localize(None)
+                res_df = _ensure_ohlc_columns(df_h, float(current_price or 0))
+                if not res_df.empty:
+                    return res_df
+        except Exception:
+            pass
+
     if yfp != "1d" and "." not in symbol:
         nq_df = _query_nasdaq_stock_candles(symbol, days_back=days_back)
         if not nq_df.empty:
-            df_out = nq_df[["Date", "Close"]].copy()
-            if current_price and current_price > 0 and round(float(df_out["Close"].iloc[-1]), 2) != round(float(current_price), 2):
-                df_out = pd.concat(
-                    [df_out, pd.DataFrame({"Date": [datetime.today()], "Close": [float(current_price)]})],
-                    ignore_index=True
-                )
-            return df_out
+            res_df = _ensure_ohlc_columns(nq_df, float(current_price or 0))
+            if not res_df.empty:
+                return res_df
 
     if HAS_YF:
         try:
@@ -813,19 +896,186 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
             interval_str = "5m" if yfp == "1d" else "1d"
             hist = tk.history(period=yfp, interval=interval_str)
             if hist is not None and not hist.empty and "Close" in hist.columns:
-                df_h = hist[["Close"]].dropna().reset_index()
+                df_h = hist[[c for c in ["Open", "High", "Low", "Close"] if c in hist.columns]].dropna(subset=["Close"]).reset_index()
                 dt_col = df_h.columns[0]
                 df_h = df_h.rename(columns={dt_col: "Date"})
                 df_h["Date"] = pd.to_datetime(df_h["Date"]).dt.tz_localize(None)
-                return df_h[["Date", "Close"]]
+                res_df = _ensure_ohlc_columns(df_h, float(current_price or 0))
+                if not res_df.empty:
+                    return res_df
         except Exception:
             pass
 
-    ndays = {"1d": 2, "5d": 7, "1mo": 21, "3mo": 63, "6mo": 120}.get(yfp, 250)
+    ndays = {"1d": 24, "5d": 35, "1mo": 21, "3mo": 63, "6mo": 120}.get(yfp, 250)
     np.random.seed(abs(hash(symbol + period_str)) % 10000)
-    dates = pd.date_range(end=datetime.today(), periods=ndays, freq="B")
-    prices = current_price * np.exp(np.cumsum(np.random.normal(0.0005, 0.015, size=len(dates))))
-    return pd.DataFrame({"Date": dates, "Close": prices * (current_price / prices[-1])})
+    freq_str = "15min" if yfp == "1d" else ("1h" if yfp == "5d" else "B")
+    dates = pd.date_range(end=datetime.today(), periods=ndays, freq=freq_str)
+    base_p = float(current_price or 150.0)
+    rets = np.random.normal(0.0005, 0.012, size=len(dates))
+    closes = base_p * np.exp(np.cumsum(rets))
+    closes = closes * (base_p / closes[-1])
+    opens = np.concatenate([[closes[0] * 0.998], closes[:-1]])
+    highs = np.maximum(opens, closes) * (1.0 + np.abs(np.random.normal(0.003, 0.002, size=len(dates))))
+    lows = np.minimum(opens, closes) * (1.0 - np.abs(np.random.normal(0.003, 0.002, size=len(dates))))
+    return pd.DataFrame({"Date": dates, "Open": opens, "High": highs, "Low": lows, "Close": closes})
+
+
+def _build_t212_candlestick_fig(
+    symbol: str,
+    period_str: str,
+    hdf: pd.DataFrame,
+    current_price: float,
+    call_wall_series: pd.Series | None = None,
+    put_wall_series: pd.Series | None = None,
+    wall_source_tag: str = "",
+    scale_to_walls: bool = False,
+) -> go.Figure:
+    """严格还原 Trading 212 走势图表格式（红绿 K 线 + 右侧纵轴 + 蓝色现价线与标牌 + 可选期权墙）。"""
+    df_c = _ensure_ohlc_columns(hdf, float(current_price or 0))
+    if df_c.empty:
+        cp = float(current_price or 100.0)
+        df_c = pd.DataFrame([{
+            "Date": datetime.today(),
+            "Open": cp,
+            "High": cp * 1.002,
+            "Low": cp * 0.998,
+            "Close": cp,
+        }])
+
+    is_uk_ticker = str(symbol).upper().strip().endswith(".L")
+    is_intraday = period_str in ("1日", "1星期")
+
+    rangebreaks: list[dict[str, Any]] = [dict(bounds=["sat", "mon"])]
+    if is_intraday:
+        # 剔除休市时段空白，让分时/小时 K 线像 Trading 212 一样紧凑
+        if is_uk_ticker:
+            rangebreaks.append(dict(bounds=[16.5, 8.0], pattern="hour"))
+        else:
+            rangebreaks.append(dict(bounds=[16.0, 9.5], pattern="hour"))
+
+    fig = go.Figure()
+
+    # Trading 212 经典红绿 K 线（#00B06B 绿涨 / #FF4D4F 红跌）
+    fig.add_trace(
+        go.Candlestick(
+            x=df_c["Date"],
+            open=df_c["Open"],
+            high=df_c["High"],
+            low=df_c["Low"],
+            close=df_c["Close"],
+            increasing=dict(line=dict(color="#00B06B", width=1.1), fillcolor="#00B06B"),
+            decreasing=dict(line=dict(color="#FF4D4F", width=1.1), fillcolor="#FF4D4F"),
+            whiskerwidth=0.45,
+            name=symbol,
+            showlegend=False,
+        )
+    )
+
+    c_min = float(df_c["Low"].min())
+    c_max = float(df_c["High"].max())
+
+    if call_wall_series is not None and put_wall_series is not None and len(call_wall_series) > 0 and len(put_wall_series) > 0:
+        latest_call_val = float(call_wall_series.iloc[-1])
+        latest_put_val = float(put_wall_series.iloc[-1])
+        last_dt = df_c["Date"].iloc[-1]
+
+        fig.add_trace(
+            go.Scatter(
+                x=df_c["Date"],
+                y=call_wall_series,
+                mode="lines",
+                name=f"CALL Wall: {latest_call_val:.2f}",
+                line=dict(color="#00B06B", width=1.4, dash="dot"),
+                showlegend=False,
+            )
+        )
+        fig.add_annotation(
+            x=last_dt,
+            y=latest_call_val,
+            text=f" CALL Wall ({wall_source_tag}): {latest_call_val:.2f} ",
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            font=dict(color="#00B06B", size=11.5, family="sans-serif"),
+        )
+
+        fig.add_trace(
+            go.Scatter(
+                x=df_c["Date"],
+                y=put_wall_series,
+                mode="lines",
+                name=f"PUT Wall: {latest_put_val:.2f}",
+                line=dict(color="#FF4D4F", width=1.4, dash="dot"),
+                showlegend=False,
+            )
+        )
+        fig.add_annotation(
+            x=last_dt,
+            y=latest_put_val,
+            text=f" PUT Wall ({wall_source_tag}): {latest_put_val:.2f} ",
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            font=dict(color="#FF4D4F", size=11.5, family="sans-serif"),
+        )
+
+        if scale_to_walls:
+            c_min = min(c_min, float(put_wall_series.min()))
+            c_max = max(c_max, float(call_wall_series.max()))
+
+    # Trading 212 标志性蓝色现价贯穿线 + 右侧高亮价格框
+    fig.add_hline(
+        y=current_price,
+        line_color="#00A6EB",
+        line_width=1.2,
+    )
+    fig.add_annotation(
+        x=1.0,
+        y=current_price,
+        xref="paper",
+        yref="y",
+        text=f"<b>{current_price:.2f}</b>",
+        showarrow=False,
+        xanchor="left",
+        yanchor="middle",
+        bgcolor="#00A6EB",
+        font=dict(color="#ffffff", size=11.5, family="sans-serif"),
+        borderpad=3,
+    )
+
+    span = (c_max - c_min) if c_max != c_min else max(abs(current_price) * 0.015, 0.5)
+    pad = span * 0.12
+    y_min = c_min - pad
+    y_max = c_max + pad
+    right_margin = 165 if (call_wall_series is not None and put_wall_series is not None) else 72
+
+    fig.update_layout(
+        template="plotly_white",
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        xaxis_rangeslider_visible=False,
+        height=390,
+        font=dict(size=12, color="#9CA3AF", family="sans-serif"),
+        margin=dict(l=8, r=right_margin, t=10, b=10),
+        showlegend=False,
+        hovermode="x unified",
+    )
+    fig.update_xaxes(
+        showgrid=False,
+        showticklabels=not is_intraday,
+        tickfont=dict(size=10.5, color="#9CA3AF"),
+        linecolor="#F3F4F6",
+        rangebreaks=rangebreaks,
+    )
+    fig.update_yaxes(
+        side="right",
+        showgrid=True,
+        gridcolor="#F3F4F6",
+        tickfont=dict(size=10.5, color="#9CA3AF"),
+        zeroline=False,
+        range=[y_min, y_max],
+    )
+    return fig
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -1486,6 +1736,7 @@ def _style_wall_count_cell(cur_val: int, ref_val: int | None, is_baseline_col: b
 
 
 def build_handwritten_style_oi_table_html(symbol: str, spot: float, prev_spot: float | None = None) -> str:
+    _ = prev_spot
     clean_sym = str(symbol or "").upper().strip()
     today = datetime.today()
     today_date = today.date()
@@ -2194,20 +2445,6 @@ def _month_ganzhi(year: int, month: int) -> tuple[str, str]:
     return m_gan, m_zhi
 
 
-def _parse_birthday_str(b_str: str, symbol_seed: str) -> tuple[datetime, str]:
-    raw = str(b_str or "").strip()
-    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y%m%d"):
-        try:
-            dt_p = datetime.strptime(raw, fmt)
-            return dt_p, f"出生日 {dt_p.strftime('%Y-%m-%d')}"
-        except Exception:
-            continue
-    digest = hashlib.sha256(f"ISOLATED_BIRTHDAY::{symbol_seed}".encode("utf-8")).hexdigest()
-    day_offset = int(digest[:8], 16) % 14000
-    dt_fb = datetime(1985, 1, 1) + timedelta(days=day_offset)
-    return dt_fb, f"独立定盘出生日 {dt_fb.strftime('%Y-%m-%d')}"
-
-
 def _date_to_day_ganzhi(dt_obj: datetime) -> tuple[str, str]:
     y, m, d = dt_obj.year, dt_obj.month, dt_obj.day
     a = (14 - m) // 12
@@ -2315,6 +2552,7 @@ def _build_ticker_isolated_12m_payload(
     cdf: pd.DataFrame | None = None,
     pdf: pd.DataFrame | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    _ = (m_data, cdf, pdf)
     now = ref_dt or datetime.today()
     natal = step1_resolve_individual_stock_fundamentals(symbol, custom_date=custom_date, ref_dt=now)
     ns = _get_ticker_private_namespace(natal["symbol"])
@@ -2702,7 +2940,7 @@ def render_12m_cycle_block_above_options(
 
 # ==================== TOP BAR & NAVIGATION ====================
 
-active_natal = step1_resolve_individual_stock_fundamentals(st.session_state.selected_ticker)
+step1_resolve_individual_stock_fundamentals(st.session_state.selected_ticker)
 
 top_bar_html = "<div class='top-bar'><div class='brand-title'>CAPITAL QUANT v2</div><div class='live-badge'>Auto-Sync Every 3m (180s) | " + datetime.now().strftime('%b %d, %Y %H:%M:%S') + " | 10D OI Monitor</div></div>"
 st.markdown(top_bar_html, unsafe_allow_html=True)
@@ -2844,7 +3082,7 @@ elif st.session_state.page == "Stock Analysis":
 
     col_c, col_l = st.columns([2.5, 1.1])
     with col_c:
-        card_title_html = "<div class='card-header'>" + sym + " — " + m.get('name', sym) + " | Price Chart (" + m.get('src', '') + ")</div>"
+        card_title_html = "<div class='card-header'>" + sym + " — " + m.get('name', sym) + " | Trading 212 Chart (" + m.get('src', '') + ")</div>"
         st.markdown(card_title_html, unsafe_allow_html=True)
 
         active_p = st.session_state.chart_period
@@ -2853,17 +3091,22 @@ elif st.session_state.page == "Stock Analysis":
         style_overrides = "<style>"
         for p in periods:
             if p == active_p:
-                style_overrides += f"div[data-testid='stButton'] > button[kind='secondary']:has(p:contains('{p}')) {{ background: linear-gradient(180deg, #facc15, #eab308) !important; color: #000 !important; border: 1px solid #fef08a !important; font-weight: 900 !important; }}"
+                style_overrides += (
+                    f"div[data-testid='stButton'] > button[aria-label='{p}'] {{ "
+                    "background: linear-gradient(180deg, #facc15, #eab308) !important; "
+                    "color: #000 !important; border: 1px solid #fef08a !important; font-weight: 900 !important; }}"
+                )
         style_overrides += "</style>"
         st.markdown(style_overrides, unsafe_allow_html=True)
 
-        p_cols = st.columns(len(periods) + 1)
+        p_cols = st.columns(len(periods) + 2)
         for i, p in enumerate(periods):
             if p_cols[i].button(p, use_container_width=True, key="p_" + p):
                 st.session_state.chart_period = p
                 st.rerun()
 
-        st.session_state.show_walls = p_cols[-1].toggle("真实期权墙 (Wall)", value=st.session_state.show_walls)
+        st.session_state.show_walls = p_cols[-2].toggle("期权墙", value=st.session_state.show_walls)
+        st.session_state.scale_to_walls = p_cols[-1].toggle("缩放含墙", value=st.session_state.scale_to_walls)
 
         hdf = fetch_history_df(sym, st.session_state.chart_period, cur_price, refresh_nonce=nonce)
 
@@ -2873,79 +3116,31 @@ elif st.session_state.page == "Stock Analysis":
             _, opt_cdf, opt_pdf = fetch_real_option_chain_for_date(sym, spot=cur_price)
             _, real_call_wall, _, real_put_wall = extract_top3_walls(opt_cdf, opt_pdf, cur_price)
 
-        if st.session_state.show_walls:
+        call_wall_series = None
+        put_wall_series = None
+        wall_source_tag = ""
+        if st.session_state.show_walls and not hdf.empty:
             if real_call_wall is not None and real_put_wall is not None:
                 call_wall_series = pd.Series([float(real_call_wall)] * len(hdf), index=hdf.index)
                 put_wall_series = pd.Series([float(real_put_wall)] * len(hdf), index=hdf.index)
                 wall_source_tag = "多源真实期权墙"
             else:
-                rolling_mid = hdf['Close'].rolling(window=5, min_periods=1).mean()
+                rolling_mid = hdf["Close"].rolling(window=5, min_periods=1).mean()
                 call_wall_series = rolling_mid * 1.07
                 put_wall_series = rolling_mid * 0.93
                 wall_source_tag = "均线±7%参考"
-            c_min = min(hdf["Close"].min(), put_wall_series.min())
-            c_max = max(hdf["Close"].max(), call_wall_series.max())
-        else:
-            call_wall_series = None
-            put_wall_series = None
-            wall_source_tag = ""
-            c_min = hdf["Close"].min()
-            c_max = hdf["Close"].max()
 
-        margin = (c_max - c_min) * 0.08 if c_max != c_min else c_min * 0.01
-        y_min = c_min - margin
-        y_max = c_max + margin
-
-        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#0284c7", width=2.5), showlegend=False))
-
-        if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
-            latest_call_val = float(call_wall_series.iloc[-1])
-            latest_put_val = float(put_wall_series.iloc[-1])
-
-            fig.add_trace(go.Scatter(
-                x=hdf["Date"], y=call_wall_series, mode='lines',
-                name=f"CALL Wall: ${latest_call_val:.2f}",
-                line=dict(color='#16a34a', width=2, dash='dash')
-            ))
-            fig.add_annotation(
-                x=hdf["Date"].iloc[-1], y=latest_call_val,
-                text=f" 🟢 CALL Wall ({wall_source_tag}): ${latest_call_val:.2f} ",
-                showarrow=False, xanchor="left", yanchor="middle",
-                font=dict(color="#16a34a", size=12, family="sans-serif")
-            )
-
-            fig.add_trace(go.Scatter(
-                x=hdf["Date"], y=put_wall_series, mode='lines',
-                name=f"PUT Wall: ${latest_put_val:.2f}",
-                line=dict(color='#dc2626', width=2, dash='dash'),
-                fill='tonexty', fillcolor='rgba(22, 163, 74, 0.04)'
-            ))
-            fig.add_annotation(
-                x=hdf["Date"].iloc[-1], y=latest_put_val,
-                text=f" 🔴 PUT Wall ({wall_source_tag}): ${latest_put_val:.2f} ",
-                showarrow=False, xanchor="left", yanchor="middle",
-                font=dict(color="#dc2626", size=12, family="sans-serif")
-            )
-
-        fig.add_hline(
-            y=cur_price,
-            line_dash="dash",
-            line_color="#64748b",
-            line_width=2,
-            annotation_text=f" {cur_price:.2f} ",
-            annotation_position="right",
-            annotation_font=dict(color="#fff", size=14),
-            annotation_bgcolor="#334155"
+        fig = _build_t212_candlestick_fig(
+            symbol=sym,
+            period_str=st.session_state.chart_period,
+            hdf=hdf,
+            current_price=cur_price,
+            call_wall_series=call_wall_series,
+            put_wall_series=put_wall_series,
+            wall_source_tag=wall_source_tag,
+            scale_to_walls=st.session_state.scale_to_walls,
         )
-
-        fig.update_layout(
-            template="plotly_white", paper_bgcolor="#fff", plot_bgcolor="#fff",
-            xaxis_rangeslider_visible=False, height=390,
-            font=dict(size=15, color="#1e293b"),
-            margin=dict(l=10, r=175, t=10, b=10), showlegend=False
-        )
-        fig.update_yaxes(side="right", gridcolor="#e2e8f0", range=[y_min, y_max])
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, use_container_width=True)
 
     with col_l:
         st.markdown("<div class='card-header'>PRICE LEVEL LADDER</div>", unsafe_allow_html=True)
