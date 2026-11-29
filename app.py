@@ -307,10 +307,6 @@ def _record_and_get_prev_day_matrix_oi(
     symbol: str,
     today_exp_strikes: dict[str, dict[str, dict[str, int]]],
 ) -> tuple[dict[str, dict[str, dict[str, int]]], str]:
-    """
-    按日期持久化保存每个到期日(exp_key)下各行权价的真实 Call/Put OI，
-    并返回前一个已存档交易日同到期日同价位的 OI 映射，用于计算准确的日增减。
-    """
     clean_sym = str(symbol or "").upper().strip()
     today_str = datetime.today().strftime("%Y-%m-%d")
 
@@ -1253,7 +1249,6 @@ def _score_wall_strength(df: pd.DataFrame, delta_days: int = 3) -> pd.DataFrame:
     _ = delta_days
     out = df.copy()
     oi_s = pd.to_numeric(out.get("openInterest", 0), errors="coerce").fillna(0.0)
-    # 统一使用真实未平仓合约数 OI 作为墙体强度与展示数量，避免混乘成交量造成对比错位
     out["wall_power"] = oi_s
     return out
 
@@ -1368,7 +1363,6 @@ def pull_and_filter_real_expirations_locally(symbol: str, spot: float, max_cols:
     chosen_days = _build_company_real_day_keys(all_days, today, max_cols=max_cols)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
-    # 先构建当天各到期日全链的真实 OI 快照，并与前一日快照同到期日同价位做对比
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
     for d_key in chosen_days:
         rec = combined_by_day.get(d_key, {})
@@ -2440,7 +2434,7 @@ def _build_ticker_isolated_12m_payload(
             "action_label": action_label,
             "override_key": override_key,
             "upper_x": f"{col_tag}<br>{str(y_num)[2:]}年{y_num}-{m_num:02d} ({m_gan}{m_zhi}·{month_elem_str})<br><b>{stage}</b>",
-            "lower_x": f"{y_num}年-{m_num:02d}-{m_gan}{m_zhi}-{macro_bg['stage'].split('·')[-1]}<br><b>-{flow_label}</b>",
+            "lower_x": f"{y_num}年-{m_num:02d}<br>{m_gan}{m_zhi}·{macro_bg['stage'].split('·')[-1]}<br><b>-{flow_label}</b>",
         })
 
     alerts: list[str] = []
@@ -2632,11 +2626,11 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=315,
-        margin=dict(l=20, r=16, t=50, b=62),
+        height=345,
+        margin=dict(l=20, r=16, t=50, b=82),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
     )
-    fig_upper.update_xaxes(tickfont=dict(size=10.5, color="#0f172a"))
+    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=10, color="#0f172a"))
     fig_upper.update_yaxes(range=[0, 108], title="相对能量 / 利潤指数 (0-100)", gridcolor="#e2e8f0")
     st.plotly_chart(fig_upper, use_container_width=True)
 
@@ -2692,11 +2686,11 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=290,
-        margin=dict(l=20, r=16, t=44, b=72),
+        height=320,
+        margin=dict(l=20, r=16, t=44, b=88),
         showlegend=False,
     )
-    fig_lower.update_xaxes(tickfont=dict(size=10.5, color="#0f172a"))
+    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=10, color="#0f172a"))
     fig_lower.update_yaxes(range=[-24, 24], title="资金进出场幅度", gridcolor="#e2e8f0")
     st.plotly_chart(fig_lower, use_container_width=True)
 
