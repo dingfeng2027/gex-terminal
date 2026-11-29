@@ -2401,6 +2401,7 @@ def _build_ticker_isolated_12m_payload(
 
         flow_label = s_flow["flow_label"]
         flow_arrow_txt = s_flow["arrow_badge"]
+        yy_short = str(y_num)[2:]
 
         rows.append({
             "col_idx": col_idx,
@@ -2433,8 +2434,8 @@ def _build_ticker_isolated_12m_payload(
             "flow_tone": flow_tone,
             "action_label": action_label,
             "override_key": override_key,
-            "upper_x": f"{col_tag}<br>{str(y_num)[2:]}年{y_num}-{m_num:02d} ({m_gan}{m_zhi}·{month_elem_str})<br><b>{stage}</b>",
-            "lower_x": f"{y_num}年-{m_num:02d}<br>{m_gan}{m_zhi}·{macro_bg['stage'].split('·')[-1]}<br><b>-{flow_label}</b>",
+            "upper_x": f"{col_tag}<br>{m_num:02d}/{yy_short}（{m_gan}{m_zhi}-{month_elem_str}）<br><b>{stage}</b>",
+            "lower_x": f"{m_num:02d}/{yy_short}<br>{m_gan}{m_zhi}·{macro_bg['stage'].split('·')[-1]}<br><b>-{flow_label}</b>",
         })
 
     alerts: list[str] = []
@@ -2588,7 +2589,7 @@ def render_12m_cycle_block_above_options(
         name=f"红线：{symbol} [属{meta['element']}] 综合能量线",
         text=[f"{v:.0f}" for v in red_y],
         textposition=red_text_pos,
-        textfont=dict(size=12, color="#b91c1c"),
+        textfont=dict(size=13, color="#b91c1c"),
         line=dict(color="#ef4444", width=3.0),
         marker=dict(size=8.5, color="#ef4444", line=dict(color="#ffffff", width=1.2)),
         hovertemplate=upper_hover,
@@ -2600,7 +2601,7 @@ def render_12m_cycle_block_above_options(
         name="绿线：实体外卖店利潤模型 (实/现金流)",
         text=[f"{v:.0f}" for v in green_y],
         textposition=green_text_pos,
-        textfont=dict(size=12, color="#15803d"),
+        textfont=dict(size=13, color="#15803d"),
         line=dict(color="#16a34a", width=3.0),
         marker=dict(size=8.5, color="#16a34a", line=dict(color="#ffffff", width=1.2)),
         hovertemplate="%{x}<br>绿线(实体外卖店): %{y:.1f}<extra></extra>",
@@ -2617,7 +2618,7 @@ def render_12m_cycle_block_above_options(
                 text="⚡提早~15天",
                 showarrow=False,
                 yanchor="top",
-                font=dict(size=10, color="#b45309"),
+                font=dict(size=11, color="#b45309"),
                 bgcolor="rgba(254, 243, 199, 0.94)",
             )
 
@@ -2626,11 +2627,11 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=345,
-        margin=dict(l=20, r=16, t=50, b=82),
+        height=370,
+        margin=dict(l=20, r=16, t=50, b=98),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
     )
-    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=10, color="#0f172a"))
+    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=13.5, color="#0f172a"))
     fig_upper.update_yaxes(range=[0, 108], title="相对能量 / 利潤指数 (0-100)", gridcolor="#e2e8f0")
     st.plotly_chart(fig_upper, use_container_width=True)
 
@@ -2670,7 +2671,7 @@ def render_12m_cycle_block_above_options(
             ),
             text=[lower_labels[idx_r]],
             textposition="top center" if is_in else "bottom center",
-            textfont=dict(size=10.5, color=col_hex),
+            textfont=dict(size=11, color=col_hex),
             hovertemplate=lower_hover[idx_r],
             showlegend=False,
         ))
@@ -2686,11 +2687,11 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=320,
-        margin=dict(l=20, r=16, t=44, b=88),
+        height=345,
+        margin=dict(l=20, r=16, t=44, b=98),
         showlegend=False,
     )
-    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=10, color="#0f172a"))
+    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=13.5, color="#0f172a"))
     fig_lower.update_yaxes(range=[-24, 24], title="资金进出场幅度", gridcolor="#e2e8f0")
     st.plotly_chart(fig_lower, use_container_width=True)
 
