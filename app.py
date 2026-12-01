@@ -351,63 +351,6 @@ def _record_and_get_prev_day_matrix_oi(
     return prev_day_map, prev_date_str
 
 
-def _record_10d_wall_oi_snapshot(
-    symbol: str,
-    d_key: str,
-    call_strike: float | None,
-    call_oi: int,
-    put_strike: float | None,
-    put_oi: int,
-    spot: float,
-    strike_oi_map: dict[float, dict[str, int]] | None = None,
-) -> list[dict[str, Any]]:
-    clean_sym = str(symbol or "").upper().strip()
-    today_str = datetime.today().strftime("%Y-%m-%d")
-
-    disk_snaps = _load_oi_snapshots()
-    hist_root = disk_snaps.setdefault("_10d_wall_history", {})
-    sym_hist: list[dict[str, Any]] = list(hist_root.get(clean_sym, []))
-
-    mem_hist_root = st.session_state.setdefault("_10d_wall_history_mem", {})
-    mem_hist: list[dict[str, Any]] = list(mem_hist_root.get(clean_sym, []))
-
-    merged_by_date: dict[str, dict[str, Any]] = {}
-    for item in sym_hist + mem_hist:
-        dt_k = str(item.get("date", "")).strip()
-        if dt_k:
-            merged_by_date[dt_k] = item
-
-    strikes_serializable: dict[str, dict[str, int]] = {}
-    if strike_oi_map:
-        for k_f, pair_d in strike_oi_map.items():
-            strikes_serializable[f"{float(k_f):g}"] = {
-                "c": int(pair_d.get("c", 0)),
-                "p": int(pair_d.get("p", 0)),
-            }
-
-    cur_rec = {
-        "date": today_str,
-        "exp_key": d_key,
-        "spot": round(float(spot), 2),
-        "call_strike": float(call_strike) if call_strike is not None else None,
-        "call_oi": int(call_oi),
-        "put_strike": float(put_strike) if put_strike is not None else None,
-        "put_oi": int(put_oi),
-        "strikes": strikes_serializable,
-        "updated_at": datetime.now().strftime("%H:%M:%S"),
-    }
-    merged_by_date[today_str] = cur_rec
-
-    cutoff_date = (datetime.today().date() - timedelta(days=9)).strftime("%Y-%m-%d")
-    valid_dates = sorted([k for k in merged_by_date.keys() if k >= cutoff_date])[-10:]
-    trimmed_list = [merged_by_date[k] for k in valid_dates]
-
-    hist_root[clean_sym] = trimmed_list
-    mem_hist_root[clean_sym] = trimmed_list
-    _save_oi_snapshots(disk_snaps)
-    return trimmed_list
-
-
 def _ts_or_str_to_ymd(val: Any) -> str | None:
     if val is None:
         return None
@@ -1364,52 +1307,121 @@ def _weekday_cn(dt_obj: datetime) -> str:
     return ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"][dt_obj.weekday()]
 
 
-def _prev_n_trading_days(base_date, count: int = 3) -> list:
-    res = []
-    cur = base_date - timedelta(days=1)
-    while len(res) < count:
-        if cur.weekday() < 5:
-            res.append(cur)
-        cur -= timedelta(days=1)
-    return list(reversed(res))
+def _fmt_exp_diff_badge(diff_val: int | None) -> str:
+    if diff_val is None:
+        return ""
+    if diff_val > 0:
+        return f"<span style='color:#15803d; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
+    if diff_val < 0:
+        return f"<span style='color:#b91c1c; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
+    return "<span style='color:#64748b; font-weight:800; font-size:12px;'>(+0)</span>"
 
 
-def _next_n_trading_days(base_date, count: int = 4) -> list:
-    res = []
-    cur = base_date + timedelta(days=1)
-    while len(res) < count:
-        if cur.weekday() < 5:
-            res.append(cur)
-        cur += timedelta(days=1)
-    return res
+def _recent_3_trading_days_and_today(symbol: str, spot: float) -> list[dict[str, Any]]:
+    """
+    获取“过去 3 个股票交易日 + 今天单天”共 4 天的数据：
+    - 过去 3 个股票交易日：填真实历史收盘价（折线连线用），期权墙相关留空 '—'
+    - 今天单天：填今天现价 spot（折线连线用），期权墙相关留空 '—'
+    """
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
+    today_date = datetime.today().date()
+    past_pairs: list[tuple[datetime, float | None]] = []
+
+    if hdf is not None and not hdf.empty and "Date" in hdf.columns and "Close" in hdf.columns:
+        df_s = hdf.copy()
+        df_s["Date"] = pd.to_datetime(df_s["Date"]).dt.tz_localize(None)
+        df_s = df_s.sort_values("Date")
+        df_s["d_only"] = df_s["Date"].dt.date
+        past_df = df_s[df_s["d_only"] < today_date]
+        for _, r in past_df.tail(3).iterrows():
+            dt_obj = datetime(r["d_only"].year, r["d_only"].month, r["d_only"].day)
+            px_v = _parse_float_clean(r["Close"])
+            past_pairs.append((dt_obj, round(float(px_v), 2) if px_v is not None and px_v > 0 else None))
+
+    if len(past_pairs) < 3:
+        existing_dates = {p[0].date() for p in past_pairs}
+        cursor = today_date - timedelta(days=1)
+        fb_list: list[tuple[datetime, float | None]] = []
+        while len(fb_list) + len(past_pairs) < 3:
+            if cursor.weekday() < 5 and cursor not in existing_dates:
+                fb_list.append((datetime(cursor.year, cursor.month, cursor.day), None))
+            cursor -= timedelta(days=1)
+        fb_list.reverse()
+        past_pairs = fb_list + past_pairs
+
+    out_cols: list[dict[str, Any]] = []
+    for dt_p, px_p in past_pairs[-3:]:
+        wd_cn = _weekday_cn(dt_p)
+        px_lbl = f"收 {px_p:.2f}" if px_p is not None else "历史交易日"
+        out_cols.append({
+            "col_kind": "past_3d",
+            "day_key": dt_p.strftime("%Y-%m-%d"),
+            "date": dt_p,
+            "date_str": dt_p.strftime("%d/%m"),
+            "exp_label": f"前3日·{wd_cn}",
+            "call_wall_px_label": px_lbl,
+            "put_wall_px_label": "—",
+            "is_nearest": False,
+            "is_today": False,
+            "delta": (dt_p.date() - today_date).days,
+            "has_chain": False,
+            "c_top": [],
+            "p_bot": [],
+            "call_wall": None,
+            "max_pain": None,
+            "spot": px_p if px_p is not None else spot,
+            "put_wall": None,
+        })
+
+    dt_today = datetime(today_date.year, today_date.month, today_date.day)
+    out_cols.append({
+        "col_kind": "today_1d",
+        "day_key": today_date.strftime("%Y-%m-%d"),
+        "date": dt_today,
+        "date_str": dt_today.strftime("%d/%m"),
+        "exp_label": f"今天·{_weekday_cn(dt_today)}",
+        "call_wall_px_label": f"今 {spot:.2f}",
+        "put_wall_px_label": "—",
+        "is_nearest": False,
+        "is_today": True,
+        "delta": 0,
+        "has_chain": False,
+        "c_top": [],
+        "p_bot": [],
+        "call_wall": None,
+        "max_pain": None,
+        "spot": spot,
+        "put_wall": None,
+    })
+
+    return out_cols
 
 
-def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
+def pull_and_filter_3d_1d_4exp(
+    symbol: str,
+    spot: float,
+    n_future_exp: int = 4,
+) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
+    """
+    上方图表数据源：
+    - 前 4 列：过去 3 个股票交易日 + 今天单天
+    - 后 4 列：未来 4 个真实期权到期日
+    """
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    df_hist = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
-    hist_close_map: dict[str, float] = {}
-    if df_hist is not None and not df_hist.empty and "Date" in df_hist.columns and "Close" in df_hist.columns:
-        for _, hr in df_hist.iterrows():
-            try:
-                dk = pd.to_datetime(hr["Date"]).strftime("%Y-%m-%d")
-                cv = _parse_float_clean(hr["Close"])
-                if cv is not None and cv > 0:
-                    hist_close_map[dk] = round(float(cv), 2)
-            except Exception:
-                continue
-    hist_close_map[today_date.strftime("%Y-%m-%d")] = round(float(spot), 2)
+    future_exps = sorted([
+        d for d in all_days
+        if d in combined_by_day and datetime.strptime(d, "%Y-%m-%d").date() >= today_date
+    ])[:n_future_exp]
+    if len(future_exps) < n_future_exp:
+        extra_exps = [d for d in sorted(combined_by_day.keys()) if d not in future_exps][: (n_future_exp - len(future_exps))]
+        future_exps = sorted(future_exps + extra_exps)[:n_future_exp]
 
-    past_3 = _prev_n_trading_days(today_date, 3)
-    future_4 = _next_n_trading_days(today_date, 4)
-    eight_trading_dates = past_3 + [today_date] + future_4
-
-    sorted_valid_exps = sorted([d for d in all_days if d in combined_by_day])
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
-    for d_key in sorted_valid_exps[:10]:
+    for d_key in future_exps:
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
         col_pdf = rec.get("pdf", pd.DataFrame())
@@ -1426,69 +1438,28 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
 
     prev_day_map, prev_date_str = _record_and_get_prev_day_matrix_oi(symbol, today_exp_strikes)
 
-    def _find_matching_exp(t_date_str: str) -> str | None:
-        if t_date_str in combined_by_day:
-            return t_date_str
-        for exp_d in sorted_valid_exps:
-            if exp_d >= t_date_str:
-                return exp_d
-        return sorted_valid_exps[-1] if sorted_valid_exps else None
-
-    cols_data: list[dict[str, Any]] = []
+    cols_data: list[dict[str, Any]] = _recent_3_trading_days_and_today(symbol, spot)
     has_any_real_data = False
-    last_known_hist_px = spot
 
-    for t_date in eight_trading_dates:
-        d_key = t_date.strftime("%Y-%m-%d")
-        dt = datetime(t_date.year, t_date.month, t_date.day)
+    for idx_exp, d_key in enumerate(future_exps):
+        exp_date = datetime.strptime(d_key, "%Y-%m-%d").date()
+        dt = datetime(exp_date.year, exp_date.month, exp_date.day)
         wd_cn = _weekday_cn(dt)
-        delta_days = (t_date - today_date).days
-        is_past = delta_days < 0
-        is_today = delta_days == 0
+        delta_days = (exp_date - today_date).days
+        is_nearest = (idx_exp == 0)
 
-        if is_past:
-            hist_px = hist_close_map.get(d_key)
-            if hist_px is None:
-                earlier_keys = sorted([k for k in hist_close_map.keys() if k <= d_key])
-                hist_px = hist_close_map[earlier_keys[-1]] if earlier_keys else last_known_hist_px
-            last_known_hist_px = hist_px
-
-            cols_data.append({
-                "day_key": d_key,
-                "date": dt,
-                "date_str": dt.strftime("%d/%m"),
-                "exp_label": wd_cn,
-                "call_wall_px_label": "—",
-                "put_wall_px_label": "—",
-                "is_today": False,
-                "is_past": True,
-                "delta": delta_days,
-                "has_chain": False,
-                "c_top": [],
-                "p_bot": [],
-                "call_wall": None,
-                "max_pain": None,
-                "spot": hist_px,
-                "put_wall": None,
-            })
-            continue
-
-        matched_exp = _find_matching_exp(d_key)
-        rec = combined_by_day.get(matched_exp, {}) if matched_exp else {}
+        rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
         col_pdf = rec.get("pdf", pd.DataFrame())
         has_chain = _is_valid_chain_pair(col_cdf, col_pdf)
         if has_chain:
             has_any_real_data = True
 
-        prev_exp_rec = prev_day_map.get(matched_exp, {}) if (prev_day_map and matched_exp) else {}
+        prev_exp_rec = prev_day_map.get(d_key, {}) if prev_day_map else {}
         prev_c_dict: dict[str, int] = prev_exp_rec.get("c", {}) if isinstance(prev_exp_rec, dict) else {}
         prev_p_dict: dict[str, int] = prev_exp_rec.get("p", {}) if isinstance(prev_exp_rec, dict) else {}
 
-        if is_today:
-            exp_label = f"今天·{wd_cn}"
-        else:
-            exp_label = f"到期·{wd_cn}" if matched_exp == d_key else f"参考({matched_exp[5:].replace('-', '/')})·{wd_cn}"
+        exp_label = "今日到期" if delta_days == 0 else f"剩{max(0, delta_days)}天·{wd_cn}"
 
         if has_chain:
             c_top_list, call_wall_val, p_bot_list, put_wall_val = extract_top3_walls(
@@ -1529,390 +1500,423 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
             put_wall_px_label = "—"
 
         cols_data.append({
+            "col_kind": "future_exp",
             "day_key": d_key,
             "date": dt,
             "date_str": dt.strftime("%d/%m"),
             "exp_label": exp_label,
             "call_wall_px_label": call_wall_px_label,
             "put_wall_px_label": put_wall_px_label,
-            "is_today": is_today,
-            "is_past": False,
+            "is_nearest": is_nearest,
+            "is_today": False,
             "delta": delta_days,
             "has_chain": has_chain,
             "c_top": c_top_with_diff,
             "p_bot": p_bot_with_diff,
             "call_wall": call_wall_val,
             "max_pain": raw_mp,
-            "spot": spot if is_today else None,
+            "spot": spot,
             "put_wall": put_wall_val,
         })
 
     return cols_data, has_any_real_data, live_count, status_msg, cache_time, agg_walls, prev_date_str
 
 
-def _style_wall_count_cell(cur_val: int, ref_val: int | None, is_baseline_col: bool = False) -> tuple[str, str]:
-    if is_baseline_col:
-        return "#0f172a", "#fef08a"
-    if ref_val is None or ref_val <= 0:
-        return "#0f172a", "#fef9c3"
-    diff = cur_val - ref_val
-    pct = (diff / ref_val) * 100.0
-    if abs(pct) < 0.5 or diff == 0:
-        return "#ca8a04", "#fef9c3"
-    if diff > 0:
-        return "#15803d", "#dcfce7"
-    return "#b91c1c", "#fee2e2"
+def _render_matrix_style_html(
+    symbol: str,
+    spot: float,
+    cols_data: list[dict[str, Any]],
+    agg_walls: dict[str, Any],
+    status_msg: str,
+    cache_time: str,
+    prev_date_str: str,
+    title_prefix: str,
+    left_top_title: str,
+    left_bot_title: str,
+    info_note: str,
+) -> str:
+    """统一渲染“真实期权到期日多空墙矩阵”视觉格式（顶部表头 + 上3档 Call + 中间折线绘图区 + 下3档 Put + 底部表头）。"""
+    layout_cols = max(1, len(cols_data))
 
+    all_vals = []
+    for c in cols_data:
+        for v in [c["call_wall"], c["max_pain"], c["spot"], c["put_wall"]]:
+            if v is not None:
+                all_vals.append(v)
+    if not all_vals:
+        all_vals = [spot * 0.95, spot, spot * 1.05]
 
-def build_handwritten_style_oi_table_html(symbol: str, spot: float, prev_spot: float | None = None) -> str:
-    _ = prev_spot
-    clean_sym = str(symbol or "").upper().strip()
-    today = datetime.today()
-    today_date = today.date()
+    v_min = min(all_vals)
+    v_max = max(all_vals)
+    v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
+    y_low = v_min - v_span * 0.16
+    y_high = v_max + v_span * 0.16
 
-    past_10_dates: list[str] = [
-        (today_date - timedelta(days=9 - i)).strftime("%Y-%m-%d")
-        for i in range(10)
-    ]
+    col_w = 160
+    left_axis_w = 98
+    total_chart_w = layout_cols * col_w
+    header_h = 54
+    top3_h = 102
+    svg_h = 250
+    bot3_h = 102
+    footer_h = 48
 
-    all_days, combined_by_day, _, status_msg, cache_time = _collect_multi_source_options(clean_sym)
-    nearest_exp_key = all_days[0] if all_days else today_date.strftime("%Y-%m-%d")
-    nearest_rec = combined_by_day.get(nearest_exp_key, {})
-    first_cdf = nearest_rec.get("cdf", pd.DataFrame())
-    first_pdf = nearest_rec.get("pdf", pd.DataFrame())
+    def val_to_y(v):
+        ratio = (v - y_low) / (y_high - y_low)
+        return round(svg_h - (ratio * (svg_h - 36) + 18), 1)
 
-    c_oi_today: dict[float, int] = {}
-    if first_cdf is not None and not first_cdf.empty and "strike" in first_cdf.columns:
-        for _, r in first_cdf.iterrows():
-            c_oi_today[float(r["strike"])] = int(_parse_float_clean(r.get("openInterest")) or 0)
+    svg_elements = ""
+    y_ticks_html = ""
+    for t_i in range(6):
+        tick_val = y_low + (y_high - y_low) * (t_i / 5)
+        ty = val_to_y(tick_val)
+        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='4,4' />"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 10}px; right:6px; font-size:13.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
 
-    p_oi_today: dict[float, int] = {}
-    if first_pdf is not None and not first_pdf.empty and "strike" in first_pdf.columns:
-        for _, r in first_pdf.iterrows():
-            p_oi_today[float(r["strike"])] = int(_parse_float_clean(r.get("openInterest")) or 0)
+    spot_y = val_to_y(spot)
+    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#0f172a' stroke-width='2.2' stroke-dasharray='6,4' />"
 
-    c_top_list, main_call_wall, p_bot_list, main_put_wall = extract_top3_walls(first_cdf, first_pdf, spot, delta_days=0)
-    main_c_oi = int(c_oi_today.get(float(main_call_wall), 0)) if main_call_wall is not None else 0
-    main_p_oi = int(p_oi_today.get(float(main_put_wall), 0)) if main_put_wall is not None else 0
+    for idx in range(layout_cols):
+        x_left = idx * col_w
+        c_item = cols_data[idx] if idx < len(cols_data) else {}
+        if c_item.get("is_today"):
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(59, 130, 246, 0.12)' />"
+        elif c_item.get("col_kind") == "past_3d":
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
+        elif c_item.get("is_nearest"):
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
+        svg_elements += f"<line x1='{x_left + col_w}' y1='0' x2='{x_left + col_w}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' />"
 
-    strike_pair_map: dict[float, dict[str, int]] = {}
-    all_k_set = set(c_oi_today.keys()) | set(p_oi_today.keys())
-    for k_f in all_k_set:
-        strike_pair_map[k_f] = {"c": int(c_oi_today.get(k_f, 0)), "p": int(p_oi_today.get(k_f, 0))}
+    pts_price, pts_call, pts_mp, pts_put = [], [], [], []
+    for idx, c in enumerate(cols_data):
+        cx = round(idx * col_w + col_w / 2, 1)
+        if c.get("col_kind") in ("past_3d", "today_1d") and c.get("spot") is not None:
+            pts_price.append((cx, val_to_y(c["spot"]), c["spot"]))
+        if c["call_wall"] is not None:
+            pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
+        if c["max_pain"] is not None:
+            pts_mp.append((cx, val_to_y(c["max_pain"]), c["max_pain"]))
+        if c["put_wall"] is not None:
+            pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
 
-    hist_10d = _record_10d_wall_oi_snapshot(
-        symbol=clean_sym,
-        d_key=nearest_exp_key,
-        call_strike=main_call_wall,
-        call_oi=main_c_oi,
-        put_strike=main_put_wall,
-        put_oi=main_p_oi,
-        spot=spot,
-        strike_oi_map=strike_pair_map,
-    )
-    snap_by_date: dict[str, dict[str, Any]] = {
-        str(item.get("date", "")): item for item in hist_10d if item.get("date")
-    }
+    def draw_polyline(pts, color, width=2.8, dash=""):
+        if len(pts) < 2:
+            return ""
+        p_str = " ".join([f"{x},{y}" for x, y, _ in pts])
+        dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
+        return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    hist_close_by_date: dict[str, float] = {}
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    df_h_1m = fetch_history_df(clean_sym, "1个月", spot, refresh_nonce=nonce)
-    if df_h_1m is not None and not df_h_1m.empty and "Date" in df_h_1m.columns and "Close" in df_h_1m.columns:
-        for _, hr in df_h_1m.iterrows():
-            try:
-                dk = pd.to_datetime(hr["Date"]).strftime("%Y-%m-%d")
-                cv = _parse_float_clean(hr["Close"])
-                if cv is not None and cv > 0:
-                    hist_close_by_date[dk] = round(float(cv), 2)
-            except Exception:
-                continue
-    hist_close_by_date[today_date.strftime("%Y-%m-%d")] = round(float(spot), 2)
+    svg_elements += draw_polyline(pts_price, "#0f172a", 3.0)
+    svg_elements += draw_polyline(pts_call, "#16a34a", 3.0)
+    svg_elements += draw_polyline(pts_put, "#dc2626", 3.0)
+    svg_elements += draw_polyline(pts_mp, "#2563eb", 2.4, "4,3")
 
-    prev_snap = hist_10d[-2] if len(hist_10d) >= 2 else None
-    prev_c_oi = int(prev_snap.get("call_oi", 0)) if prev_snap else 0
-    prev_p_oi = int(prev_snap.get("put_oi", 0)) if prev_snap else 0
-
-    c_diff = main_c_oi - prev_c_oi if prev_snap and prev_c_oi > 0 else 0
-    p_diff = main_p_oi - prev_p_oi if prev_snap and prev_p_oi > 0 else 0
-
-    c_monitor_color = "#15803d" if c_diff > 0 else ("#b91c1c" if c_diff < 0 else "#0f172a")
-    p_monitor_color = "#15803d" if p_diff > 0 else ("#b91c1c" if p_diff < 0 else "#0f172a")
-
-    c_trend_txt = f"Call Wall({main_call_wall:g}) 数量: {main_c_oi:,} ({c_diff:+,})" if main_call_wall is not None else "Call Wall: —"
-    p_trend_txt = f"Put Wall({main_put_wall:g}) 数量: {main_p_oi:,} ({p_diff:+,})" if main_put_wall is not None else "Put Wall: —"
-
-    up_strikes = [float(k) for k, _ in c_top_list]
-    if len(up_strikes) < 3:
-        avail_c = sorted([k for k in c_oi_today.keys() if k > spot])
-        for k in avail_c:
-            if k not in up_strikes:
-                up_strikes.append(k)
-            if len(up_strikes) >= 3:
-                break
-        up_strikes = sorted(up_strikes, reverse=True)[:3]
-
-    dn_strikes: list[float] = []
-    if main_put_wall is not None:
-        dn_strikes.append(float(main_put_wall))
-    for k, _ in p_bot_list:
-        fk = float(k)
-        if fk < spot and fk not in dn_strikes:
-            dn_strikes.append(fk)
-    if len(dn_strikes) < 3:
-        avail_p = sorted([k for k in p_oi_today.keys() if k < spot], reverse=True)
-        for k in avail_p:
-            if k not in dn_strikes:
-                dn_strikes.append(k)
-            if len(dn_strikes) >= 3:
-                break
-    dn_strikes = sorted(dn_strikes, reverse=True)[:3]
-
-    day_cols: list[dict[str, Any]] = []
-    for idx_d, d_str in enumerate(past_10_dates):
-        dt_obj = datetime.strptime(d_str, "%Y-%m-%d")
-        dm_label = dt_obj.strftime("%d/%m")
-        is_today_col = (idx_d == 9)
-        col_title = f"{dm_label} (今天)" if is_today_col else dm_label
-        snap_rec = snap_by_date.get(d_str)
-
-        c_day_map: dict[float, int] = {}
-        p_day_map: dict[float, int] = {}
-        if snap_rec and isinstance(snap_rec.get("strikes"), dict):
-            for k_s, pair_d in snap_rec["strikes"].items():
-                kf = _parse_float_clean(k_s)
-                if kf is not None:
-                    c_day_map[kf] = int(pair_d.get("c", 0))
-                    p_day_map[kf] = int(pair_d.get("p", 0))
-
-        px_val: float | None = hist_close_by_date.get(d_str)
-        if px_val is None and snap_rec and snap_rec.get("spot") is not None:
-            px_val = float(snap_rec["spot"])
-
-        day_cols.append({
-            "date": d_str,
-            "col_title": col_title,
-            "is_today": is_today_col,
-            "has_snap": snap_rec is not None,
-            "c_map": c_day_map,
-            "p_map": p_day_map,
-            "spot_px": px_val,
-        })
-
-    prev_day_col = day_cols[8] if day_cols[8]["has_snap"] else None
-    today_day_col = day_cols[9]
-
-    def _build_side_rows(
-        strikes_list: list[float],
-        labels_list: list[str],
-        is_put_side: bool,
-    ) -> tuple[list[dict[str, Any]], list[int], int]:
-        built: list[dict[str, Any]] = []
-        col_sums: list[int] = [0] * 10
-        side_today_delta_sum = 0
-
-        for idx_s in range(3):
-            lbl = labels_list[idx_s]
-            k_val = strikes_list[idx_s] if idx_s < len(strikes_list) else None
-            if k_val is not None:
-                day_cells: list[dict[str, str]] = []
-                prev_val: int | None = None
-                for d_idx in range(10):
-                    col_obj = day_cols[d_idx]
-                    if not col_obj["has_snap"]:
-                        day_cells.append({"txt": "—", "fg": "#64748b", "bg": "#f8fafc"})
-                        continue
-
-                    oi_d = col_obj["p_map"] if is_put_side else col_obj["c_map"]
-                    val_i = int(oi_d.get(k_val, 0))
-                    col_sums[d_idx] += val_i
-
-                    is_last = col_obj.get("is_today", False)
-                    fg_c, bg_c = _style_wall_count_cell(val_i, prev_val, is_baseline_col=is_last)
-                    day_cells.append({
-                        "txt": f"{val_i:,}",
-                        "fg": fg_c,
-                        "bg": bg_c,
-                    })
-                    prev_val = val_i
-
-                if today_day_col["has_snap"] and prev_day_col is not None:
-                    now_oi = int((today_day_col["p_map"] if is_put_side else today_day_col["c_map"]).get(k_val, 0))
-                    old_oi = int((prev_day_col["p_map"] if is_put_side else prev_day_col["c_map"]).get(k_val, 0))
-                    delta_oi = now_oi - old_oi
-                    side_today_delta_sum += delta_oi
-                    if delta_oi > 0:
-                        d_cell = {"txt": f"{delta_oi:+,}", "fg": "#15803d", "bg": "#dcfce7"}
-                    elif delta_oi < 0:
-                        d_cell = {"txt": f"{delta_oi:+,}", "fg": "#b91c1c", "bg": "#fee2e2"}
-                    else:
-                        d_cell = {"txt": "+0", "fg": "#ca8a04", "bg": "#fef9c3"}
-                else:
-                    d_cell = {"txt": "—", "fg": "#64748b", "bg": "#f8fafc"}
-
-                built.append({
-                    "label": lbl,
-                    "strike_txt": f"{k_val:g}",
-                    "cells": day_cells,
-                    "delta_cell": d_cell,
-                })
-            else:
-                built.append({
-                    "label": lbl,
-                    "strike_txt": "—",
-                    "cells": [{"txt": "—", "fg": "#64748b", "bg": "#f8fafc"} for _ in range(10)],
-                    "delta_cell": {"txt": "—", "fg": "#64748b", "bg": "#f8fafc"},
-                })
-        return built, col_sums, side_today_delta_sum
-
-    up_rows, up_col_sums, up_6d_delta = _build_side_rows(up_strikes, ["上3档", "上2档", "上1档"], is_put_side=False)
-    dn_rows, dn_col_sums, dn_6d_delta = _build_side_rows(dn_strikes, ["下1档", "下2档", "下3档"], is_put_side=True)
-
-    net_diff_cells: list[dict[str, str]] = []
-    prev_net_val: int | None = None
-    for d_idx in range(10):
-        col_obj = day_cols[d_idx]
-        if not col_obj["has_snap"]:
-            net_diff_cells.append({"txt": "—", "fg": "#64748b", "bg": "#f8fafc"})
-            continue
-        net_now = int(up_col_sums[d_idx] - dn_col_sums[d_idx])
-        if col_obj.get("is_today"):
-            fg_n, bg_n = "#0f172a", "#fef08a"
-        elif prev_net_val is not None:
-            delta_net = net_now - prev_net_val
-            if delta_net > 0:
-                fg_n, bg_n = "#15803d", "#dcfce7"
-            elif delta_net < 0:
-                fg_n, bg_n = "#b91c1c", "#fee2e2"
-            else:
-                fg_n, bg_n = "#ca8a04", "#fef9c3"
-        else:
-            fg_n, bg_n = "#0f172a", "#f8fafc"
-        net_diff_cells.append({"txt": f"{net_now:+,}", "fg": fg_n, "bg": bg_n})
-        prev_net_val = net_now
-
-    if today_day_col["has_snap"] and prev_day_col is not None:
-        total_6档_net_chg = int(up_6d_delta - dn_6d_delta)
-        if total_6档_net_chg > 0:
-            total_delta_cell = {"txt": f"总 {total_6档_net_chg:+,}", "fg": "#15803d", "bg": "#dcfce7"}
-        elif total_6档_net_chg < 0:
-            total_delta_cell = {"txt": f"总 {total_6档_net_chg:+,}", "fg": "#b91c1c", "bg": "#fee2e2"}
-        else:
-            total_delta_cell = {"txt": "总 +0", "fg": "#ca8a04", "bg": "#fef9c3"}
-    else:
-        total_delta_cell = {"txt": "总 —", "fg": "#64748b", "bg": "#f8fafc"}
+    for px_c, py_c, p_val in pts_price:
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='#0f172a' stroke='#fff' stroke-width='1.2' />"
+        svg_elements += f"<text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='13.5' font-weight='900' fill='#0f172a'>{p_val:.2f}</text>"
+    for cx, cy, val in pts_call:
+        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='#16a34a' stroke='#fff' stroke-width='1.2' />"
+        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14' font-weight='900' fill='#15803d'>{val:g}</text>"
+    for px, py, pval in pts_put:
+        svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='#dc2626' stroke='#fff' stroke-width='1.2' />"
+        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
+    for mx, my, mval in pts_mp:
+        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='#2563eb' />"
+        svg_elements += f"<text x='{mx}' y='{my - 8}' text-anchor='middle' font-size='13' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
-    today_dm = today.strftime("%d/%m")
-    hist_days_cnt = len(hist_10d)
+    status_badge = f"{status_msg}{cache_tag}"
+    agg_c_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("call_walls", [])]) or "—"
+    agg_p_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("put_walls", [])]) or "—"
+    _ = prev_date_str
 
-    def _render_data_tr(r_obj: dict[str, Any]) -> str:
-        tds = "".join([
-            f"<td style='border:1px solid #334155; padding:5px 3px; font-weight:900; color:{c['fg']}; background:{c['bg']}; text-align:center; font-size:13px;'>{c['txt']}</td>"
-            for c in r_obj["cells"]
-        ])
-        dc = r_obj["delta_cell"]
-        delta_td = f"<td style='border:1px solid #334155; border-left:2px solid #1e293b; padding:5px 3px; font-weight:900; color:{dc['fg']}; background:{dc['bg']}; text-align:center; font-size:13px;'>{dc['txt']}</td>"
-        return f"""
-        <tr>
-            <td style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; background:#f8fafc; text-align:center; font-size:13px;">{r_obj['label']}</td>
-            <td style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; background:#ffffff; text-align:center; font-size:13px;">{r_obj['strike_txt']}</td>
-            {tds}
-            {delta_td}
-        </tr>
-        """
+    cols_html = ""
+    if not cols_data:
+        cols_html = f"<div style='flex:1; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
+    else:
+        for c in cols_data:
+            is_today_col = bool(c.get("is_today"))
+            is_past_col = (c.get("col_kind") == "past_3d")
+            if is_today_col:
+                bg_col = "background:#dbeafe;"
+                bg_cell = "background:rgba(219,234,254,0.25);"
+            elif is_past_col:
+                bg_col = "background:#f1f5f9;"
+                bg_cell = "background:#f8fafc;"
+            elif c.get("is_nearest"):
+                bg_col = "background:#fef08a;"
+                bg_cell = "background:rgba(254,240,138,0.25);"
+            else:
+                bg_col = ""
+                bg_cell = "background:#ffffff;"
 
-    up_html = "".join([_render_data_tr(x) for x in up_rows])
-    dn_html = "".join([_render_data_tr(x) for x in dn_rows])
+            if not c["has_chain"]:
+                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+            else:
+                row_h = top3_h // 3
+                c_rows_html = ""
+                if c["c_top"]:
+                    for k_val, oi_val, diff_val in c["c_top"]:
+                        is_max_c = (k_val == c["call_wall"])
+                        hi_style = "background:#dcfce7; font-weight:900; color:#14532d;" if is_max_c else "font-weight:800; color:#0f172a;"
+                        diff_badge = _fmt_exp_diff_badge(diff_val)
+                        c_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+                else:
+                    c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
 
-    ths_parts: list[str] = []
-    for c_obj in day_cols:
-        bg_th = "#fef08a" if c_obj.get("is_today") else "#f1f5f9"
-        ths_parts.append(
-            f"<th style='border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; text-align:center; font-size:12.5px; background:{bg_th};'>{c_obj['col_title']}</th>"
-        )
-    ths_parts.append(
-        "<th style='border:1px solid #334155; border-left:2px solid #1e293b; padding:5px 3px; font-weight:900; color:#0f172a; text-align:center; font-size:12.5px; background:#dbeafe;'>今日增减</th>"
-    )
-    ths_html = "".join(ths_parts)
+                p_rows_html = ""
+                if c["p_bot"]:
+                    for k_val, oi_val, diff_val in c["p_bot"]:
+                        is_max_p = (k_val == c["put_wall"])
+                        hi_style = "background:#fee2e2; font-weight:900; color:#7f1d1d;" if is_max_p else "font-weight:800; color:#0f172a;"
+                        diff_badge = _fmt_exp_diff_badge(diff_val)
+                        p_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+                else:
+                    p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
 
-    spot_tds_parts: list[str] = []
-    for c_obj in day_cols:
-        bg_s = "#fde047" if c_obj.get("is_today") else "#fef9c3"
-        px_txt = f"{c_obj['spot_px']:.2f}" if c_obj["spot_px"] is not None else "—"
-        spot_tds_parts.append(
-            f"<td style='border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; text-align:center; font-size:13px; background:{bg_s};'>{px_txt}</td>"
-        )
-    spot_tds_parts.append(
-        "<td style='border:1px solid #334155; border-left:2px solid #1e293b; padding:5px 3px; font-weight:800; color:#475569; text-align:center; font-size:12.5px; background:#fef9c3;'>上下6档</td>"
-    )
-    spot_tds_html = "".join(spot_tds_parts)
+            top_sub_color = "#1d4ed8" if is_today_col else ("#334155" if is_past_col else "#15803d")
+            bot_sub_color = "#94a3b8" if (is_today_col or is_past_col) else "#b91c1c"
 
-    net_tds_parts = [
-        f"<td style='border:1px solid #334155; padding:5px 3px; font-weight:900; color:{nc['fg']}; background:{nc['bg']}; text-align:center; font-size:13px;'>{nc['txt']}</td>"
-        for nc in net_diff_cells
-    ]
-    net_tds_parts.append(
-        f"<td style='border:1px solid #334155; border-left:2px solid #1e293b; padding:5px 3px; font-weight:900; color:{total_delta_cell['fg']}; background:{total_delta_cell['bg']}; text-align:center; font-size:13px;'>{total_delta_cell['txt']}</td>"
-    )
-    net_tds_html = "".join(net_tds_parts)
+            cols_html += f"""
+                <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
+                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
+                        <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11px;">{c['exp_label']}</span></span>
+                        <span style="font-size:12px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
+                    </div>
+                    <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
+                    <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
+                    <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
+                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
+                        <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
+                        <span style="font-size:12px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
+                    </div>
+                </div>
+            """
 
-    html = f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; margin:0; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:2px solid #1e293b;">
+    total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
+    svg_top_in_grid = header_h + top3_h
+
+    return f"""
+    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #cbd5e1;">
             <div style="font-size:15px; font-weight:900; color:#0f172a;">
-                📝 {today_dm} {clean_sym} 过去10天期权墙数量轨迹 + 右侧上下6档增减汇总 · {status_msg}{cache_tag}
+                {title_prefix} ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 6px; border-radius:4px;">${spot:.2f}</span>)
             </div>
             <div style="display:flex; gap:12px; font-size:12.5px; font-weight:900;">
-                <span style="color:#15803d;">■ 增多 → 绿色</span>
-                <span style="color:#b91c1c;">■ 减少 → 红色</span>
-                <span style="color:#ca8a04;">■ 持平/基准 → 黄/黑</span>
+                <span style="color:#0f172a;">━━ 股价/现价</span>
+                <span style="color:#16a34a;">━━ Call Wall</span>
+                <span style="color:#2563eb;">╌╌ Max Pain</span>
+                <span style="color:#dc2626;">━━ Put Wall</span>
+                <span style="color:#15803d;">(+增绿)</span>
+                <span style="color:#b91c1c;">(-减红)</span>
             </div>
         </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:5px; font-size:12.5px; font-weight:800; display:flex; justify-content:space-between;">
-            <span>过去10天快照已沉淀: <b>{hist_days_cnt}/10 天</b>（右侧“今日增减”逐档对比前一日快照并汇总上下6档）</span>
-            <span style="color:{c_monitor_color};">{c_trend_txt}</span>
-            <span style="color:{p_monitor_color};">{p_trend_txt}</span>
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:6px; font-size:12.5px; font-weight:800; display:flex; justify-content:space-between;">
+            <span style="color:#15803d;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
+            <span>{info_note}</span>
+            <span style="color:#b91c1c;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
         </div>
 
-        <table style="width:100%; border-collapse:collapse; table-layout:fixed; border:2px solid #1e293b; font-size:13px;">
-            <thead>
-                <tr style="background:#f1f5f9; border-bottom:2px solid #1e293b;">
-                    <th style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; text-align:center; width:64px;">期权</th>
-                    <th style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; text-align:center; width:64px;">价位</th>
-                    {ths_html}
-                </tr>
-            </thead>
-            <tbody>
-                {up_html}
-                <tr style="background:#fef9c3; border-top:2px solid #1e293b; border-bottom:2px solid #1e293b;">
-                    <td style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; background:#fef08a; text-align:center;">当天价</td>
-                    <td style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; background:#fef08a; text-align:center;">{spot:.2f}</td>
-                    {spot_tds_html}
-                </tr>
-                {dn_html}
-                <tr style="border-top:2px solid #1e293b; background:#f8fafc;">
-                    <td style="border:1px solid #334155; padding:5px 3px; font-weight:900; color:#0f172a; background:#e2e8f0; text-align:center;">净多空差</td>
-                    <td style="border:1px solid #334155; padding:5px 3px; font-weight:800; color:#334155; background:#f1f5f9; text-align:center;">C-P</td>
-                    {net_tds_html}
-                </tr>
-            </tbody>
-        </table>
+        <div style="position:relative; display:flex; width:100%; height:{total_inner_h}px;">
+            <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid #1e293b; display:flex; flex-direction:column; box-sizing:border-box;">
+                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
+                    <span>{left_top_title}</span>
+                    <span style="font-size:11px; font-weight:800; color:#15803d;">股价/Call Wall</span>
+                </div>
+                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
+                    <span>上3档 Call</span>
+                    <span style="font-size:11px; font-weight:800;">主力阻力</span>
+                </div>
+                <div style="height:{svg_h}px; position:relative; border-bottom:2px solid #1e293b; background:#ffffff; box-sizing:border-box;">
+                    {y_ticks_html}
+                </div>
+                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
+                    <span>下3档 Put</span>
+                    <span style="font-size:11px; font-weight:800;">主力支撑</span>
+                </div>
+                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
+                    <span>{left_bot_title}</span>
+                    <span style="font-size:11px; font-weight:800; color:#b91c1c;">Put Wall</span>
+                </div>
+            </div>
+
+            <div style="position:relative; display:flex; flex:1; min-width:0;">
+                {cols_html}
+                <div style="position:absolute; top:{svg_top_in_grid}px; left:0; width:100%; height:{svg_h}px; pointer-events:none;">
+                    <svg width="{total_chart_w}" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" preserveAspectRatio="none" style="width:100%; height:100%;" xmlns="http://www.w3.org/2000/svg">
+                        {svg_elements}
+                    </svg>
+                </div>
+            </div>
+        </div>
     </div>
     """
-    return html
 
 
-def _fmt_exp_diff_badge(diff_val: int | None) -> str:
-    if diff_val is None:
-        return ""
-    if diff_val > 0:
-        return f"<span style='color:#15803d; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
-    if diff_val < 0:
-        return f"<span style='color:#b91c1c; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
-    return "<span style='color:#64748b; font-weight:800; font-size:12px;'>(+0)</span>"
+def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> str:
+    """
+    位于“真实期权到期日”图表正上方的图表：
+    过去 3 个股票交易日 + 今天单天（共4天） + 未来 4 个期权到期日（共4期） = 8列，
+    格式与下方的“真实期权到期日”图表完全一致。
+    """
+    cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
+        symbol, spot, n_future_exp=4
+    )
+    info_note = (
+        f"前4列：过去3个股票交易日+今天单天；后4列：未来4个期权到期日（前日对比:{prev_date_str}）"
+        if prev_date_str
+        else "前4列：过去3个股票交易日+今天单天；后4列：未来4个期权到期日"
+    )
+    return _render_matrix_style_html(
+        symbol=symbol,
+        spot=spot,
+        cols_data=cols_data,
+        agg_walls=agg_walls,
+        status_msg=status_msg,
+        cache_time=cache_time,
+        prev_date_str=prev_date_str,
+        title_prefix=f"📈 {symbol} 过去3交易日+今天(4天) & 未来4期权到期日矩阵",
+        left_top_title="4天+4到期",
+        left_bot_title="日/到期轴",
+        info_note=info_note,
+    )
 
 
-# ==================== 3. 虚实双向套利五行生克引擎 & 九运九紫离火双轨 ====================
+def pull_and_filter_real_expirations(symbol: str, spot: float, max_cols: int = 8) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
+    """下方“真实期权到期日”图表数据源：按期权链真实到期日逐列排列。"""
+    today_date = datetime.today().date()
+    all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
+    agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
+
+    sorted_valid_exps = sorted([d for d in all_days if d in combined_by_day])[:max_cols]
+    today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
+    for d_key in sorted_valid_exps:
+        rec = combined_by_day.get(d_key, {})
+        col_cdf = rec.get("cdf", pd.DataFrame())
+        col_pdf = rec.get("pdf", pd.DataFrame())
+        if _is_valid_chain_pair(col_cdf, col_pdf):
+            c_dict: dict[str, int] = {}
+            p_dict: dict[str, int] = {}
+            for _, r_c in col_cdf.iterrows():
+                k_s = f"{float(r_c['strike']):g}"
+                c_dict[k_s] = int(_parse_float_clean(r_c.get("openInterest")) or 0)
+            for _, r_p in col_pdf.iterrows():
+                k_s = f"{float(r_p['strike']):g}"
+                p_dict[k_s] = int(_parse_float_clean(r_p.get("openInterest")) or 0)
+            today_exp_strikes[d_key] = {"c": c_dict, "p": p_dict}
+
+    prev_day_map, prev_date_str = _record_and_get_prev_day_matrix_oi(symbol, today_exp_strikes)
+
+    cols_data: list[dict[str, Any]] = []
+    has_any_real_data = False
+
+    for idx_exp, d_key in enumerate(sorted_valid_exps):
+        exp_date = datetime.strptime(d_key, "%Y-%m-%d").date()
+        dt = datetime(exp_date.year, exp_date.month, exp_date.day)
+        wd_cn = _weekday_cn(dt)
+        delta_days = (exp_date - today_date).days
+        is_nearest = (idx_exp == 0)
+
+        rec = combined_by_day.get(d_key, {})
+        col_cdf = rec.get("cdf", pd.DataFrame())
+        col_pdf = rec.get("pdf", pd.DataFrame())
+        has_chain = _is_valid_chain_pair(col_cdf, col_pdf)
+        if has_chain:
+            has_any_real_data = True
+
+        prev_exp_rec = prev_day_map.get(d_key, {}) if prev_day_map else {}
+        prev_c_dict: dict[str, int] = prev_exp_rec.get("c", {}) if isinstance(prev_exp_rec, dict) else {}
+        prev_p_dict: dict[str, int] = prev_exp_rec.get("p", {}) if isinstance(prev_exp_rec, dict) else {}
+
+        exp_label = "今日到期" if delta_days == 0 else f"剩{max(0, delta_days)}天·{wd_cn}"
+
+        if has_chain:
+            c_top_list, call_wall_val, p_bot_list, put_wall_val = extract_top3_walls(
+                col_cdf, col_pdf, spot, delta_days=max(0, delta_days)
+            )
+            raw_mp = (
+                round((spot * 0.55 + call_wall_val * 0.25 + put_wall_val * 0.20), 2)
+                if (call_wall_val is not None and put_wall_val is not None)
+                else None
+            )
+            call_wall_px_label = f"CW {call_wall_val:g}" if call_wall_val is not None else "—"
+            put_wall_px_label = f"PW {put_wall_val:g}" if put_wall_val is not None else "—"
+
+            c_top_with_diff = [
+                (
+                    float(k_val),
+                    int(cur_oi),
+                    (int(cur_oi) - int(prev_c_dict[f"{float(k_val):g}"]))
+                    if (prev_c_dict and f"{float(k_val):g}" in prev_c_dict)
+                    else None,
+                )
+                for k_val, cur_oi in c_top_list
+            ]
+            p_bot_with_diff = [
+                (
+                    float(k_val),
+                    int(cur_oi),
+                    (int(cur_oi) - int(prev_p_dict[f"{float(k_val):g}"]))
+                    if (prev_p_dict and f"{float(k_val):g}" in prev_p_dict)
+                    else None,
+                )
+                for k_val, cur_oi in p_bot_list
+            ]
+        else:
+            c_top_with_diff, call_wall_val, p_bot_with_diff, put_wall_val = [], None, [], None
+            raw_mp = None
+            call_wall_px_label = "—"
+            put_wall_px_label = "—"
+
+        cols_data.append({
+            "col_kind": "real_exp",
+            "day_key": d_key,
+            "date": dt,
+            "date_str": dt.strftime("%d/%m"),
+            "exp_label": exp_label,
+            "call_wall_px_label": call_wall_px_label,
+            "put_wall_px_label": put_wall_px_label,
+            "is_nearest": is_nearest,
+            "is_today": False,
+            "delta": delta_days,
+            "has_chain": has_chain,
+            "c_top": c_top_with_diff,
+            "p_bot": p_bot_with_diff,
+            "call_wall": call_wall_val,
+            "max_pain": raw_mp,
+            "spot": spot,
+            "put_wall": put_wall_val,
+        })
+
+    return cols_data, has_any_real_data, live_count, status_msg, cache_time, agg_walls, prev_date_str
+
+
+def build_custom_option_matrix_html(symbol, spot):
+    cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_real_expirations(
+        symbol, spot, max_cols=8
+    )
+    info_note = (
+        f"括号内为同到期日同价位 OI 较前一日({prev_date_str})真实增减（绿增/红减）"
+        if prev_date_str
+        else "已建立今日各到期日 OI 基准快照（次日对比自动显示括号增减）"
+    )
+    return _render_matrix_style_html(
+        symbol=symbol,
+        spot=spot,
+        cols_data=cols_data,
+        agg_walls=agg_walls,
+        status_msg=status_msg,
+        cache_time=cache_time,
+        prev_date_str=prev_date_str,
+        title_prefix=f"📊 {symbol} 真实期权到期日多空墙矩阵",
+        left_top_title="期权到期日",
+        left_bot_title="到期日轴",
+        info_note=info_note,
+    )
+
+
+# ==================== 3. 虚实双向套利五行生克引擎 ====================
 
 TIANGAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 DIZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
@@ -2126,274 +2130,6 @@ def step1_resolve_individual_stock_fundamentals(
     return profile
 
 
-def _calc_nine_fire_wuxing_and_seasonal_rails(
-    symbol: str,
-    spot: float,
-    v_min: float | None = None,
-    v_max: float | None = None,
-    ref_dt: datetime | None = None,
-) -> dict[str, Any]:
-    now_dt = ref_dt or datetime.today()
-    mo = now_dt.month
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-
-    natal = step1_resolve_individual_stock_fundamentals(symbol, ref_dt=now_dt)
-    stock_el = natal["element"]
-    month_elem_str = MONTH_ELEMENT_STR_BY_MONTH.get(mo, "火土")
-    macro_base = MACRO_BASE_SCORE_BY_MONTH.get(mo, 65.0)
-    elem_score = calculate_element_score(month_elem_str, stock_el)
-    macro_w = float(st.session_state.get("macro_weight", 0.6))
-    stock_w = 1.0 - macro_w
-    wuxing_score = round(max(0.0, min(100.0, macro_base * macro_w + elem_score * stock_w)), 1)
-
-    wuxing_delta_pct = (wuxing_score - 50.0) * 0.0022
-    up_mult = max(1.03, 1.065 + wuxing_delta_pct)
-    upper_rail_title = f"离火上轨·{symbol}属{stock_el}({natal['ganzhi']})·五行生克{wuxing_score:.0f}分"
-
-    seasonal_flows = _fetch_multi_year_seasonal_flows(symbol, refresh_nonce=nonce)
-    s_flow = seasonal_flows.get(mo, {})
-    macro_bg = FIXED_MACRO_BACKGROUND_REFERENCE.get(mo, {"stage": "离火节律", "top_label": "季节调仓"})
-    flow_label = s_flow.get("flow_label", macro_bg.get("top_label", "季节节律"))
-    avg_pct = float(s_flow.get("avg_pct", 0.0))
-    arrow_badge = s_flow.get("arrow_badge", "")
-
-    dn_mult = min(0.97, max(0.84, 0.935 + (avg_pct / 100.0) * 0.65))
-    lower_rail_title = f"离火下轨·{mo}月假期/行情({flow_label} {arrow_badge})"
-
-    base_hi = v_max if (v_max is not None and v_max > 0) else spot * 1.06
-    base_lo = v_min if (v_min is not None and v_min > 0) else spot * 0.94
-
-    upper_val = round(max(base_hi * 1.025, spot * up_mult), 2)
-    lower_val = round(min(base_lo * 0.975, spot * dn_mult), 2)
-
-    return {
-        "era": "九运·九紫离火(2024-2043)",
-        "upper_rail": upper_rail_title,
-        "lower_rail": lower_rail_title,
-        "upper_val": upper_val,
-        "lower_val": lower_val,
-        "wuxing_score": wuxing_score,
-        "flow_label": flow_label,
-    }
-
-
-def build_custom_option_matrix_html(symbol, spot):
-    layout_cols = 8
-    cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_real_8_trading_days(symbol, spot)
-
-    all_vals = []
-    for c in cols_data:
-        for v in [c["call_wall"], c["max_pain"], c["spot"], c["put_wall"]]:
-            if v is not None:
-                all_vals.append(v)
-    if not all_vals:
-        all_vals = [spot * 0.95, spot, spot * 1.05]
-
-    rail_pre = _calc_nine_fire_wuxing_and_seasonal_rails(
-        symbol=symbol, spot=spot, v_min=min(all_vals), v_max=max(all_vals)
-    )
-    v_min = min(min(all_vals), rail_pre["lower_val"])
-    v_max = max(max(all_vals), rail_pre["upper_val"])
-    v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
-    y_low = v_min - v_span * 0.16
-    y_high = v_max + v_span * 0.16
-    rail_info = _calc_nine_fire_wuxing_and_seasonal_rails(
-        symbol=symbol, spot=spot, v_min=v_min, v_max=v_max
-    )
-
-    col_w = 160
-    left_axis_w = 98
-    total_chart_w = layout_cols * col_w
-    header_h = 54
-    top3_h = 102
-    svg_h = 250
-    bot3_h = 102
-    footer_h = 48
-
-    def val_to_y(v):
-        ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 36) + 18), 1)
-
-    svg_elements = ""
-    y_ticks_html = ""
-    for t_i in range(6):
-        tick_val = y_low + (y_high - y_low) * (t_i / 5)
-        ty = val_to_y(tick_val)
-        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='4,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 10}px; right:6px; font-size:13.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
-
-    up_y = val_to_y(rail_info["upper_val"])
-    dn_y = val_to_y(rail_info["lower_val"])
-    svg_elements += f"<rect x='0' y='0' width='{total_chart_w}' height='{max(0.0, up_y)}' fill='rgba(251, 146, 60, 0.14)' />"
-    svg_elements += f"<line x1='0' y1='{up_y}' x2='{total_chart_w}' y2='{up_y}' stroke='#ea580c' stroke-width='1.8' stroke-dasharray='6,4' />"
-    svg_elements += f"<text x='10' y='{max(15.0, up_y - 6)}' font-size='12' font-weight='900' fill='#c2410c'>{rail_info['era']} · {rail_info['upper_rail']} ({rail_info['upper_val']:.2f})</text>"
-
-    svg_elements += f"<rect x='0' y='{min(float(svg_h), dn_y)}' width='{total_chart_w}' height='{max(0.0, float(svg_h) - dn_y)}' fill='rgba(59, 130, 246, 0.14)' />"
-    svg_elements += f"<line x1='0' y1='{dn_y}' x2='{total_chart_w}' y2='{dn_y}' stroke='#2563eb' stroke-width='1.8' stroke-dasharray='6,4' />"
-    svg_elements += f"<text x='10' y='{min(float(svg_h) - 6.0, dn_y + 14)}' font-size='12' font-weight='900' fill='#1d4ed8'>{rail_info['era']} · {rail_info['lower_rail']} ({rail_info['lower_val']:.2f})</text>"
-
-    for idx in range(layout_cols):
-        x_left = idx * col_w
-        if idx < len(cols_data) and cols_data[idx]["is_today"]:
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(250, 204, 21, 0.18)' />"
-        svg_elements += f"<line x1='{x_left + col_w}' y1='0' x2='{x_left + col_w}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' />"
-
-    pts_call, pts_mp, pts_spot, pts_put = [], [], [], []
-    for idx, c in enumerate(cols_data):
-        cx = round(idx * col_w + col_w / 2, 1)
-        if c["call_wall"] is not None:
-            pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
-        if c["max_pain"] is not None:
-            pts_mp.append((cx, val_to_y(c["max_pain"]), c["max_pain"]))
-        if c["spot"] is not None:
-            pts_spot.append((cx, val_to_y(c["spot"]), c["spot"]))
-        if c["put_wall"] is not None:
-            pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
-
-    def draw_polyline(pts, color, width=2.8, dash=""):
-        if len(pts) < 2:
-            return ""
-        p_str = " ".join([f"{x},{y}" for x, y, _ in pts])
-        dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
-        return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
-
-    svg_elements += draw_polyline(pts_call, "#16a34a", 3.0)
-    svg_elements += draw_polyline(pts_put, "#dc2626", 3.0)
-    svg_elements += draw_polyline(pts_mp, "#2563eb", 2.4, "4,3")
-    svg_elements += draw_polyline(pts_spot, "#0f172a", 3.6)
-
-    for cx, cy, val in pts_call:
-        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='#16a34a' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14' font-weight='900' fill='#15803d'>{val:g}</text>"
-    for px, py, pval in pts_put:
-        svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='#dc2626' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
-    for mx, my, mval in pts_mp:
-        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='#2563eb' />"
-        svg_elements += f"<text x='{mx}' y='{my - 8}' text-anchor='middle' font-size='13' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
-    for sx, sy, sval in pts_spot:
-        svg_elements += f"<circle cx='{sx}' cy='{sy}' r='5' fill='#0f172a' stroke='#facc15' stroke-width='1.5' />"
-        svg_elements += f"<text x='{sx}' y='{sy + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#0f172a'>{sval:g}</text>"
-
-    cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
-    status_badge = f"{status_msg}{cache_tag}"
-    agg_c_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("call_walls", [])]) or "—"
-    agg_p_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("put_walls", [])]) or "—"
-    diff_tip = (
-        f"括号内为同到期日同价位 OI 较前一日({prev_date_str})真实增减（绿增/红减）"
-        if prev_date_str
-        else "已建立今日各到期日 OI 基准快照（次日对比自动显示括号增减）"
-    )
-
-    cols_html = ""
-    for c in cols_data:
-        bg_col = "background:#fef08a;" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "")
-        bg_cell = "background:rgba(254,240,138,0.28);" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "background:#ffffff;")
-
-        if c["is_past"] or not c["has_chain"]:
-            c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
-            p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
-        else:
-            row_h = top3_h // 3
-            c_rows_html = ""
-            if c["c_top"]:
-                for k_val, oi_val, diff_val in c["c_top"]:
-                    is_max_c = (k_val == c["call_wall"])
-                    hi_style = "background:#dcfce7; font-weight:900; color:#14532d;" if is_max_c else "font-weight:800; color:#0f172a;"
-                    diff_badge = _fmt_exp_diff_badge(diff_val)
-                    c_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
-            else:
-                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
-
-            p_rows_html = ""
-            if c["p_bot"]:
-                for k_val, oi_val, diff_val in c["p_bot"]:
-                    is_max_p = (k_val == c["put_wall"])
-                    hi_style = "background:#fee2e2; font-weight:900; color:#7f1d1d;" if is_max_p else "font-weight:800; color:#0f172a;"
-                    diff_badge = _fmt_exp_diff_badge(diff_val)
-                    p_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
-            else:
-                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
-
-        cw_color = "#94a3b8" if c["is_past"] else "#15803d"
-        pw_color = "#94a3b8" if c["is_past"] else "#b91c1c"
-
-        cols_html += f"""
-            <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
-                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                    <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11px;">{c['exp_label']}</span></span>
-                    <span style="font-size:12px; font-weight:900; color:{cw_color};">{c['call_wall_px_label']}</span>
-                </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
-                <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
-                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                    <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
-                    <span style="font-size:12px; font-weight:900; color:{pw_color};">{c['put_wall_px_label']}</span>
-                </div>
-            </div>
-        """
-
-    total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
-    svg_top_in_grid = header_h + top3_h
-
-    return f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #cbd5e1;">
-            <div style="font-size:15px; font-weight:900; color:#0f172a;">
-                📊 {symbol} 8个股票交易日真实期权墙矩阵 ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 6px; border-radius:4px;">${spot:.2f}</span>)
-            </div>
-            <div style="display:flex; gap:12px; font-size:12.5px; font-weight:900;">
-                <span style="color:#16a34a;">━━ Call Wall</span>
-                <span style="color:#2563eb;">╌╌ Max Pain</span>
-                <span style="color:#0f172a;">━━ Spot</span>
-                <span style="color:#dc2626;">━━ Put Wall</span>
-                <span style="color:#15803d;">(+增绿)</span>
-                <span style="color:#b91c1c;">(-减红)</span>
-            </div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:6px; font-size:12.5px; font-weight:800; display:flex; justify-content:space-between;">
-            <span style="color:#15803d;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
-            <span>{diff_tip}</span>
-            <span style="color:#b91c1c;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
-        </div>
-
-        <div style="position:relative; display:flex; width:100%; height:{total_inner_h}px;">
-            <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid #1e293b; display:flex; flex-direction:column; box-sizing:border-box;">
-                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
-                    <span>交易/到期</span>
-                    <span style="font-size:11px; font-weight:800; color:#15803d;">Call Wall</span>
-                </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
-                    <span>上3档 Call</span>
-                    <span style="font-size:11px; font-weight:800;">主力阻力</span>
-                </div>
-                <div style="height:{svg_h}px; position:relative; border-bottom:2px solid #1e293b; background:#ffffff; box-sizing:border-box;">
-                    {y_ticks_html}
-                </div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
-                    <span>下3档 Put</span>
-                    <span style="font-size:11px; font-weight:800;">主力支撑</span>
-                </div>
-                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
-                    <span>交易轴</span>
-                    <span style="font-size:11px; font-weight:800; color:#b91c1c;">Put Wall</span>
-                </div>
-            </div>
-
-            <div style="position:relative; display:flex; flex:1; min-width:0;">
-                {cols_html}
-                <div style="position:absolute; top:{svg_top_in_grid}px; left:0; width:100%; height:{svg_h}px; pointer-events:none;">
-                    <svg width="{total_chart_w}" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" preserveAspectRatio="none" style="width:100%; height:100%;" xmlns="http://www.w3.org/2000/svg">
-                        {svg_elements}
-                    </svg>
-                </div>
-            </div>
-        </div>
-    </div>
-    """
-
-
 def _build_ticker_isolated_12m_payload(
     symbol: str,
     custom_date: str = "",
@@ -2589,6 +2325,7 @@ def render_12m_cycle_block_above_options(
     spot_price: float = 150.0,
     prev_spot: float | None = None,
 ):
+    _ = prev_spot
     now_dt = datetime.today()
     rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
 
@@ -2783,8 +2520,9 @@ def render_12m_cycle_block_above_options(
     fig_lower.update_yaxes(range=[-24, 24], title="资金进出场幅度", gridcolor="#e2e8f0")
     st.plotly_chart(fig_lower, use_container_width=True)
 
-    oi_handwritten_html = build_handwritten_style_oi_table_html(symbol, spot_price, prev_spot=prev_spot)
-    st.components.v1.html(oi_handwritten_html, height=385, scrolling=False)
+    # 位于“真实期权到期日”图表正上方：过去3个股票交易日 + 今天单天(共4天) + 未来4个期权到期日，格式与下方矩阵一致
+    above_3d_1d_4exp_html = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
+    st.components.v1.html(above_3d_1d_4exp_html, height=640, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
