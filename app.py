@@ -20,6 +20,8 @@ except Exception:
     yf = None
     HAS_YF = False
 
+WEEKDAY_CN = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+
 st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar_state="collapsed")
 
 st.markdown("""
@@ -866,7 +868,6 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     yfp = pmap.get(period_str, "6mo")
     days_back = {"1d": 5, "5d": 10, "1mo": 32, "3mo": 95, "6mo": 185, "1y": 365, "max": 1825}.get(yfp, 185)
 
-    # 1日 / 1星期 优先用分钟/小时级 OHLC K 线还原 Trading 212 盘中/周内蜡烛细节
     if HAS_YF and yfp in ("1d", "5d"):
         try:
             tk = yf.Ticker(symbol)
@@ -930,7 +931,6 @@ def _build_t212_candlestick_fig(
     wall_source_tag: str = "",
     scale_to_walls: bool = False,
 ) -> go.Figure:
-    """严格还原 Trading 212 走势图表格式（红绿 K 线 + 右侧纵轴 + 蓝色现价线与标牌 + 可选期权墙）。"""
     df_c = _ensure_ohlc_columns(hdf, float(current_price or 0))
     if df_c.empty:
         cp = float(current_price or 100.0)
@@ -947,7 +947,6 @@ def _build_t212_candlestick_fig(
 
     rangebreaks: list[dict[str, Any]] = [dict(bounds=["sat", "mon"])]
     if is_intraday:
-        # 剔除休市时段空白，让分时/小时 K 线像 Trading 212 一样紧凑
         if is_uk_ticker:
             rangebreaks.append(dict(bounds=[16.5, 8.0], pattern="hour"))
         else:
@@ -955,7 +954,6 @@ def _build_t212_candlestick_fig(
 
     fig = go.Figure()
 
-    # Trading 212 经典红绿 K 线（#00B06B 绿涨 / #FF4D4F 红跌）
     fig.add_trace(
         go.Candlestick(
             x=df_c["Date"],
@@ -1023,7 +1021,6 @@ def _build_t212_candlestick_fig(
             c_min = min(c_min, float(put_wall_series.min()))
             c_max = max(c_max, float(call_wall_series.max()))
 
-    # Trading 212 标志性蓝色现价贯穿线 + 右侧高亮价格框
     fig.add_hline(
         y=current_price,
         line_color="#00A6EB",
@@ -1639,12 +1636,12 @@ def pull_and_filter_real_expirations_locally(symbol: str, spot: float, max_cols:
         delta_days = (dt.date() - today.date()).days
         is_today = (delta_days == 0)
 
+        # 使用星期几标示到期日（如 星期一、星期三、星期五），今天到期保留“今天到期”
+        weekday_label = WEEKDAY_CN[dt.weekday()]
         if delta_days == 0:
             tag = "今天到期"
-        elif delta_days < 0:
-            tag = f"{abs(delta_days)}天前"
         else:
-            tag = f"+{delta_days}天到期"
+            tag = weekday_label
 
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
@@ -1703,6 +1700,7 @@ def pull_and_filter_real_expirations_locally(symbol: str, spot: float, max_cols:
             "day_key": d_key,
             "date": dt,
             "date_str": dt.strftime("%d/%m"),
+            "weekday_str": weekday_label,
             "tag": tag,
             "exp_label": tag,
             "call_wall_px_label": call_wall_px_label,
@@ -2286,7 +2284,7 @@ def build_custom_option_matrix_html(symbol, spot):
         html += f"""
                 <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
                     <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:13.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11.5px;">{c['exp_label']}</span></span>
+                        <span style="font-size:13.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#334155; font-size:11.5px;">{c['exp_label']}</span></span>
                         <span style="font-size:12.5px; font-weight:900; color:#15803d;">{c['call_wall_px_label']}</span>
                     </div>
                     <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">
