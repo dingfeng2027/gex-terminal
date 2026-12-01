@@ -1385,18 +1385,10 @@ def _next_n_trading_days(base_date, count: int = 4) -> list:
 
 
 def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
-    """
-    构建 8 个股票交易日矩阵（跳过周末）：
-    - 第 1~3 列：过去 3 个真实股票交易日（显示历史真实收盘价走势，期权栏留空）
-    - 第 4 列：今天股票交易日（高亮，显示当日真实 Call/Put 墙与 Spot 现价）
-    - 第 5~8 列：未来 4 个真实股票交易日（匹配对应到期日真实期权链，显示 Call Wall、Put Wall 与 Max Pain）
-    """
-    today = datetime.today()
-    today_date = today.date()
+    today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
-    # 获取近期真实历史收盘价用于前 3 个交易日
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     df_hist = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     hist_close_map: dict[str, float] = {}
@@ -1411,12 +1403,10 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
                 continue
     hist_close_map[today_date.strftime("%Y-%m-%d")] = round(float(spot), 2)
 
-    # 8 个连续股票交易日（前3 + 今1 + 后4）
     past_3 = _prev_n_trading_days(today_date, 3)
     future_4 = _next_n_trading_days(today_date, 4)
     eight_trading_dates = past_3 + [today_date] + future_4
 
-    # 记录今日各到期日 OI 快照并与前一日对比
     sorted_valid_exps = sorted([d for d in all_days if d in combined_by_day])
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
     for d_key in sorted_valid_exps[:10]:
@@ -1448,7 +1438,7 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
     has_any_real_data = False
     last_known_hist_px = spot
 
-    for idx_t, t_date in enumerate(eight_trading_dates):
+    for t_date in eight_trading_dates:
         d_key = t_date.strftime("%Y-%m-%d")
         dt = datetime(t_date.year, t_date.month, t_date.day)
         wd_cn = _weekday_cn(dt)
@@ -1457,7 +1447,6 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
         is_today = delta_days == 0
 
         if is_past:
-            # 历史交易日：只展示真实历史收盘价（不填未来期权墙）
             hist_px = hist_close_map.get(d_key)
             if hist_px is None:
                 earlier_keys = sorted([k for k in hist_close_map.keys() if k <= d_key])
@@ -1484,7 +1473,6 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
             })
             continue
 
-        # 今天及未来4个交易日：匹配对应真实期权到期链
         matched_exp = _find_matching_exp(d_key)
         rec = combined_by_day.get(matched_exp, {}) if matched_exp else {}
         col_cdf = rec.get("cdf", pd.DataFrame())
@@ -1514,17 +1502,26 @@ def pull_and_filter_real_8_trading_days(symbol: str, spot: float) -> tuple[list[
             call_wall_px_label = f"CW {call_wall_val:g}" if call_wall_val is not None else "—"
             put_wall_px_label = f"PW {put_wall_val:g}" if put_wall_val is not None else "—"
 
-            c_top_with_diff: list[tuple[float, int, int | None]] = []
-            for k_val, cur_oi in c_top_list:
-                k_str = f"{float(k_val):g}"
-                diff_val = (int(cur_oi) - int(prev_c_dict[k_str])) if (prev_c_dict and k_str in prev_c_dict) else None
-                c_top_with_diff.append((float(k_val), int(cur_oi), diff_val))
-
-            p_bot_with_diff: list[tuple[float, int, int | None]] = []
-            for k_val, cur_oi in p_bot_list:
-                k_str = f"{float(k_val):g}"
-                diff_val = (int(cur_oi) - int(prev_p_dict[k_str])) if (prev_p_dict and k_str in prev_p_dict) else None
-                p_bot_with_diff.append((float(k_val), int(cur_oi), diff_val))
+            c_top_with_diff = [
+                (
+                    float(k_val),
+                    int(cur_oi),
+                    (int(cur_oi) - int(prev_c_dict[f"{float(k_val):g}"]))
+                    if (prev_c_dict and f"{float(k_val):g}" in prev_c_dict)
+                    else None,
+                )
+                for k_val, cur_oi in c_top_list
+            ]
+            p_bot_with_diff = [
+                (
+                    float(k_val),
+                    int(cur_oi),
+                    (int(cur_oi) - int(prev_p_dict[f"{float(k_val):g}"]))
+                    if (prev_p_dict and f"{float(k_val):g}" in prev_p_dict)
+                    else None,
+                )
+                for k_val, cur_oi in p_bot_list
+            ]
         else:
             c_top_with_diff, call_wall_val, p_bot_with_diff, put_wall_val = [], None, [], None
             raw_mp = None
@@ -2136,11 +2133,6 @@ def _calc_nine_fire_wuxing_and_seasonal_rails(
     v_max: float | None = None,
     ref_dt: datetime | None = None,
 ) -> dict[str, Any]:
-    """
-    九运·九紫离火（2024-2043）双轨：
-    - 上轨：个股本身五行命盘与当月五行生克走势
-    - 下轨：年度假期与季节性行情资金进出走势
-    """
     now_dt = ref_dt or datetime.today()
     mo = now_dt.month
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
@@ -2186,11 +2178,6 @@ def _calc_nine_fire_wuxing_and_seasonal_rails(
 
 
 def build_custom_option_matrix_html(symbol, spot):
-    """
-    8个股票交易日（跳过周末）期权墙矩阵：
-    前3个交易日(历史收盘走势) + 第4栏今天(高亮真实期权墙与Spot) + 后4个交易日(到期期权墙与Max Pain)，
-    叠加九运·九紫离火（2024-2043）五行上轨与假期/行情下轨。
-    """
     layout_cols = 8
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_real_8_trading_days(symbol, spot)
 
@@ -2217,11 +2204,11 @@ def build_custom_option_matrix_html(symbol, spot):
     col_w = 160
     left_axis_w = 98
     total_chart_w = layout_cols * col_w
-    header_h = 56
-    top3_h = 108
+    header_h = 54
+    top3_h = 102
     svg_h = 250
-    bot3_h = 108
-    footer_h = 50
+    bot3_h = 102
+    footer_h = 48
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
@@ -2229,16 +2216,14 @@ def build_custom_option_matrix_html(symbol, spot):
 
     svg_elements = ""
     y_ticks_html = ""
-    num_ticks = 5
-    for t_i in range(num_ticks + 1):
-        tick_val = y_low + (y_high - y_low) * (t_i / num_ticks)
+    for t_i in range(6):
+        tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
         svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='4,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 10}px; right:6px; font-size:14px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 10}px; right:6px; font-size:13.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
 
     up_y = val_to_y(rail_info["upper_val"])
     dn_y = val_to_y(rail_info["lower_val"])
-
     svg_elements += f"<rect x='0' y='0' width='{total_chart_w}' height='{max(0.0, up_y)}' fill='rgba(251, 146, 60, 0.14)' />"
     svg_elements += f"<line x1='0' y1='{up_y}' x2='{total_chart_w}' y2='{up_y}' stroke='#ea580c' stroke-width='1.8' stroke-dasharray='6,4' />"
     svg_elements += f"<text x='10' y='{max(15.0, up_y - 6)}' font-size='12' font-weight='900' fill='#c2410c'>{rail_info['era']} · {rail_info['upper_rail']} ({rail_info['upper_val']:.2f})</text>"
@@ -2279,23 +2264,19 @@ def build_custom_option_matrix_html(symbol, spot):
 
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='#16a34a' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14.5' font-weight='900' fill='#15803d'>{val:g}</text>"
-
+        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14' font-weight='900' fill='#15803d'>{val:g}</text>"
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='#dc2626' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='14.5' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
-
+        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
     for mx, my, mval in pts_mp:
         svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='#2563eb' />"
-        svg_elements += f"<text x='{mx}' y='{my - 8}' text-anchor='middle' font-size='13.5' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
-
+        svg_elements += f"<text x='{mx}' y='{my - 8}' text-anchor='middle' font-size='13' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
     for sx, sy, sval in pts_spot:
         svg_elements += f"<circle cx='{sx}' cy='{sy}' r='5' fill='#0f172a' stroke='#facc15' stroke-width='1.5' />"
-        svg_elements += f"<text x='{sx}' y='{sy + 18}' text-anchor='middle' font-size='14.5' font-weight='900' fill='#0f172a'>{sval:g}</text>"
+        svg_elements += f"<text x='{sx}' y='{sy + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#0f172a'>{sval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
-
     agg_c_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("call_walls", [])]) or "—"
     agg_p_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("put_walls", [])]) or "—"
     diff_tip = (
@@ -2304,13 +2285,65 @@ def build_custom_option_matrix_html(symbol, spot):
         else "已建立今日各到期日 OI 基准快照（次日对比自动显示括号增减）"
     )
 
-    html = f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box; overflow:hidden;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #cbd5e1; height:30px; box-sizing:border-box;">
-            <div style="font-size:15.5px; font-weight:900; color:#0f172a;">
+    cols_html = ""
+    for c in cols_data:
+        bg_col = "background:#fef08a;" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "")
+        bg_cell = "background:rgba(254,240,138,0.28);" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "background:#ffffff;")
+
+        if c["is_past"] or not c["has_chain"]:
+            c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+            p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+        else:
+            row_h = top3_h // 3
+            c_rows_html = ""
+            if c["c_top"]:
+                for k_val, oi_val, diff_val in c["c_top"]:
+                    is_max_c = (k_val == c["call_wall"])
+                    hi_style = "background:#dcfce7; font-weight:900; color:#14532d;" if is_max_c else "font-weight:800; color:#0f172a;"
+                    diff_badge = _fmt_exp_diff_badge(diff_val)
+                    c_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+            else:
+                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+
+            p_rows_html = ""
+            if c["p_bot"]:
+                for k_val, oi_val, diff_val in c["p_bot"]:
+                    is_max_p = (k_val == c["put_wall"])
+                    hi_style = "background:#fee2e2; font-weight:900; color:#7f1d1d;" if is_max_p else "font-weight:800; color:#0f172a;"
+                    diff_badge = _fmt_exp_diff_badge(diff_val)
+                    p_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+            else:
+                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+
+        cw_color = "#94a3b8" if c["is_past"] else "#15803d"
+        pw_color = "#94a3b8" if c["is_past"] else "#b91c1c"
+
+        cols_html += f"""
+            <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
+                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
+                    <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11px;">{c['exp_label']}</span></span>
+                    <span style="font-size:12px; font-weight:900; color:{cw_color};">{c['call_wall_px_label']}</span>
+                </div>
+                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
+                <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
+                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
+                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
+                    <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
+                    <span style="font-size:12px; font-weight:900; color:{pw_color};">{c['put_wall_px_label']}</span>
+                </div>
+            </div>
+        """
+
+    total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
+    svg_top_in_grid = header_h + top3_h
+
+    return f"""
+    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #cbd5e1;">
+            <div style="font-size:15px; font-weight:900; color:#0f172a;">
                 📊 {symbol} 8个股票交易日真实期权墙矩阵 ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 6px; border-radius:4px;">${spot:.2f}</span>)
             </div>
-            <div style="display:flex; gap:14px; font-size:13px; font-weight:900;">
+            <div style="display:flex; gap:12px; font-size:12.5px; font-weight:900;">
                 <span style="color:#16a34a;">━━ Call Wall</span>
                 <span style="color:#2563eb;">╌╌ Max Pain</span>
                 <span style="color:#0f172a;">━━ Spot</span>
@@ -2319,131 +2352,46 @@ def build_custom_option_matrix_html(symbol, spot):
                 <span style="color:#b91c1c;">(-减红)</span>
             </div>
         </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:6px; font-size:13px; font-weight:800; display:flex; justify-content:space-between;">
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:6px; font-size:12.5px; font-weight:800; display:flex; justify-content:space-between;">
             <span style="color:#15803d;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
             <span>{diff_tip}</span>
             <span style="color:#b91c1c;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
         </div>
 
-        <div style="display:flex; width:100%;">
+        <div style="position:relative; display:flex; width:100%; height:{total_inner_h}px;">
             <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid #1e293b; display:flex; flex-direction:column; box-sizing:border-box;">
-                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:14px; background:#f8fafc; box-sizing:border-box;">
+                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
                     <span>交易/到期</span>
-                    <span style="font-size:11.5px; font-weight:800; color:#15803d;">Call Wall</span>
+                    <span style="font-size:11px; font-weight:800; color:#15803d;">Call Wall</span>
                 </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
+                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
                     <span>上3档 Call</span>
                     <span style="font-size:11px; font-weight:800;">主力阻力</span>
                 </div>
                 <div style="height:{svg_h}px; position:relative; border-bottom:2px solid #1e293b; background:#ffffff; box-sizing:border-box;">
                     {y_ticks_html}
                 </div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
+                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
                     <span>下3档 Put</span>
                     <span style="font-size:11px; font-weight:800;">主力支撑</span>
                 </div>
-                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:14px; background:#f8fafc; box-sizing:border-box;">
+                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
                     <span>交易轴</span>
-                    <span style="font-size:11.5px; font-weight:800; color:#b91c1c;">Put Wall</span>
+                    <span style="font-size:11px; font-weight:800; color:#b91c1c;">Put Wall</span>
                 </div>
             </div>
 
-            <div style="display:flex; flex:1; min-width:0;">
-    """
-
-    for c in cols_data:
-        bg_col = "background:#fef08a;" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "")
-        bg_cell = "background:rgba(254,240,138,0.28);" if c["is_today"] else ("background:#f8fafc;" if c["is_past"] else "background:#ffffff;")
-
-        if c["is_past"] or not c["has_chain"]:
-            c_rows_html = """
-                <div style="height:108px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;">
-                    —
+            <div style="position:relative; display:flex; flex:1; min-width:0;">
+                {cols_html}
+                <div style="position:absolute; top:{svg_top_in_grid}px; left:0; width:100%; height:{svg_h}px; pointer-events:none;">
+                    <svg width="{total_chart_w}" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" preserveAspectRatio="none" style="width:100%; height:100%;" xmlns="http://www.w3.org/2000/svg">
+                        {svg_elements}
+                    </svg>
                 </div>
-            """
-            p_rows_html = """
-                <div style="height:108px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;">
-                    —
-                </div>
-            """
-        else:
-            c_rows_html = ""
-            if c["c_top"]:
-                for k_val, oi_val, diff_val in c["c_top"]:
-                    is_max_c = (k_val == c["call_wall"])
-                    hi_style = "background:#dcfce7; font-weight:900; color:#14532d;" if is_max_c else "font-weight:800; color:#0f172a;"
-                    diff_badge = _fmt_exp_diff_badge(diff_val)
-                    c_rows_html += f"""
-                        <div style="height:36px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:13px; box-sizing:border-box; {hi_style}">
-                            <span style="font-weight:900;">{k_val:g}</span>
-                            <span style="color:#cbd5e1;">|</span>
-                            <span>{oi_val:,} {diff_badge}</span>
-                        </div>
-                    """
-            else:
-                c_rows_html = """
-                    <div style="height:108px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;">
-                        —
-                    </div>
-                """
-
-            p_rows_html = ""
-            if c["p_bot"]:
-                for k_val, oi_val, diff_val in c["p_bot"]:
-                    is_max_p = (k_val == c["put_wall"])
-                    hi_style = "background:#fee2e2; font-weight:900; color:#7f1d1d;" if is_max_p else "font-weight:800; color:#0f172a;"
-                    diff_badge = _fmt_exp_diff_badge(diff_val)
-                    p_rows_html += f"""
-                        <div style="height:36px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:13px; box-sizing:border-box; {hi_style}">
-                            <span style="font-weight:900;">{k_val:g}</span>
-                            <span style="color:#cbd5e1;">|</span>
-                            <span>{oi_val:,} {diff_badge}</span>
-                        </div>
-                    """
-            else:
-                p_rows_html = """
-                    <div style="height:108px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;">
-                        —
-                    </div>
-                """
-
-        cw_color = "#94a3b8" if c["is_past"] else "#15803d"
-        pw_color = "#94a3b8" if c["is_past"] else "#b91c1c"
-
-        html += f"""
-                <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
-                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:13px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11px;">{c['exp_label']}</span></span>
-                        <span style="font-size:12.5px; font-weight:900; color:{cw_color};">{c['call_wall_px_label']}</span>
-                    </div>
-                    <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">
-                        {c_rows_html}
-                    </div>
-                    <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
-                    <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">
-                        {p_rows_html}
-                    </div>
-                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:13px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
-                        <span style="font-size:12.5px; font-weight:900; color:{pw_color};">{c['put_wall_px_label']}</span>
-                    </div>
-                </div>
-        """
-
-    offset_up = svg_h + bot3_h + footer_h
-    html += f"""
             </div>
         </div>
-
-        <div style="position:relative; margin-top:-{offset_up}px; margin-left:{left_axis_w}px; width:calc(100% - {left_axis_w}px); height:{svg_h}px; pointer-events:none;">
-            <svg width="{total_chart_w}" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" style="width:100%; height:100%;" xmlns="http://www.w3.org/2000/svg">
-                {svg_elements}
-            </svg>
-        </div>
-        <div style="height:{bot3_h + footer_h}px;"></div>
     </div>
     """
-    return html
 
 
 def _build_ticker_isolated_12m_payload(
@@ -3141,7 +3089,7 @@ elif st.session_state.page == "Options Intelligence":
     render_12m_cycle_block_above_options(sym, m_data=m_opt, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=prev_spot_val)
 
     matrix_html = build_custom_option_matrix_html(sym, spot)
-    st.components.v1.html(matrix_html, height=615, scrolling=False)
+    st.components.v1.html(matrix_html, height=640, scrolling=False)
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
     hdr_c1, hdr_c2 = st.columns([4.5, 1.5])
