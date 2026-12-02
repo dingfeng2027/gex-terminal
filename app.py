@@ -1324,7 +1324,7 @@ def _fmt_exp_diff_badge(diff_val: int | None) -> str:
     return "<span style='color:#64748b; font-weight:800; font-size:15px;'>(+0)</span>"
 
 
-def _recent_3_trading_days_and_today(symbol: str, spot: float) -> list[dict[str, Any]]:
+def _recent_3_trading_days(symbol: str, spot: float) -> list[dict[str, Any]]:
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     today_date = datetime.today().date()
@@ -1376,34 +1376,13 @@ def _recent_3_trading_days_and_today(symbol: str, spot: float) -> list[dict[str,
             "put_wall": None,
         })
 
-    dt_today = datetime(today_date.year, today_date.month, today_date.day)
-    out_cols.append({
-        "col_kind": "today_1d",
-        "day_key": today_date.strftime("%Y-%m-%d"),
-        "date": dt_today,
-        "date_str": dt_today.strftime("%d/%m"),
-        "exp_label": f"今天·{_weekday_cn(dt_today)}",
-        "call_wall_px_label": f"今 {spot:.2f}",
-        "put_wall_px_label": "—",
-        "is_nearest": False,
-        "is_today": True,
-        "delta": 0,
-        "has_chain": False,
-        "c_top": [],
-        "p_bot": [],
-        "call_wall": None,
-        "max_pain": None,
-        "spot": spot,
-        "put_wall": None,
-    })
-
     return out_cols
 
 
 def pull_and_filter_3d_1d_4exp(
     symbol: str,
     spot: float,
-    n_future_exp: int = 4,
+    n_future_exp: int = 5,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
@@ -1435,7 +1414,8 @@ def pull_and_filter_3d_1d_4exp(
 
     prev_day_map, prev_date_str = _record_and_get_prev_day_matrix_oi(symbol, today_exp_strikes)
 
-    cols_data: list[dict[str, Any]] = _recent_3_trading_days_and_today(symbol, spot)
+    # 仅保留过去 3 个股票交易日（去掉单独的蓝底 02/12 列），黄底前移并多出 1 个到期日列
+    cols_data: list[dict[str, Any]] = _recent_3_trading_days(symbol, spot)
     has_any_real_data = False
 
     for idx_exp, d_key in enumerate(future_exps):
@@ -1532,10 +1512,6 @@ def _render_matrix_style_html(
     left_bot_title: str,
     info_note: str,
 ) -> tuple[str, int]:
-    """
-    整体拉满容器宽度（width:100%），统一上下列宽比例（grid-template-columns），
-    虚线采用 Trading 212 风格的细密均匀虚线样式，字号保持不变。
-    """
     layout_cols = max(1, len(cols_data))
 
     all_vals = []
@@ -1570,28 +1546,25 @@ def _render_matrix_style_html(
     for t_i in range(6):
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
-        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='2,3' />"
+        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='5,4' />"
         y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
-    # Trading 212 风格细密均匀参考虚线
-    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#009de0' stroke-width='1.5' stroke-dasharray='2,3' />"
+    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#009de0' stroke-width='1.5' stroke-dasharray='5,4' />"
 
     for idx in range(layout_cols):
         x_left = idx * col_unit
         c_item = cols_data[idx] if idx < len(cols_data) else {}
-        if c_item.get("is_today"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(0, 157, 224, 0.10)' />"
+        if c_item.get("is_nearest"):
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(250, 204, 21, 0.18)' />"
         elif c_item.get("col_kind") == "past_3d":
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
-        elif c_item.get("is_nearest"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
-        svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' stroke-dasharray='2,3' />"
+        svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' stroke-dasharray='5,4' />"
 
     pts_price, pts_call, pts_mp, pts_put = [], [], [], []
     for idx, c in enumerate(cols_data):
         cx = round(idx * col_unit + col_unit / 2, 1)
-        if c.get("col_kind") in ("past_3d", "today_1d") and c.get("spot") is not None:
+        if c.get("col_kind") == "past_3d" and c.get("spot") is not None:
             pts_price.append((cx, val_to_y(c["spot"]), c["spot"]))
         if c["call_wall"] is not None:
             pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
@@ -1608,9 +1581,9 @@ def _render_matrix_style_html(
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
     svg_elements += draw_polyline(pts_price, "#009de0", 2.4)
-    svg_elements += draw_polyline(pts_call, "#16a34a", 2.0, "2,3")
-    svg_elements += draw_polyline(pts_put, "#dc2626", 2.0, "2,3")
-    svg_elements += draw_polyline(pts_mp, "#2563eb", 1.8, "2,3")
+    svg_elements += draw_polyline(pts_call, "#16a34a", 2.1, "5,4")
+    svg_elements += draw_polyline(pts_put, "#dc2626", 2.1, "5,4")
+    svg_elements += draw_polyline(pts_mp, "#2563eb", 1.9, "5,4")
 
     for px_c, py_c, p_val in pts_price:
         svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='#009de0' stroke='#fff' stroke-width='1.2' />"
@@ -1636,17 +1609,13 @@ def _render_matrix_style_html(
         cols_html = f"<div style='grid-column: 1 / -1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
     else:
         for c in cols_data:
-            is_today_col = bool(c.get("is_today"))
             is_past_col = (c.get("col_kind") == "past_3d")
-            if is_today_col:
-                bg_col = "background:#dbeafe;"
-                bg_cell = "background:rgba(219,234,254,0.22);"
+            if c.get("is_nearest"):
+                bg_col = "background:#fef08a;"
+                bg_cell = "background:rgba(254,240,138,0.22);"
             elif is_past_col:
                 bg_col = "background:#f1f5f9;"
                 bg_cell = "background:#f8fafc;"
-            elif c.get("is_nearest"):
-                bg_col = "background:#fef08a;"
-                bg_cell = "background:rgba(254,240,138,0.22);"
             else:
                 bg_col = ""
                 bg_cell = "background:#ffffff;"
@@ -1692,8 +1661,8 @@ def _render_matrix_style_html(
                 else:
                     p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
 
-            top_sub_color = "#009de0" if is_today_col else ("#334155" if is_past_col else "#15803d")
-            bot_sub_color = "#94a3b8" if (is_today_col or is_past_col) else "#b91c1c"
+            top_sub_color = "#334155" if is_past_col else "#15803d"
+            bot_sub_color = "#94a3b8" if is_past_col else "#b91c1c"
 
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
@@ -1725,9 +1694,9 @@ def _render_matrix_style_html(
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
                 <span style="color:#009de0;">━━ 股价/现价</span>
-                <span style="color:#16a34a;">┈┈ Call Wall</span>
-                <span style="color:#2563eb;">┈┈ Max Pain</span>
-                <span style="color:#dc2626;">┈┈ Put Wall</span>
+                <span style="color:#16a34a;">-- Call Wall</span>
+                <span style="color:#2563eb;">-- Max Pain</span>
+                <span style="color:#dc2626;">-- Put Wall</span>
                 <span style="color:#15803d;">(+增绿)</span>
                 <span style="color:#b91c1c;">(-减红)</span>
             </div>
@@ -1777,12 +1746,12 @@ def _render_matrix_style_html(
 
 def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[str, int]:
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
-        symbol, spot, n_future_exp=4
+        symbol, spot, n_future_exp=5
     )
     info_note = (
-        f"前4列：过去3个股票交易日+今天单天；后4列：未来4个期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个股票交易日；后5列：期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前4列：过去3个股票交易日+今天单天；后4列：未来4个期权到期日"
+        else "前3列：过去3个股票交易日；后5列：期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
@@ -1792,8 +1761,8 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         status_msg=status_msg,
         cache_time=cache_time,
         prev_date_str=prev_date_str,
-        title_prefix=f"📈 {symbol} 过去3交易日+今天(4天) & 未来4期权到期日矩阵",
-        left_top_title="4天+4到期",
+        title_prefix=f"📈 {symbol} 过去3交易日 & 期权到期日多空墙矩阵",
+        left_top_title="3日+5到期",
         left_bot_title="日/到期轴",
         info_note=info_note,
     )
@@ -2474,7 +2443,7 @@ def render_12m_cycle_block_above_options(
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=15)),
     )
     fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
-    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dot")
+    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dash")
     st.plotly_chart(fig_upper, use_container_width=True)
 
     lower_x = [r["lower_x"] for r in rows]
@@ -2487,8 +2456,7 @@ def render_12m_cycle_block_above_options(
     ]
 
     fig_lower = go.Figure()
-    # Trading 212 风格均匀细虚线基准线
-    fig_lower.add_hline(y=0, line_dash="dot", line_color="#64748b", line_width=1.4)
+    fig_lower.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1.4)
 
     for idx_r, r in enumerate(rows):
         amp_v = r["flow_amp_val"]
@@ -2535,7 +2503,7 @@ def render_12m_cycle_block_above_options(
         showlegend=False,
     )
     fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
-    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dot")
+    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dash")
     st.plotly_chart(fig_lower, use_container_width=True)
 
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
@@ -2765,7 +2733,6 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        # Trading 212 风格主走势线与细密虚线参考线
         fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#009de0", width=2.4), showlegend=False))
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
@@ -2775,7 +2742,7 @@ elif st.session_state.page == "Stock Analysis":
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=call_wall_series, mode='lines',
                 name=f"CALL Wall: ${latest_call_val:.2f}",
-                line=dict(color='#16a34a', width=1.6, dash='dot')
+                line=dict(color='#16a34a', width=1.8, dash='dash')
             ))
             fig.add_annotation(
                 x=hdf["Date"].iloc[-1], y=latest_call_val,
@@ -2787,7 +2754,7 @@ elif st.session_state.page == "Stock Analysis":
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=put_wall_series, mode='lines',
                 name=f"PUT Wall: ${latest_put_val:.2f}",
-                line=dict(color='#dc2626', width=1.6, dash='dot'),
+                line=dict(color='#dc2626', width=1.8, dash='dash'),
                 fill='tonexty', fillcolor='rgba(0, 157, 224, 0.04)'
             ))
             fig.add_annotation(
@@ -2799,13 +2766,13 @@ elif st.session_state.page == "Stock Analysis":
 
         fig.add_hline(
             y=cur_price,
-            line_dash="dot",
-            line_color="#009de0",
+            line_dash="dash",
+            line_color="#475569",
             line_width=1.6,
             annotation_text=f" {cur_price:.2f} ",
             annotation_position="right",
             annotation_font=dict(color="#fff", size=18),
-            annotation_bgcolor="#009de0"
+            annotation_bgcolor="#475569"
         )
 
         fig.update_layout(
@@ -2814,7 +2781,7 @@ elif st.session_state.page == "Stock Analysis":
             font=dict(size=19, color="#1e293b"),
             margin=dict(l=8, r=195, t=10, b=10), showlegend=False
         )
-        fig.update_yaxes(side="right", gridcolor="#e2e8f0", griddash="dot", range=[y_min, y_max])
+        fig.update_yaxes(side="right", gridcolor="#e2e8f0", griddash="dash", range=[y_min, y_max])
         st.plotly_chart(fig, use_container_width=True)
 
     with col_l:
