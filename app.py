@@ -24,22 +24,22 @@ st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar
 
 st.markdown("""
 <style>
-    .block-container { padding: 0.25rem 0.75rem 0.6rem 0.75rem !important; max-width: 100% !important; }
-    html, body, [class*="css"] { font-size: 18px !important; }
+    .block-container { padding: 0.35rem 0.85rem 0.8rem 0.85rem !important; max-width: 100% !important; }
+    html, body, [class*="css"] { font-size: 23px !important; }
     .stApp { background: radial-gradient(circle at top center, #0a2558 0%, #040d21 65%, #020712 100%) !important; color: #fff !important; }
     header, footer, #MainMenu {visibility: hidden;}
-    div[data-testid="stVerticalBlock"] > div { gap: 0.35rem !important; }
-    .top-bar { background: linear-gradient(90deg, #061533, #0c275e, #061533); border: 1px solid #2563eb; border-radius: 8px; padding: 7px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .brand-title { font-size: 25px !important; font-weight: 800; color: #fff; }
-    .live-badge { color: #4ade80; font-weight: 700; font-size: 16px !important; }
-    .card-header { font-size: 18px !important; font-weight: 800; color: #93c5fd; border-bottom: 1px solid #1e3a8a; padding-bottom: 3px; margin-bottom: 5px; text-transform: uppercase; }
-    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
-    div.stButton > button { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; color: #fff !important; border: 1px solid #60a5fa !important; border-radius: 6px !important; font-size: 18px !important; font-weight: 700 !important; padding: 5px 10px !important; }
-    .stTextInput input, div[data-baseweb="select"] > div { background-color: #07193d !important; color: #fff !important; border: 1px solid #3b82f6 !important; font-size: 18px !important; }
+    div[data-testid="stVerticalBlock"] > div { gap: 0.45rem !important; }
+    .top-bar { background: linear-gradient(90deg, #061533, #0c275e, #061533); border: 1px solid #2563eb; border-radius: 8px; padding: 9px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .brand-title { font-size: 32px !important; font-weight: 800; color: #fff; }
+    .live-badge { color: #4ade80; font-weight: 700; font-size: 21px !important; }
+    .card-header { font-size: 23px !important; font-weight: 800; color: #93c5fd; border-bottom: 1px solid #1e3a8a; padding-bottom: 4px; margin-bottom: 6px; text-transform: uppercase; }
+    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
+    div.stButton > button { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; color: #fff !important; border: 1px solid #60a5fa !important; border-radius: 6px !important; font-size: 23px !important; font-weight: 700 !important; padding: 7px 12px !important; }
+    .stTextInput input, div[data-baseweb="select"] > div { background-color: #07193d !important; color: #fff !important; border: 1px solid #3b82f6 !important; font-size: 23px !important; }
     div[data-testid="stDataFrame"] { border: 1px solid #2563eb !important; border-radius: 8px !important; background-color: #ffffff !important; }
-    .metric-box { background: #061430; border: 1px solid #2563eb; border-radius: 8px; padding: 9px 12px; text-align: center; }
-    .metric-label { font-size: 15px !important; color: #93c5fd; margin-bottom: 2px; font-weight: 700; }
-    .metric-val { font-size: 25px !important; font-weight: 900; color: #fff; }
+    .metric-box { background: #061430; border: 1px solid #2563eb; border-radius: 8px; padding: 11px 14px; text-align: center; }
+    .metric-label { font-size: 19px !important; color: #93c5fd; margin-bottom: 3px; font-weight: 700; }
+    .metric-val { font-size: 32px !important; font-weight: 900; color: #fff; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -1311,15 +1311,15 @@ def _fmt_exp_diff_badge(diff_val: int | None) -> str:
     if diff_val is None:
         return ""
     if diff_val > 0:
-        return f"<span style='color:#15803d; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
+        return f"<span style='color:#15803d; font-weight:900; font-size:15px;'>({diff_val:+,})</span>"
     if diff_val < 0:
-        return f"<span style='color:#b91c1c; font-weight:900; font-size:12px;'>({diff_val:+,})</span>"
-    return "<span style='color:#64748b; font-weight:800; font-size:12px;'>(+0)</span>"
+        return f"<span style='color:#b91c1c; font-weight:900; font-size:15px;'>({diff_val:+,})</span>"
+    return "<span style='color:#64748b; font-weight:800; font-size:15px;'>(+0)</span>"
 
 
 def _recent_3_trading_days_and_today(symbol: str, spot: float) -> list[dict[str, Any]]:
     """
-    获取“过去 3 个股票交易日 + 今天单天”共 4 天的数据：
+    过去 3 个股票交易日 + 今天单天（共 4 天）：
     - 过去 3 个股票交易日：填真实历史收盘价（折线连线用），期权墙相关留空 '—'
     - 今天单天：填今天现价 spot（折线连线用），期权墙相关留空 '—'
     """
@@ -1534,8 +1534,13 @@ def _render_matrix_style_html(
     left_top_title: str,
     left_bot_title: str,
     info_note: str,
-) -> str:
-    """统一渲染“真实期权到期日多空墙矩阵”视觉格式（顶部表头 + 上3档 Call + 中间折线绘图区 + 下3档 Put + 底部表头）。"""
+) -> tuple[str, int]:
+    """
+    整体放大 30%（× 1.3），空间不够的地方加高/多行排布：
+    - 顶部标题与图例/汇总条增高，避免挤压
+    - 上/下3档每档加高并允许双行/紧凑排布，防止横向溢出
+    - 折线区加高，数字与标注更清晰
+    """
     layout_cols = max(1, len(cols_data))
 
     all_vals = []
@@ -1549,32 +1554,32 @@ def _render_matrix_style_html(
     v_min = min(all_vals)
     v_max = max(all_vals)
     v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
-    y_low = v_min - v_span * 0.16
-    y_high = v_max + v_span * 0.16
+    y_low = v_min - v_span * 0.18
+    y_high = v_max + v_span * 0.18
 
-    col_w = 160
-    left_axis_w = 98
+    col_w = 210
+    left_axis_w = 132
     total_chart_w = layout_cols * col_w
-    header_h = 54
-    top3_h = 102
-    svg_h = 250
-    bot3_h = 102
-    footer_h = 48
+    header_h = 74
+    top3_h = 156
+    svg_h = 330
+    bot3_h = 156
+    footer_h = 66
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 36) + 18), 1)
+        return round(svg_h - (ratio * (svg_h - 48) + 24), 1)
 
     svg_elements = ""
     y_ticks_html = ""
     for t_i in range(6):
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
-        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='4,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 10}px; right:6px; font-size:13.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
+        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1.2' stroke-dasharray='4,4' />"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:8px; font-size:17.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
-    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#0f172a' stroke-width='2.2' stroke-dasharray='6,4' />"
+    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#0f172a' stroke-width='2.6' stroke-dasharray='6,4' />"
 
     for idx in range(layout_cols):
         x_left = idx * col_w
@@ -1585,7 +1590,7 @@ def _render_matrix_style_html(
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
         elif c_item.get("is_nearest"):
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
-        svg_elements += f"<line x1='{x_left + col_w}' y1='0' x2='{x_left + col_w}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' />"
+        svg_elements += f"<line x1='{x_left + col_w}' y1='0' x2='{x_left + col_w}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1.2' />"
 
     pts_price, pts_call, pts_mp, pts_put = [], [], [], []
     for idx, c in enumerate(cols_data):
@@ -1599,30 +1604,30 @@ def _render_matrix_style_html(
         if c["put_wall"] is not None:
             pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
 
-    def draw_polyline(pts, color, width=2.8, dash=""):
+    def draw_polyline(pts, color, width=3.4, dash=""):
         if len(pts) < 2:
             return ""
         p_str = " ".join([f"{x},{y}" for x, y, _ in pts])
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    svg_elements += draw_polyline(pts_price, "#0f172a", 3.0)
-    svg_elements += draw_polyline(pts_call, "#16a34a", 3.0)
-    svg_elements += draw_polyline(pts_put, "#dc2626", 3.0)
-    svg_elements += draw_polyline(pts_mp, "#2563eb", 2.4, "4,3")
+    svg_elements += draw_polyline(pts_price, "#0f172a", 3.6)
+    svg_elements += draw_polyline(pts_call, "#16a34a", 3.6)
+    svg_elements += draw_polyline(pts_put, "#dc2626", 3.6)
+    svg_elements += draw_polyline(pts_mp, "#2563eb", 3.0, "4,3")
 
     for px_c, py_c, p_val in pts_price:
-        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='#0f172a' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='13.5' font-weight='900' fill='#0f172a'>{p_val:.2f}</text>"
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='5.5' fill='#0f172a' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='#0f172a'>{p_val:.2f}</text>"
     for cx, cy, val in pts_call:
-        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='#16a34a' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14' font-weight='900' fill='#15803d'>{val:g}</text>"
+        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='5.5' fill='#16a34a' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='#15803d'>{val:g}</text>"
     for px, py, pval in pts_put:
-        svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='#dc2626' stroke='#fff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='14' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
+        svg_elements += f"<circle cx='{px}' cy='{py}' r='5.5' fill='#dc2626' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
     for mx, my, mval in pts_mp:
-        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='#2563eb' />"
-        svg_elements += f"<text x='{mx}' y='{my - 8}' text-anchor='middle' font-size='13' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
+        svg_elements += f"<circle cx='{mx}' cy='{my}' r='5' fill='#2563eb' />"
+        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
@@ -1632,7 +1637,7 @@ def _render_matrix_style_html(
 
     cols_html = ""
     if not cols_data:
-        cols_html = f"<div style='flex:1; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
+        cols_html = f"<div style='flex:1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
     else:
         for c in cols_data:
             is_today_col = bool(c.get("is_today"))
@@ -1651,8 +1656,8 @@ def _render_matrix_style_html(
                 bg_cell = "background:#ffffff;"
 
             if not c["has_chain"]:
-                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
-                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
+                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
             else:
                 row_h = top3_h // 3
                 c_rows_html = ""
@@ -1661,9 +1666,17 @@ def _render_matrix_style_html(
                         is_max_c = (k_val == c["call_wall"])
                         hi_style = "background:#dcfce7; font-weight:900; color:#14532d;" if is_max_c else "font-weight:800; color:#0f172a;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
-                        c_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+                        c_rows_html += (
+                            f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; "
+                            f"justify-content:center; padding:0 6px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
+                            f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                            f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
+                            f"<span style='color:#cbd5e1;'>|</span>"
+                            f"<span style='font-size:16px;'>{oi_val:,}</span></div>"
+                            f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
+                        )
                 else:
-                    c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+                    c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
 
                 p_rows_html = ""
                 if c["p_bot"]:
@@ -1671,39 +1684,49 @@ def _render_matrix_style_html(
                         is_max_p = (k_val == c["put_wall"])
                         hi_style = "background:#fee2e2; font-weight:900; color:#7f1d1d;" if is_max_p else "font-weight:800; color:#0f172a;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
-                        p_rows_html += f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; padding:0 5px; font-size:12.5px; box-sizing:border-box; {hi_style}'><span style='font-weight:900;'>{k_val:g}</span><span style='color:#cbd5e1;'>|</span><span>{oi_val:,} {diff_badge}</span></div>"
+                        p_rows_html += (
+                            f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; "
+                            f"justify-content:center; padding:0 6px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
+                            f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                            f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
+                            f"<span style='color:#cbd5e1;'>|</span>"
+                            f"<span style='font-size:16px;'>{oi_val:,}</span></div>"
+                            f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
+                        )
                 else:
-                    p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:15px; color:#94a3b8; font-weight:800;'>—</div>"
+                    p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
 
             top_sub_color = "#1d4ed8" if is_today_col else ("#334155" if is_past_col else "#15803d")
             bot_sub_color = "#94a3b8" if (is_today_col or is_past_col) else "#b91c1c"
 
             cols_html += f"""
                 <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
-                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']} <span style="color:#475569; font-size:11px;">{c['exp_label']}</span></span>
-                        <span style="font-size:12px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
+                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 4px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                        <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
+                        <span style="color:#475569; font-size:14px; font-weight:800;">{c['exp_label']}</span>
+                        <span style="font-size:15.5px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
                     </div>
                     <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
-                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:12.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
-                        <span style="font-size:12px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
+                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 4px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                        <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
+                        <span style="font-size:15.5px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
                     </div>
                 </div>
             """
 
     total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
     svg_top_in_grid = header_h + top3_h
+    comp_height = total_inner_h + 155
 
-    return f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 10px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; padding-bottom:4px; border-bottom:1px solid #cbd5e1;">
-            <div style="font-size:15px; font-weight:900; color:#0f172a;">
-                {title_prefix} ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 6px; border-radius:4px;">${spot:.2f}</span>)
+    html_str = f"""
+    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:10px 12px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid #cbd5e1;">
+            <div style="font-size:19.5px; font-weight:900; color:#0f172a;">
+                {title_prefix} ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 7px; border-radius:4px;">${spot:.2f}</span>)
             </div>
-            <div style="display:flex; gap:12px; font-size:12.5px; font-weight:900;">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
                 <span style="color:#0f172a;">━━ 股价/现价</span>
                 <span style="color:#16a34a;">━━ Call Wall</span>
                 <span style="color:#2563eb;">╌╌ Max Pain</span>
@@ -1712,7 +1735,7 @@ def _render_matrix_style_html(
                 <span style="color:#b91c1c;">(-减红)</span>
             </div>
         </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:3px 8px; margin-bottom:6px; font-size:12.5px; font-weight:800; display:flex; justify-content:space-between;">
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 10px; margin-bottom:8px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
             <span style="color:#15803d;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
             <span>{info_note}</span>
             <span style="color:#b91c1c;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
@@ -1720,24 +1743,24 @@ def _render_matrix_style_html(
 
         <div style="position:relative; display:flex; width:100%; height:{total_inner_h}px;">
             <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid #1e293b; display:flex; flex-direction:column; box-sizing:border-box;">
-                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
+                <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:#f8fafc; box-sizing:border-box;">
                     <span>{left_top_title}</span>
-                    <span style="font-size:11px; font-weight:800; color:#15803d;">股价/Call Wall</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#15803d;">股价/Call Wall</span>
                 </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
+                <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#15803d; background:#f0fdf4; text-align:center; box-sizing:border-box;">
                     <span>上3档 Call</span>
-                    <span style="font-size:11px; font-weight:800;">主力阻力</span>
+                    <span style="font-size:14.5px; font-weight:800;">主力阻力</span>
                 </div>
                 <div style="height:{svg_h}px; position:relative; border-bottom:2px solid #1e293b; background:#ffffff; box-sizing:border-box;">
                     {y_ticks_html}
                 </div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
+                <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#b91c1c; background:#fef2f2; text-align:center; box-sizing:border-box;">
                     <span>下3档 Put</span>
-                    <span style="font-size:11px; font-weight:800;">主力支撑</span>
+                    <span style="font-size:14.5px; font-weight:800;">主力支撑</span>
                 </div>
-                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:13.5px; background:#f8fafc; box-sizing:border-box;">
+                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:#f8fafc; box-sizing:border-box;">
                     <span>{left_bot_title}</span>
-                    <span style="font-size:11px; font-weight:800; color:#b91c1c;">Put Wall</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#b91c1c;">Put Wall</span>
                 </div>
             </div>
 
@@ -1752,13 +1775,14 @@ def _render_matrix_style_html(
         </div>
     </div>
     """
+    return html_str, comp_height
 
 
-def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> str:
+def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[str, int]:
     """
     位于“真实期权到期日”图表正上方的图表：
     过去 3 个股票交易日 + 今天单天（共4天） + 未来 4 个期权到期日（共4期） = 8列，
-    格式与下方的“真实期权到期日”图表完全一致。
+    格式与下方的“真实期权到期日”图表完全一致，整体放大 30%。
     """
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
         symbol, spot, n_future_exp=4
@@ -1892,7 +1916,7 @@ def pull_and_filter_real_expirations(symbol: str, spot: float, max_cols: int = 8
     return cols_data, has_any_real_data, live_count, status_msg, cache_time, agg_walls, prev_date_str
 
 
-def build_custom_option_matrix_html(symbol, spot):
+def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_real_expirations(
         symbol, spot, max_cols=8
     )
@@ -2329,12 +2353,12 @@ def render_12m_cycle_block_above_options(
     now_dt = datetime.today()
     rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
 
-    st.markdown("<div class='module-container' style='padding:10px 12px; margin-bottom:6px;'>", unsafe_allow_html=True)
+    st.markdown("<div class='module-container' style='padding:12px 14px; margin-bottom:8px;'>", unsafe_allow_html=True)
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
-        f"<div class='card-header' style='margin-bottom:2px;'>🧭 {symbol} 独立五行12月能量面板 · 生克加权引擎 ({meta['engine_id']})</div>"
-        f"<div style='font-size:13px; color:#cbd5e1;'>"
+        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 独立五行12月能量面板 · 生克加权引擎 ({meta['engine_id']})</div>"
+        f"<div style='font-size:17px; line-height:1.4; color:#cbd5e1;'>"
         f"① 个股独立五行盘({meta['cohort_type']}·{meta['vol_regime']}): <b>{meta['birthday_mode']} · 日柱 {meta['ganzhi']} · {meta['wuxing_positioning']}</b><br>"
         f"② 加权推演公式: <b>{meta['era_phase']}</b> | <b>{meta['era_trend']}</b><br>"
         f"本月指数: <b><span style='color:#93c5fd;'>{meta['cur_split_desc']}</span></b> | "
@@ -2389,7 +2413,7 @@ def render_12m_cycle_block_above_options(
 
     if meta["alerts"]:
         st.markdown(
-            f"<div style='background:#1e1b4b; border:1px solid #facc15; border-radius:7px; padding:5px 9px; margin:4px 0; font-size:12.5px; color:#fde047; font-weight:800;'>"
+            f"<div style='background:#1e1b4b; border:1px solid #facc15; border-radius:7px; padding:7px 11px; margin:6px 0; font-size:16.5px; color:#fde047; font-weight:800;'>"
             + " ｜ ".join(meta["alerts"])
             + "</div>",
             unsafe_allow_html=True,
@@ -2414,9 +2438,9 @@ def render_12m_cycle_block_above_options(
         name=f"红线：{symbol} [属{meta['element']}] 综合能量线",
         text=[f"{v:.0f}" for v in red_y],
         textposition=red_text_pos,
-        textfont=dict(size=13, color="#b91c1c"),
-        line=dict(color="#ef4444", width=3.0),
-        marker=dict(size=8.5, color="#ef4444", line=dict(color="#ffffff", width=1.2)),
+        textfont=dict(size=17, color="#b91c1c"),
+        line=dict(color="#ef4444", width=3.6),
+        marker=dict(size=10.5, color="#ef4444", line=dict(color="#ffffff", width=1.4)),
         hovertemplate=upper_hover,
     ))
     fig_upper.add_trace(go.Scatter(
@@ -2426,9 +2450,9 @@ def render_12m_cycle_block_above_options(
         name="绿线：实体外卖店利潤模型 (实/现金流)",
         text=[f"{v:.0f}" for v in green_y],
         textposition=green_text_pos,
-        textfont=dict(size=13, color="#15803d"),
-        line=dict(color="#16a34a", width=3.0),
-        marker=dict(size=8.5, color="#16a34a", line=dict(color="#ffffff", width=1.2)),
+        textfont=dict(size=17, color="#15803d"),
+        line=dict(color="#16a34a", width=3.6),
+        marker=dict(size=10.5, color="#16a34a", line=dict(color="#ffffff", width=1.4)),
         hovertemplate="%{x}<br>绿线(实体外卖店): %{y:.1f}<extra></extra>",
     ))
     fig_upper.add_vrect(x0=-0.45, x1=0.45, fillcolor="rgba(148, 163, 184, 0.16)", line_width=0)
@@ -2436,28 +2460,28 @@ def render_12m_cycle_block_above_options(
 
     for r in rows:
         if r["early_shift"]:
-            below_y = max(4.0, min(red_y[r["col_idx"]], green_y[r["col_idx"]]) - 15.0)
+            below_y = max(4.0, min(red_y[r["col_idx"]], green_y[r["col_idx"]]) - 17.0)
             fig_upper.add_annotation(
                 x=r["upper_x"],
                 y=below_y,
                 text="⚡提早~15天",
                 showarrow=False,
                 yanchor="top",
-                font=dict(size=11, color="#b45309"),
+                font=dict(size=14.5, color="#b45309"),
                 bgcolor="rgba(254, 243, 199, 0.94)",
             )
 
     fig_upper.update_layout(
-        title=dict(text=f"① 上轨：{symbol} [属{meta['element']}] 综合能量线 vs 实体外卖店利潤绿线", font=dict(size=13.5, color="#0f172a")),
+        title=dict(text=f"① 上轨：{symbol} [属{meta['element']}] 综合能量线 vs 实体外卖店利潤绿线", font=dict(size=17.5, color="#0f172a")),
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=370,
-        margin=dict(l=20, r=16, t=50, b=98),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+        height=440,
+        margin=dict(l=24, r=18, t=58, b=118),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=15)),
     )
-    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=13.5, color="#0f172a"))
-    fig_upper.update_yaxes(range=[0, 108], title="相对能量 / 利潤指数 (0-100)", gridcolor="#e2e8f0")
+    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=16.5, color="#0f172a"))
+    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
     st.plotly_chart(fig_upper, use_container_width=True)
 
     lower_x = [r["lower_x"] for r in rows]
@@ -2470,7 +2494,7 @@ def render_12m_cycle_block_above_options(
     ]
 
     fig_lower = go.Figure()
-    fig_lower.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1.4)
+    fig_lower.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1.6)
 
     for idx_r, r in enumerate(rows):
         amp_v = r["flow_amp_val"]
@@ -2480,7 +2504,7 @@ def render_12m_cycle_block_above_options(
             x=[lower_x[idx_r], lower_x[idx_r]],
             y=[0.0, amp_v],
             mode="lines",
-            line=dict(color=col_hex, width=4.0),
+            line=dict(color=col_hex, width=4.8),
             hoverinfo="skip",
             showlegend=False,
         ))
@@ -2490,13 +2514,13 @@ def render_12m_cycle_block_above_options(
             mode="markers+text",
             marker=dict(
                 symbol="triangle-up" if is_in else "triangle-down",
-                size=16,
+                size=20,
                 color=col_hex,
-                line=dict(color="#0f172a", width=1.2),
+                line=dict(color="#0f172a", width=1.4),
             ),
             text=[lower_labels[idx_r]],
             textposition="top center" if is_in else "bottom center",
-            textfont=dict(size=11, color=col_hex),
+            textfont=dict(size=14.5, color=col_hex),
             hovertemplate=lower_hover[idx_r],
             showlegend=False,
         ))
@@ -2507,22 +2531,22 @@ def render_12m_cycle_block_above_options(
     fig_lower.update_layout(
         title=dict(
             text=f"② 下轨：{symbol} 历年季节性时间点资金进出场幅度（▲ 升幅/最高 / ▼ 跌幅/最低）",
-            font=dict(size=13.5, color="#0f172a"),
+            font=dict(size=17.5, color="#0f172a"),
         ),
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=345,
-        margin=dict(l=20, r=16, t=44, b=98),
+        height=410,
+        margin=dict(l=24, r=18, t=52, b=118),
         showlegend=False,
     )
-    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=13.5, color="#0f172a"))
-    fig_lower.update_yaxes(range=[-24, 24], title="资金进出场幅度", gridcolor="#e2e8f0")
+    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=16.5, color="#0f172a"))
+    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
     st.plotly_chart(fig_lower, use_container_width=True)
 
     # 位于“真实期权到期日”图表正上方：过去3个股票交易日 + 今天单天(共4天) + 未来4个期权到期日，格式与下方矩阵一致
-    above_3d_1d_4exp_html = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
-    st.components.v1.html(above_3d_1d_4exp_html, height=640, scrolling=False)
+    above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
+    st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -2545,7 +2569,7 @@ if n3.button("3. Options Intelligence", use_container_width=True):
     st.rerun()
 st.session_state.use_live_api = n4.toggle("启用行情接口", value=st.session_state.use_live_api)
 
-st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 3px 0 4px 0;'></div>", unsafe_allow_html=True)
+st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
 
 
 # ==================== PAGE 1: MARKET WATCH ====================
@@ -2600,19 +2624,19 @@ def render_native_market_watch():
     df_watch = pd.DataFrame(rows)
 
     def style_watch(val, col):
-        base = "background-color: #07193d; font-size: 18px; font-weight: 700;"
+        base = "background-color: #07193d; font-size: 23px; font-weight: 700;"
         if col in ["CHANGE", "% CHANGE"]:
             color_str = "#4ade80" if val > 0 else ("#f87171" if val < 0 else "#fff")
             return base + " color: " + color_str + ";"
         if col == "RSI (14)":
             bg_col = "#dc2626" if val >= 70 else ("#eab308" if val <= 40 else "#16a34a")
             fg_col = "#000" if val <= 40 else "#fff"
-            return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 18px; font-weight: 800;"
+            return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 23px; font-weight: 800;"
         if col == "COMPANY CODE":
             return base + " color: #60a5fa; font-weight: 900;"
         if col == "SRC":
             c_src = "#4ade80" if val == "NQ" else ("#38bdf8" if val == "YH" else "#f87171")
-            return base + " color: " + c_src + "; font-size: 14px;"
+            return base + " color: " + c_src + "; font-size: 18px;"
         if col == "TODAY PRICE":
             return base + " color: #facc15; font-weight: 800;"
         return base + " color: #fff;"
@@ -2620,8 +2644,9 @@ def render_native_market_watch():
     fmt = {"TODAY PRICE": "{:.2f}", "YESTERDAY PRICE": "{:.2f}", "CHANGE": "{:+.2f}", "% CHANGE": "{:+.2f}%", "MA20": "{:.2f}", "MA50": "{:.2f}", "MA200": "{:.2f}", "YEARLY HIGH": "{:.2f}", "YEARLY LOW": "{:.2f}", "RSI (14)": "{:.1f}"}
     styled_df = df_watch.style.apply(lambda c: [style_watch(v, c.name) for v in c], axis=0).format(fmt)
 
-    full_table_height = (len(df_watch) + 1) * 42 + 12
-    event = st.dataframe(styled_df, use_container_width=True, height=full_table_height, row_height=42, hide_index=True, on_select="rerun", selection_mode="single-row")
+    row_h = 54
+    full_table_height = (len(df_watch) + 1) * row_h + 18
+    event = st.dataframe(styled_df, use_container_width=True, height=full_table_height, row_height=row_h, hide_index=True, on_select="rerun", selection_mode="single-row")
 
     if event and event.selection and "rows" in event.selection and len(event.selection.rows) > 0:
         selected_idx = event.selection.rows[0]
@@ -2639,7 +2664,7 @@ def render_native_market_watch():
         st.session_state.tickers.remove(del_sym)
         sync_watchlist_to_url()
         st.rerun()
-    summary_html = "<div style='text-align:right; padding-top:4px; font-size:17px; font-weight:800;'><span style='color:#4ade80;'>▲ " + str(gainers) + " Gainers</span> | <span style='color:#f87171;'>● " + str(losers) + " Losers</span> | Total: " + str(len(df_watch)) + "</div>"
+    summary_html = "<div style='text-align:right; padding-top:6px; font-size:22px; font-weight:800;'><span style='color:#4ade80;'>▲ " + str(gainers) + " Gainers</span> | <span style='color:#f87171;'>● " + str(losers) + " Losers</span> | Total: " + str(len(df_watch)) + "</div>"
     b3.markdown(summary_html, unsafe_allow_html=True)
 
 
@@ -2722,7 +2747,7 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#0284c7", width=2.5), showlegend=False))
+        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#0284c7", width=3.0), showlegend=False))
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
             latest_call_val = float(call_wall_series.iloc[-1])
@@ -2731,44 +2756,44 @@ elif st.session_state.page == "Stock Analysis":
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=call_wall_series, mode='lines',
                 name=f"CALL Wall: ${latest_call_val:.2f}",
-                line=dict(color='#16a34a', width=2, dash='dash')
+                line=dict(color='#16a34a', width=2.5, dash='dash')
             ))
             fig.add_annotation(
                 x=hdf["Date"].iloc[-1], y=latest_call_val,
                 text=f" 🟢 CALL Wall ({wall_source_tag}): ${latest_call_val:.2f} ",
                 showarrow=False, xanchor="left", yanchor="middle",
-                font=dict(color="#16a34a", size=12, family="sans-serif")
+                font=dict(color="#16a34a", size=15.5, family="sans-serif")
             )
 
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=put_wall_series, mode='lines',
                 name=f"PUT Wall: ${latest_put_val:.2f}",
-                line=dict(color='#dc2626', width=2, dash='dash'),
+                line=dict(color='#dc2626', width=2.5, dash='dash'),
                 fill='tonexty', fillcolor='rgba(22, 163, 74, 0.04)'
             ))
             fig.add_annotation(
                 x=hdf["Date"].iloc[-1], y=latest_put_val,
                 text=f" 🔴 PUT Wall ({wall_source_tag}): ${latest_put_val:.2f} ",
                 showarrow=False, xanchor="left", yanchor="middle",
-                font=dict(color="#dc2626", size=12, family="sans-serif")
+                font=dict(color="#dc2626", size=15.5, family="sans-serif")
             )
 
         fig.add_hline(
             y=cur_price,
             line_dash="dash",
             line_color="#64748b",
-            line_width=2,
+            line_width=2.4,
             annotation_text=f" {cur_price:.2f} ",
             annotation_position="right",
-            annotation_font=dict(color="#fff", size=14),
+            annotation_font=dict(color="#fff", size=18),
             annotation_bgcolor="#334155"
         )
 
         fig.update_layout(
             template="plotly_white", paper_bgcolor="#fff", plot_bgcolor="#fff",
-            xaxis_rangeslider_visible=False, height=390,
-            font=dict(size=15, color="#1e293b"),
-            margin=dict(l=10, r=175, t=10, b=10), showlegend=False
+            xaxis_rangeslider_visible=False, height=460,
+            font=dict(size=19, color="#1e293b"),
+            margin=dict(l=12, r=210, t=12, b=12), showlegend=False
         )
         fig.update_yaxes(side="right", gridcolor="#e2e8f0", range=[y_min, y_max])
         st.plotly_chart(fig, use_container_width=True)
@@ -2782,10 +2807,10 @@ elif st.session_state.page == "Stock Analysis":
             bg = "#eab308" if pct == 0 else "#07193d"
             fg = "#000" if pct == 0 else ("#4ade80" if pct > 0 else "#f87171")
             fw = "900" if pct == 0 else "700"
-            rows_html += "<tr style='background:" + bg + ";border-bottom:1px solid #1e3a8a;'><td style='padding:7px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:13px;'>" + lbl + "</td><td style='padding:7px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:13px;text-align:right;'>" + f"{tp:.2f}" + "</td></tr>"
+            rows_html += "<tr style='background:" + bg + ";border-bottom:1px solid #1e3a8a;'><td style='padding:9px 10px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;'>" + lbl + "</td><td style='padding:9px 10px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;text-align:right;'>" + f"{tp:.2f}" + "</td></tr>"
 
-        html_box = "<div style='background:#061430;border:1px solid #2563eb;border-radius:8px;height:480px;overflow-y:auto;padding:3px;'><table style='width:100%;border-collapse:collapse;font-family:sans-serif;'><thead><tr style='border-bottom:2px solid #1e3a8a;color:#93c5fd;font-size:13px;position:sticky;top:0;background:#061430;'><th style='padding:6px 8px;text-align:left;'>LEVEL</th><th style='padding:6px 8px;text-align:right;'>TARGET PRICE</th></tr></thead><tbody>" + rows_html + "</tbody></table></div>"
-        st.components.v1.html(html_box, height=495)
+        html_box = "<div style='background:#061430;border:1px solid #2563eb;border-radius:8px;height:550px;overflow-y:auto;padding:4px;'><table style='width:100%;border-collapse:collapse;font-family:sans-serif;'><thead><tr style='border-bottom:2px solid #1e3a8a;color:#93c5fd;font-size:17px;position:sticky;top:0;background:#061430;'><th style='padding:8px 10px;text-align:left;'>LEVEL</th><th style='padding:8px 10px;text-align:right;'>TARGET PRICE</th></tr></thead><tbody>" + rows_html + "</tbody></table></div>"
+        st.components.v1.html(html_box, height=568)
 
     prev_val = float(m["prev"])
     chg = round(cur_price - prev_val, 2)
@@ -2793,7 +2818,7 @@ elif st.session_state.page == "Stock Analysis":
     cc = "#4ade80" if chg >= 0 else "#f87171"
     k1, k2, k3, k4, k5, k6 = st.columns(6)
 
-    k1.markdown("<div class='metric-box'><div class='metric-label'>Current Price</div><div class='metric-val'>" + f"{cur_price:.2f}" + " <span style='font-size:17px;color:" + cc + ";'>(" + f"{pct_c:+.2f}" + "%)</span></div></div>", unsafe_allow_html=True)
+    k1.markdown("<div class='metric-box'><div class='metric-label'>Current Price</div><div class='metric-val'>" + f"{cur_price:.2f}" + " <span style='font-size:22px;color:" + cc + ";'>(" + f"{pct_c:+.2f}" + "%)</span></div></div>", unsafe_allow_html=True)
     k2.markdown("<div class='metric-box'><div class='metric-label'>52W High</div><div class='metric-val'>" + f"{float(m.get('high52', cur_price)):.2f}" + "</div></div>", unsafe_allow_html=True)
     k3.markdown("<div class='metric-box'><div class='metric-label'>52W Low</div><div class='metric-val'>" + f"{float(m.get('low52', cur_price)):.2f}" + "</div></div>", unsafe_allow_html=True)
     k4.markdown("<div class='metric-box'><div class='metric-label'>Market Cap</div><div class='metric-val'>" + str(m.get('mcap', 'N/A')) + "</div></div>", unsafe_allow_html=True)
@@ -2826,8 +2851,8 @@ elif st.session_state.page == "Options Intelligence":
 
     render_12m_cycle_block_above_options(sym, m_data=m_opt, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=prev_spot_val)
 
-    matrix_html = build_custom_option_matrix_html(sym, spot)
-    st.components.v1.html(matrix_html, height=640, scrolling=False)
+    matrix_html, matrix_h = build_custom_option_matrix_html(sym, spot)
+    st.components.v1.html(matrix_html, height=matrix_h, scrolling=False)
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
     hdr_c1, hdr_c2 = st.columns([4.5, 1.5])
@@ -2891,8 +2916,8 @@ elif st.session_state.page == "Options Intelligence":
             st.markdown("""
             <style>
                 table.table-white { width: 100%; background-color: #ffffff !important; color: #0f172a !important; border-collapse: collapse; font-family: sans-serif; border-radius: 6px; overflow: hidden; }
-                table.table-white th { background-color: #f1f5f9 !important; color: #1e293b !important; font-weight: 900; padding: 9px 12px; border-bottom: 2px solid #cbd5e1; text-align: center; font-size: 16px; }
-                table.table-white td { background-color: #ffffff !important; color: #0f172a !important; padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-size: 16px; font-weight: 800; text-align: center; }
+                table.table-white th { background-color: #f1f5f9 !important; color: #1e293b !important; font-weight: 900; padding: 11px 14px; border-bottom: 2px solid #cbd5e1; text-align: center; font-size: 21px; }
+                table.table-white td { background-color: #ffffff !important; color: #0f172a !important; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 21px; font-weight: 800; text-align: center; }
                 table.table-white tr:hover td { background-color: #f8fafc !important; }
             </style>
             """, unsafe_allow_html=True)
