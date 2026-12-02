@@ -24,7 +24,7 @@ st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar
 
 st.markdown("""
 <style>
-    .block-container { padding: 0.35rem 0.85rem 0.8rem 0.85rem !important; max-width: 100% !important; }
+    .block-container { padding: 0.35rem 0.65rem 0.8rem 0.65rem !important; max-width: 100% !important; }
     html, body, [class*="css"] { font-size: 23px !important; }
     .stApp { background: radial-gradient(circle at top center, #0a2558 0%, #040d21 65%, #020712 100%) !important; color: #fff !important; }
     header, footer, #MainMenu {visibility: hidden;}
@@ -33,10 +33,16 @@ st.markdown("""
     .brand-title { font-size: 32px !important; font-weight: 800; color: #fff; }
     .live-badge { color: #4ade80; font-weight: 700; font-size: 21px !important; }
     .card-header { font-size: 23px !important; font-weight: 800; color: #93c5fd; border-bottom: 1px solid #1e3a8a; padding-bottom: 4px; margin-bottom: 6px; text-transform: uppercase; }
-    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
+    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 10px 10px; margin-bottom: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
     div.stButton > button { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; color: #fff !important; border: 1px solid #60a5fa !important; border-radius: 6px !important; font-size: 23px !important; font-weight: 700 !important; padding: 7px 12px !important; }
     .stTextInput input, div[data-baseweb="select"] > div { background-color: #07193d !important; color: #fff !important; border: 1px solid #3b82f6 !important; font-size: 23px !important; }
     div[data-testid="stDataFrame"] { border: 1px solid #2563eb !important; border-radius: 8px !important; background-color: #ffffff !important; }
+    div[data-testid="stDataFrame"] th,
+    div[data-testid="stDataFrame"] [role="columnheader"],
+    div[data-testid="stDataFrame"] [role="gridcell"] {
+        padding-left: 6px !important;
+        padding-right: 6px !important;
+    }
     .metric-box { background: #061430; border: 1px solid #2563eb; border-radius: 8px; padding: 11px 14px; text-align: center; }
     .metric-label { font-size: 19px !important; color: #93c5fd; margin-bottom: 3px; font-weight: 700; }
     .metric-val { font-size: 32px !important; font-weight: 900; color: #fff; }
@@ -1318,11 +1324,6 @@ def _fmt_exp_diff_badge(diff_val: int | None) -> str:
 
 
 def _recent_3_trading_days_and_today(symbol: str, spot: float) -> list[dict[str, Any]]:
-    """
-    过去 3 个股票交易日 + 今天单天（共 4 天）：
-    - 过去 3 个股票交易日：填真实历史收盘价（折线连线用），期权墙相关留空 '—'
-    - 今天单天：填今天现价 spot（折线连线用），期权墙相关留空 '—'
-    """
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     today_date = datetime.today().date()
@@ -1403,11 +1404,6 @@ def pull_and_filter_3d_1d_4exp(
     spot: float,
     n_future_exp: int = 4,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
-    """
-    上方图表数据源：
-    - 前 4 列：过去 3 个股票交易日 + 今天单天
-    - 后 4 列：未来 4 个真实期权到期日
-    """
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
@@ -1536,10 +1532,8 @@ def _render_matrix_style_html(
     info_note: str,
 ) -> tuple[str, int]:
     """
-    整体放大 30%（× 1.3），空间不够的地方加高/多行排布：
-    - 顶部标题与图例/汇总条增高，避免挤压
-    - 上/下3档每档加高并允许双行/紧凑排布，防止横向溢出
-    - 折线区加高，数字与标注更清晰
+    整体拉满容器宽度（width:100%），并让上下网格列宽严格同步（统一 grid-template-columns），
+    SVG 坐标与对应列中心对齐，字号保持现有放大后的大小不变。
     """
     layout_cols = max(1, len(cols_data))
 
@@ -1557,9 +1551,10 @@ def _render_matrix_style_html(
     y_low = v_min - v_span * 0.18
     y_high = v_max + v_span * 0.18
 
-    col_w = 210
-    left_axis_w = 132
-    total_chart_w = layout_cols * col_w
+    left_axis_w = 128
+    # 基准逻辑宽度用于 SVG 坐标归一化（配合 100% 宽度或 viewBox 严格等分列）
+    col_unit = 180
+    total_chart_w = layout_cols * col_unit
     header_h = 74
     top3_h = 156
     svg_h = 330
@@ -1582,19 +1577,19 @@ def _render_matrix_style_html(
     svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#0f172a' stroke-width='2.6' stroke-dasharray='6,4' />"
 
     for idx in range(layout_cols):
-        x_left = idx * col_w
+        x_left = idx * col_unit
         c_item = cols_data[idx] if idx < len(cols_data) else {}
         if c_item.get("is_today"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(59, 130, 246, 0.12)' />"
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(59, 130, 246, 0.12)' />"
         elif c_item.get("col_kind") == "past_3d":
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
         elif c_item.get("is_nearest"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_w}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
-        svg_elements += f"<line x1='{x_left + col_w}' y1='0' x2='{x_left + col_w}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1.2' />"
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
+        svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1.2' />"
 
     pts_price, pts_call, pts_mp, pts_put = [], [], [], []
     for idx, c in enumerate(cols_data):
-        cx = round(idx * col_w + col_w / 2, 1)
+        cx = round(idx * col_unit + col_unit / 2, 1)
         if c.get("col_kind") in ("past_3d", "today_1d") and c.get("spot") is not None:
             pts_price.append((cx, val_to_y(c["spot"]), c["spot"]))
         if c["call_wall"] is not None:
@@ -1637,7 +1632,7 @@ def _render_matrix_style_html(
 
     cols_html = ""
     if not cols_data:
-        cols_html = f"<div style='flex:1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
+        cols_html = f"<div style='grid-column: 1 / -1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#64748b;'>暂未获取到 {symbol} 数据</div>"
     else:
         for c in cols_data:
             is_today_col = bool(c.get("is_today"))
@@ -1700,8 +1695,8 @@ def _render_matrix_style_html(
             bot_sub_color = "#94a3b8" if (is_today_col or is_past_col) else "#b91c1c"
 
             cols_html += f"""
-                <div style="flex:1; min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
-                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 4px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                <div style="min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
+                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 3px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
                         <span style="color:#475569; font-size:14px; font-weight:800;">{c['exp_label']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
@@ -1709,7 +1704,7 @@ def _render_matrix_style_html(
                     <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
-                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 4px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 3px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
                     </div>
@@ -1719,9 +1714,10 @@ def _render_matrix_style_html(
     total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
     svg_top_in_grid = header_h + top3_h
     comp_height = total_inner_h + 155
+    grid_cols_template = f"repeat({layout_cols}, minmax(0, 1fr))"
 
     html_str = f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:10px 12px; font-family:sans-serif; color:#0f172a; width:100%; box-sizing:border-box;">
+    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 8px; font-family:sans-serif; color:#0f172a; width:100%; max-width:100%; box-sizing:border-box;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid #cbd5e1;">
             <div style="font-size:19.5px; font-weight:900; color:#0f172a;">
                 {title_prefix} ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 7px; border-radius:4px;">${spot:.2f}</span>)
@@ -1764,10 +1760,10 @@ def _render_matrix_style_html(
                 </div>
             </div>
 
-            <div style="position:relative; display:flex; flex:1; min-width:0;">
+            <div style="position:relative; display:grid; grid-template-columns:{grid_cols_template}; flex:1; min-width:0; width:100%;">
                 {cols_html}
                 <div style="position:absolute; top:{svg_top_in_grid}px; left:0; width:100%; height:{svg_h}px; pointer-events:none;">
-                    <svg width="{total_chart_w}" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" preserveAspectRatio="none" style="width:100%; height:100%;" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="100%" height="{svg_h}" viewBox="0 0 {total_chart_w} {svg_h}" preserveAspectRatio="none" style="width:100%; height:100%; display:block;" xmlns="http://www.w3.org/2000/svg">
                         {svg_elements}
                     </svg>
                 </div>
@@ -1779,11 +1775,6 @@ def _render_matrix_style_html(
 
 
 def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[str, int]:
-    """
-    位于“真实期权到期日”图表正上方的图表：
-    过去 3 个股票交易日 + 今天单天（共4天） + 未来 4 个期权到期日（共4期） = 8列，
-    格式与下方的“真实期权到期日”图表完全一致，整体放大 30%。
-    """
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
         symbol, spot, n_future_exp=4
     )
@@ -1808,7 +1799,6 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
 
 
 def pull_and_filter_real_expirations(symbol: str, spot: float, max_cols: int = 8) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
-    """下方“真实期权到期日”图表数据源：按期权链真实到期日逐列排列。"""
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
@@ -2251,6 +2241,9 @@ def _build_ticker_isolated_12m_payload(
         flow_arrow_txt = s_flow["arrow_badge"]
         yy_short = str(y_num)[2:]
 
+        # 下轨去掉干支前缀（如“己亥·成果入库” -> “成果入库”）
+        stage_tail = macro_bg["stage"].split("·")[-1] if "·" in macro_bg["stage"] else macro_bg["stage"]
+
         rows.append({
             "col_idx": col_idx,
             "col_tag": col_tag,
@@ -2282,8 +2275,10 @@ def _build_ticker_isolated_12m_payload(
             "flow_tone": flow_tone,
             "action_label": action_label,
             "override_key": override_key,
-            "upper_x": f"{col_tag}<br>{m_num:02d}/{yy_short}（{m_gan}{m_zhi}-{month_elem_str}）<br><b>{stage}</b>",
-            "lower_x": f"{m_num:02d}/{yy_short}<br>{m_gan}{m_zhi}·{macro_bg['stage'].split('·')[-1]}<br><b>-{flow_label}</b>",
+            # 上轨三横行：第一横行月份、第二横行“什么月”（干支+五行）、第三横行标签
+            "upper_x": f"{m_num:02d}/{yy_short}<br>{m_gan}{m_zhi}·{month_elem_str}<br><b>{stage}</b>",
+            # 下轨去掉干支前缀
+            "lower_x": f"{m_num:02d}/{yy_short}<br>{stage_tail}<br><b>-{flow_label}</b>",
         })
 
     alerts: list[str] = []
@@ -2353,7 +2348,7 @@ def render_12m_cycle_block_above_options(
     now_dt = datetime.today()
     rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
 
-    st.markdown("<div class='module-container' style='padding:12px 14px; margin-bottom:8px;'>", unsafe_allow_html=True)
+    st.markdown("<div class='module-container' style='padding:10px 8px; margin-bottom:8px;'>", unsafe_allow_html=True)
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
@@ -2476,11 +2471,11 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=440,
-        margin=dict(l=24, r=18, t=58, b=118),
+        height=410,
+        margin=dict(l=22, r=14, t=54, b=102),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=15)),
     )
-    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=16.5, color="#0f172a"))
+    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
     fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
     st.plotly_chart(fig_upper, use_container_width=True)
 
@@ -2536,15 +2531,14 @@ def render_12m_cycle_block_above_options(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=410,
-        margin=dict(l=24, r=18, t=52, b=118),
+        height=405,
+        margin=dict(l=22, r=14, t=52, b=105),
         showlegend=False,
     )
-    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=16.5, color="#0f172a"))
+    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
     fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
     st.plotly_chart(fig_lower, use_container_width=True)
 
-    # 位于“真实期权到期日”图表正上方：过去3个股票交易日 + 今天单天(共4天) + 未来4个期权到期日，格式与下方矩阵一致
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
@@ -2644,9 +2638,34 @@ def render_native_market_watch():
     fmt = {"TODAY PRICE": "{:.2f}", "YESTERDAY PRICE": "{:.2f}", "CHANGE": "{:+.2f}", "% CHANGE": "{:+.2f}%", "MA20": "{:.2f}", "MA50": "{:.2f}", "MA200": "{:.2f}", "YEARLY HIGH": "{:.2f}", "YEARLY LOW": "{:.2f}", "RSI (14)": "{:.1f}"}
     styled_df = df_watch.style.apply(lambda c: [style_watch(v, c.name) for v in c], axis=0).format(fmt)
 
+    col_cfg = {
+        "COMPANY CODE": st.column_config.TextColumn("CODE", width="small"),
+        "SRC": st.column_config.TextColumn("SRC", width="small"),
+        "TODAY PRICE": st.column_config.NumberColumn("TODAY", width="small"),
+        "YESTERDAY PRICE": st.column_config.NumberColumn("PREV", width="small"),
+        "CHANGE": st.column_config.NumberColumn("CHG", width="small"),
+        "% CHANGE": st.column_config.NumberColumn("% CHG", width="small"),
+        "MA20": st.column_config.NumberColumn("MA20", width="small"),
+        "MA50": st.column_config.NumberColumn("MA50", width="small"),
+        "MA200": st.column_config.NumberColumn("MA200", width="small"),
+        "PE RATE": st.column_config.TextColumn("PE", width="small"),
+        "YEARLY HIGH": st.column_config.NumberColumn("52W HI", width="small"),
+        "YEARLY LOW": st.column_config.NumberColumn("52W LO", width="small"),
+        "RSI (14)": st.column_config.NumberColumn("RSI (14)", width="small"),
+    }
+
     row_h = 54
     full_table_height = (len(df_watch) + 1) * row_h + 18
-    event = st.dataframe(styled_df, use_container_width=True, height=full_table_height, row_height=row_h, hide_index=True, on_select="rerun", selection_mode="single-row")
+    event = st.dataframe(
+        styled_df,
+        column_config=col_cfg,
+        use_container_width=True,
+        height=full_table_height,
+        row_height=row_h,
+        hide_index=True,
+        on_select="rerun",
+        selection_mode="single-row",
+    )
 
     if event and event.selection and "rows" in event.selection and len(event.selection.rows) > 0:
         selected_idx = event.selection.rows[0]
