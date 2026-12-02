@@ -1363,10 +1363,9 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     today_date = datetime.today().date()
-    past_pairs: list[tuple[datetime, float | None]] = []
+    past_triples: list[tuple[datetime, float | None, float | None, float | None]] = []
 
     if hdf is not None and not hdf.empty and "Date" in hdf.columns:
-        val_col = "High" if "High" in hdf.columns else "Close"
         df_s = hdf.copy()
         df_s["Date"] = pd.to_datetime(df_s["Date"]).dt.tz_localize(None)
         df_s = df_s.sort_values("Date")
@@ -1374,27 +1373,39 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
         past_df = df_s[df_s["d_only"] < today_date]
         for _, r in past_df.tail(3).iterrows():
             dt_obj = datetime(r["d_only"].year, r["d_only"].month, r["d_only"].day)
-            px_v = _parse_float_clean(r[val_col])
-            if px_v is None or px_v <= 0:
-                px_v = _parse_float_clean(r.get("Close"))
-            past_pairs.append((dt_obj, round(float(px_v), 2) if px_v is not None and px_v > 0 else None))
+            c_v = _parse_float_clean(r.get("Close"))
+            h_v = _parse_float_clean(r.get("High"))
+            l_v = _parse_float_clean(r.get("Low"))
+            if h_v is None or h_v <= 0:
+                h_v = c_v
+            if l_v is None or l_v <= 0:
+                l_v = c_v
+            if c_v is not None and c_v > 0 and h_v is not None and l_v is not None:
+                h_v = max(float(h_v), float(c_v), float(l_v))
+                l_v = min(float(l_v), float(c_v), float(h_v))
+            past_triples.append((
+                dt_obj,
+                round(float(c_v), 2) if c_v is not None and c_v > 0 else None,
+                round(float(h_v), 2) if h_v is not None and h_v > 0 else None,
+                round(float(l_v), 2) if l_v is not None and l_v > 0 else None,
+            ))
 
-    if len(past_pairs) < 3:
-        existing_dates = {p[0].date() for p in past_pairs}
+    if len(past_triples) < 3:
+        existing_dates = {p[0].date() for p in past_triples}
         cursor = today_date - timedelta(days=1)
-        fb_list: list[tuple[datetime, float | None]] = []
-        while len(fb_list) + len(past_pairs) < 3:
+        fb_list: list[tuple[datetime, float | None, float | None, float | None]] = []
+        while len(fb_list) + len(past_triples) < 3:
             if cursor.weekday() < 5 and cursor not in existing_dates:
-                fb_list.append((datetime(cursor.year, cursor.month, cursor.day), None))
+                fb_list.append((datetime(cursor.year, cursor.month, cursor.day), None, None, None))
             cursor -= timedelta(days=1)
         fb_list.reverse()
-        past_pairs = fb_list + past_pairs
+        past_triples = fb_list + past_triples
 
     snaps = _load_oi_snapshots()
     hist_eod_map = snaps.get("_eod_trading_day_walls", {}).get(symbol.upper().strip(), {})
 
     out_cols: list[dict[str, Any]] = []
-    for dt_p, px_p in past_pairs[-3:]:
+    for dt_p, px_c, px_h, px_l in past_triples[-3:]:
         d_key = dt_p.strftime("%Y-%m-%d")
         wd_cn = _weekday_cn(dt_p)
         eod_rec = hist_eod_map.get(d_key, {}) if isinstance(hist_eod_map, dict) else {}
@@ -1403,13 +1414,22 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
         pw_val = _parse_float_clean(eod_rec.get("put_wall"))
         mp_val = _parse_float_clean(eod_rec.get("max_pain"))
 
+        if px_h is not None and px_l is not None:
+            hl_label = f"高{px_h:.2f}/低{px_l:.2f}"
+        elif px_h is not None:
+            hl_label = f"高 {px_h:.2f}"
+        elif px_l is not None:
+            hl_label = f"低 {px_l:.2f}"
+        else:
+            hl_label = "历史交易日"
+
         out_cols.append({
             "col_kind": "past_3d",
             "day_key": d_key,
             "date": dt_p,
             "date_str": dt_p.strftime("%d/%m"),
             "exp_label": f"前3日·{wd_cn}",
-            "call_wall_px_label": f"高 {px_p:.2f}" if px_p is not None else "历史交易日",
+            "call_wall_px_label": hl_label,
             "put_wall_px_label": f"PW {pw_val:g}" if pw_val is not None else "—",
             "is_nearest": False,
             "is_today": False,
@@ -1419,7 +1439,9 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
             "p_bot": [],
             "call_wall": cw_val,
             "max_pain": mp_val,
-            "spot": px_p,
+            "spot": px_c,
+            "high_px": px_h,
+            "low_px": px_l,
             "put_wall": pw_val,
         })
     return out_cols
@@ -1730,7 +1752,7 @@ def _render_matrix_style_html(
 
     all_vals = []
     for c in cols_data:
-        for v in [c["call_wall"], c["max_pain"], c["spot"], c["put_wall"]]:
+        for v in [c["call_wall"], c["max_pain"], c["spot"], c.get("high_px"), c.get("low_px"), c["put_wall"]]:
             if v is not None:
                 all_vals.append(v)
     if not all_vals:
@@ -1739,21 +1761,21 @@ def _render_matrix_style_html(
     v_min = min(all_vals)
     v_max = max(all_vals)
     v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
-    y_low = v_min - v_span * 0.18
-    y_high = v_max + v_span * 0.18
+    y_low = v_min - v_span * 0.20
+    y_high = v_max + v_span * 0.20
 
     left_axis_w = 112
     col_unit = 180
     total_chart_w = layout_cols * col_unit
-    header_h = 74
+    header_h = 82
     top3_h = 156
-    svg_h = 330
+    svg_h = 340
     bot3_h = 156
     footer_h = 66
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 48) + 24), 1)
+        return round(svg_h - (ratio * (svg_h - 54) + 27), 1)
 
     svg_elements = ""
     y_ticks_html = ""
@@ -1777,11 +1799,16 @@ def _render_matrix_style_html(
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
         svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='{DARK_THEME['border']}' stroke-width='1' stroke-dasharray='5,4' />"
 
-    pts_price, pts_call, pts_mp, pts_put = [], [], [], []
+    pts_price, pts_high, pts_low, pts_call, pts_mp, pts_put = [], [], [], [], [], []
     for idx, c in enumerate(cols_data):
         cx = round(idx * col_unit + col_unit / 2, 1)
         if c.get("col_kind") in ("past_3d", "today_4data") and c.get("spot") is not None:
             pts_price.append((cx, val_to_y(c["spot"]), c["spot"]))
+        if c.get("col_kind") == "past_3d":
+            if c.get("high_px") is not None:
+                pts_high.append((cx, val_to_y(c["high_px"]), c["high_px"]))
+            if c.get("low_px") is not None:
+                pts_low.append((cx, val_to_y(c["low_px"]), c["low_px"]))
         if c["call_wall"] is not None:
             pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
         if c["max_pain"] is not None:
@@ -1796,11 +1823,19 @@ def _render_matrix_style_html(
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
+    svg_elements += draw_polyline(pts_high, "#16a34a", 1.5, "4,3")
+    svg_elements += draw_polyline(pts_low, "#dc2626", 1.5, "4,3")
     svg_elements += draw_polyline(pts_price, DARK_THEME["spot_black"], 2.6, "")
     svg_elements += draw_polyline(pts_call, DARK_THEME["call_green"], 2.4, "")
     svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.4, "")
     svg_elements += draw_polyline(pts_put, DARK_THEME["put_red"], 2.4, "")
 
+    for hx, hy, h_val in pts_high:
+        svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3.5' fill='#22c55e' stroke='#0f172a' stroke-width='1' />"
+        svg_elements += f"<text x='{hx}' y='{hy - 8}' text-anchor='middle' font-size='14.5' font-weight='800' fill='#15803d'>高{h_val:.2f}</text>"
+    for lx, ly, l_val in pts_low:
+        svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3.5' fill='#ef4444' stroke='#0f172a' stroke-width='1' />"
+        svg_elements += f"<text x='{lx}' y='{ly + 18}' text-anchor='middle' font-size='14.5' font-weight='800' fill='#b91c1c'>低{l_val:.2f}</text>"
     for px_c, py_c, p_val in pts_price:
         svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
         svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
@@ -1881,10 +1916,10 @@ def _render_matrix_style_html(
 
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid {DARK_THEME['border']}; box-sizing:border-box; display:flex; flex-direction:column; background:#ffffff;">
-                    <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
-                        <span style="color:#334155; font-size:14px; font-weight:800;">{c['exp_label']}</span>
-                        <span style="font-size:15.5px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
+                    <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.2; box-sizing:border-box; {bg_col}">
+                        <span style="font-size:15.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
+                        <span style="color:#334155; font-size:13.5px; font-weight:800;">{c['exp_label']}</span>
+                        <span style="font-size:14.5px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
                     </div>
                     <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; background:#ffffff;"></div>
@@ -1909,6 +1944,7 @@ def _render_matrix_style_html(
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
                 <span style="color:#0f172a;">── 真实股价</span>
+                <span style="color:#15803d;">┄ 高/低点</span>
                 <span style="color:#2563eb;">── Max Pain</span>
                 <span style="color:#16a34a;">── Call Wall</span>
                 <span style="color:#dc2626;">── Put Wall</span>
@@ -1964,9 +2000,9 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         symbol, spot, n_future_exp=4
     )
     info_note = (
-        f"前3列：过去3个股票交易日(单日最高价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个股票交易日(单日最高/最低价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前3列：过去3个股票交易日(单日最高价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
+        else "前3列：过去3个股票交易日(单日最高/最低价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
