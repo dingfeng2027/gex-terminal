@@ -24,26 +24,27 @@ st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar
 
 st.markdown("""
 <style>
-    .block-container { padding: 0.35rem 0.65rem 0.8rem 0.65rem !important; max-width: 100% !important; }
+    .block-container { padding: 0.25rem 0.25rem 0.6rem 0.25rem !important; max-width: 100% !important; width: 100% !important; }
     html, body, [class*="css"] { font-size: 23px !important; }
     .stApp { background: radial-gradient(circle at top center, #0a2558 0%, #040d21 65%, #020712 100%) !important; color: #fff !important; }
     header, footer, #MainMenu {visibility: hidden;}
-    div[data-testid="stVerticalBlock"] > div { gap: 0.45rem !important; }
-    .top-bar { background: linear-gradient(90deg, #061533, #0c275e, #061533); border: 1px solid #2563eb; border-radius: 8px; padding: 9px 16px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    div[data-testid="stVerticalBlock"] > div { gap: 0.35rem !important; }
+    div[data-testid="stIFrame"], iframe { width: 100% !important; max-width: 100% !important; }
+    .top-bar { background: linear-gradient(90deg, #061533, #0c275e, #061533); border: 1px solid #2563eb; border-radius: 8px; padding: 9px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
     .brand-title { font-size: 32px !important; font-weight: 800; color: #fff; }
     .live-badge { color: #4ade80; font-weight: 700; font-size: 21px !important; }
     .card-header { font-size: 23px !important; font-weight: 800; color: #93c5fd; border-bottom: 1px solid #1e3a8a; padding-bottom: 4px; margin-bottom: 6px; text-transform: uppercase; }
-    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 10px 10px; margin-bottom: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
+    .module-container { background: rgba(6, 20, 48, 0.85); border: 1px solid #2563eb; border-radius: 10px; padding: 8px 4px; margin-bottom: 8px; width: 100% !important; box-shadow: 0 3px 10px rgba(0,0,0,0.25); }
     div.stButton > button { background: linear-gradient(180deg, #2563eb, #1d4ed8) !important; color: #fff !important; border: 1px solid #60a5fa !important; border-radius: 6px !important; font-size: 23px !important; font-weight: 700 !important; padding: 7px 12px !important; }
     .stTextInput input, div[data-baseweb="select"] > div { background-color: #07193d !important; color: #fff !important; border: 1px solid #3b82f6 !important; font-size: 23px !important; }
-    div[data-testid="stDataFrame"] { border: 1px solid #2563eb !important; border-radius: 8px !important; background-color: #ffffff !important; }
+    div[data-testid="stDataFrame"] { border: 1px solid #2563eb !important; border-radius: 8px !important; background-color: #ffffff !important; width: 100% !important; }
     div[data-testid="stDataFrame"] th,
     div[data-testid="stDataFrame"] [role="columnheader"],
     div[data-testid="stDataFrame"] [role="gridcell"] {
-        padding-left: 6px !important;
-        padding-right: 6px !important;
+        padding-left: 5px !important;
+        padding-right: 5px !important;
     }
-    .metric-box { background: #061430; border: 1px solid #2563eb; border-radius: 8px; padding: 11px 14px; text-align: center; }
+    .metric-box { background: #061430; border: 1px solid #2563eb; border-radius: 8px; padding: 11px 12px; text-align: center; }
     .metric-label { font-size: 19px !important; color: #93c5fd; margin-bottom: 3px; font-weight: 700; }
     .metric-val { font-size: 32px !important; font-weight: 900; color: #fff; }
 </style>
@@ -1532,8 +1533,8 @@ def _render_matrix_style_html(
     info_note: str,
 ) -> tuple[str, int]:
     """
-    整体拉满容器宽度（width:100%），并让上下网格列宽严格同步（统一 grid-template-columns），
-    SVG 坐标与对应列中心对齐，字号保持现有放大后的大小不变。
+    整体拉满容器宽度（width:100%），统一上下列宽比例（grid-template-columns），
+    虚线采用 Trading 212 风格的细密均匀虚线样式，字号保持不变。
     """
     layout_cols = max(1, len(cols_data))
 
@@ -1551,8 +1552,7 @@ def _render_matrix_style_html(
     y_low = v_min - v_span * 0.18
     y_high = v_max + v_span * 0.18
 
-    left_axis_w = 128
-    # 基准逻辑宽度用于 SVG 坐标归一化（配合 100% 宽度或 viewBox 严格等分列）
+    left_axis_w = 112
     col_unit = 180
     total_chart_w = layout_cols * col_unit
     header_h = 74
@@ -1570,22 +1570,23 @@ def _render_matrix_style_html(
     for t_i in range(6):
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
-        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1.2' stroke-dasharray='4,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:8px; font-size:17.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
+        svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='#e2e8f0' stroke-width='1' stroke-dasharray='2,3' />"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:#334155;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
-    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#0f172a' stroke-width='2.6' stroke-dasharray='6,4' />"
+    # Trading 212 风格细密均匀参考虚线
+    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='#009de0' stroke-width='1.5' stroke-dasharray='2,3' />"
 
     for idx in range(layout_cols):
         x_left = idx * col_unit
         c_item = cols_data[idx] if idx < len(cols_data) else {}
         if c_item.get("is_today"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(59, 130, 246, 0.12)' />"
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(0, 157, 224, 0.10)' />"
         elif c_item.get("col_kind") == "past_3d":
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
         elif c_item.get("is_nearest"):
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(250, 204, 21, 0.16)' />"
-        svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1.2' />"
+        svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='#cbd5e1' stroke-width='1' stroke-dasharray='2,3' />"
 
     pts_price, pts_call, pts_mp, pts_put = [], [], [], []
     for idx, c in enumerate(cols_data):
@@ -1599,29 +1600,29 @@ def _render_matrix_style_html(
         if c["put_wall"] is not None:
             pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
 
-    def draw_polyline(pts, color, width=3.4, dash=""):
+    def draw_polyline(pts, color, width=2.4, dash=""):
         if len(pts) < 2:
             return ""
         p_str = " ".join([f"{x},{y}" for x, y, _ in pts])
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    svg_elements += draw_polyline(pts_price, "#0f172a", 3.6)
-    svg_elements += draw_polyline(pts_call, "#16a34a", 3.6)
-    svg_elements += draw_polyline(pts_put, "#dc2626", 3.6)
-    svg_elements += draw_polyline(pts_mp, "#2563eb", 3.0, "4,3")
+    svg_elements += draw_polyline(pts_price, "#009de0", 2.4)
+    svg_elements += draw_polyline(pts_call, "#16a34a", 2.0, "2,3")
+    svg_elements += draw_polyline(pts_put, "#dc2626", 2.0, "2,3")
+    svg_elements += draw_polyline(pts_mp, "#2563eb", 1.8, "2,3")
 
     for px_c, py_c, p_val in pts_price:
-        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='5.5' fill='#0f172a' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='#009de0' stroke='#fff' stroke-width='1.2' />"
         svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='#0f172a'>{p_val:.2f}</text>"
     for cx, cy, val in pts_call:
-        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='5.5' fill='#16a34a' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='#16a34a' stroke='#fff' stroke-width='1.2' />"
         svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='#15803d'>{val:g}</text>"
     for px, py, pval in pts_put:
-        svg_elements += f"<circle cx='{px}' cy='{py}' r='5.5' fill='#dc2626' stroke='#fff' stroke-width='1.4' />"
+        svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='#dc2626' stroke='#fff' stroke-width='1.2' />"
         svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='#b91c1c'>{pval:g}</text>"
     for mx, my, mval in pts_mp:
-        svg_elements += f"<circle cx='{mx}' cy='{my}' r='5' fill='#2563eb' />"
+        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='#2563eb' />"
         svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='#1d4ed8'>{mval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
@@ -1639,13 +1640,13 @@ def _render_matrix_style_html(
             is_past_col = (c.get("col_kind") == "past_3d")
             if is_today_col:
                 bg_col = "background:#dbeafe;"
-                bg_cell = "background:rgba(219,234,254,0.25);"
+                bg_cell = "background:rgba(219,234,254,0.22);"
             elif is_past_col:
                 bg_col = "background:#f1f5f9;"
                 bg_cell = "background:#f8fafc;"
             elif c.get("is_nearest"):
                 bg_col = "background:#fef08a;"
-                bg_cell = "background:rgba(254,240,138,0.25);"
+                bg_cell = "background:rgba(254,240,138,0.22);"
             else:
                 bg_col = ""
                 bg_cell = "background:#ffffff;"
@@ -1663,11 +1664,11 @@ def _render_matrix_style_html(
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         c_rows_html += (
                             f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; "
-                            f"justify-content:center; padding:0 6px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
-                            f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                            f"justify-content:center; padding:0 4px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
+                            f"<div style='display:flex; justify-content:space-between; align-items:center; gap:2px;'>"
                             f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
                             f"<span style='color:#cbd5e1;'>|</span>"
-                            f"<span style='font-size:16px;'>{oi_val:,}</span></div>"
+                            f"<span style='font-size:16px; white-space:nowrap;'>{oi_val:,}</span></div>"
                             f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
                         )
                 else:
@@ -1681,22 +1682,22 @@ def _render_matrix_style_html(
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         p_rows_html += (
                             f"<div style='height:{row_h}px; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; "
-                            f"justify-content:center; padding:0 6px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
-                            f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
+                            f"justify-content:center; padding:0 4px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
+                            f"<div style='display:flex; justify-content:space-between; align-items:center; gap:2px;'>"
                             f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
                             f"<span style='color:#cbd5e1;'>|</span>"
-                            f"<span style='font-size:16px;'>{oi_val:,}</span></div>"
+                            f"<span style='font-size:16px; white-space:nowrap;'>{oi_val:,}</span></div>"
                             f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
                         )
                 else:
                     p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#94a3b8; font-weight:800;'>—</div>"
 
-            top_sub_color = "#1d4ed8" if is_today_col else ("#334155" if is_past_col else "#15803d")
+            top_sub_color = "#009de0" if is_today_col else ("#334155" if is_past_col else "#15803d")
             bot_sub_color = "#94a3b8" if (is_today_col or is_past_col) else "#b91c1c"
 
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid #cbd5e1; box-sizing:border-box; display:flex; flex-direction:column;">
-                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 3px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                    <div style="height:{header_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
                         <span style="color:#475569; font-size:14px; font-weight:800;">{c['exp_label']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
@@ -1704,7 +1705,7 @@ def _render_matrix_style_html(
                     <div style="height:{top3_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid #1e293b; box-sizing:border-box; {bg_cell}"></div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid #cbd5e1; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
-                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 3px; line-height:1.22; box-sizing:border-box; {bg_col}">
+                    <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
                     </div>
@@ -1713,25 +1714,25 @@ def _render_matrix_style_html(
 
     total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
     svg_top_in_grid = header_h + top3_h
-    comp_height = total_inner_h + 155
+    comp_height = total_inner_h + 150
     grid_cols_template = f"repeat({layout_cols}, minmax(0, 1fr))"
 
     html_str = f"""
-    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:8px 8px; font-family:sans-serif; color:#0f172a; width:100%; max-width:100%; box-sizing:border-box;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid #cbd5e1;">
+    <div style="background:#ffffff; border:2px solid #1e293b; border-radius:8px; padding:6px 4px; font-family:sans-serif; color:#0f172a; width:100%; max-width:100%; box-sizing:border-box;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid #cbd5e1;">
             <div style="font-size:19.5px; font-weight:900; color:#0f172a;">
                 {title_prefix} ({status_badge} | Spot: <span style="background:#fef08a; padding:1px 7px; border-radius:4px;">${spot:.2f}</span>)
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
-                <span style="color:#0f172a;">━━ 股价/现价</span>
-                <span style="color:#16a34a;">━━ Call Wall</span>
-                <span style="color:#2563eb;">╌╌ Max Pain</span>
-                <span style="color:#dc2626;">━━ Put Wall</span>
+                <span style="color:#009de0;">━━ 股价/现价</span>
+                <span style="color:#16a34a;">┈┈ Call Wall</span>
+                <span style="color:#2563eb;">┈┈ Max Pain</span>
+                <span style="color:#dc2626;">┈┈ Put Wall</span>
                 <span style="color:#15803d;">(+增绿)</span>
                 <span style="color:#b91c1c;">(-减红)</span>
             </div>
         </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 10px; margin-bottom:8px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
             <span style="color:#15803d;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
             <span>{info_note}</span>
             <span style="color:#b91c1c;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
@@ -2241,7 +2242,6 @@ def _build_ticker_isolated_12m_payload(
         flow_arrow_txt = s_flow["arrow_badge"]
         yy_short = str(y_num)[2:]
 
-        # 下轨去掉干支前缀（如“己亥·成果入库” -> “成果入库”）
         stage_tail = macro_bg["stage"].split("·")[-1] if "·" in macro_bg["stage"] else macro_bg["stage"]
 
         rows.append({
@@ -2275,9 +2275,7 @@ def _build_ticker_isolated_12m_payload(
             "flow_tone": flow_tone,
             "action_label": action_label,
             "override_key": override_key,
-            # 上轨三横行：第一横行月份、第二横行“什么月”（干支+五行）、第三横行标签
             "upper_x": f"{m_num:02d}/{yy_short}<br>{m_gan}{m_zhi}·{month_elem_str}<br><b>{stage}</b>",
-            # 下轨去掉干支前缀
             "lower_x": f"{m_num:02d}/{yy_short}<br>{stage_tail}<br><b>-{flow_label}</b>",
         })
 
@@ -2348,7 +2346,7 @@ def render_12m_cycle_block_above_options(
     now_dt = datetime.today()
     rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
 
-    st.markdown("<div class='module-container' style='padding:10px 8px; margin-bottom:8px;'>", unsafe_allow_html=True)
+    st.markdown("<div class='module-container' style='padding:8px 3px; margin-bottom:6px;'>", unsafe_allow_html=True)
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
@@ -2408,7 +2406,7 @@ def render_12m_cycle_block_above_options(
 
     if meta["alerts"]:
         st.markdown(
-            f"<div style='background:#1e1b4b; border:1px solid #facc15; border-radius:7px; padding:7px 11px; margin:6px 0; font-size:16.5px; color:#fde047; font-weight:800;'>"
+            f"<div style='background:#1e1b4b; border:1px solid #facc15; border-radius:7px; padding:7px 10px; margin:5px 0; font-size:16.5px; color:#fde047; font-weight:800;'>"
             + " ｜ ".join(meta["alerts"])
             + "</div>",
             unsafe_allow_html=True,
@@ -2434,8 +2432,8 @@ def render_12m_cycle_block_above_options(
         text=[f"{v:.0f}" for v in red_y],
         textposition=red_text_pos,
         textfont=dict(size=17, color="#b91c1c"),
-        line=dict(color="#ef4444", width=3.6),
-        marker=dict(size=10.5, color="#ef4444", line=dict(color="#ffffff", width=1.4)),
+        line=dict(color="#ef4444", width=3.2),
+        marker=dict(size=10, color="#ef4444", line=dict(color="#ffffff", width=1.4)),
         hovertemplate=upper_hover,
     ))
     fig_upper.add_trace(go.Scatter(
@@ -2446,8 +2444,8 @@ def render_12m_cycle_block_above_options(
         text=[f"{v:.0f}" for v in green_y],
         textposition=green_text_pos,
         textfont=dict(size=17, color="#15803d"),
-        line=dict(color="#16a34a", width=3.6),
-        marker=dict(size=10.5, color="#16a34a", line=dict(color="#ffffff", width=1.4)),
+        line=dict(color="#16a34a", width=3.2),
+        marker=dict(size=10, color="#16a34a", line=dict(color="#ffffff", width=1.4)),
         hovertemplate="%{x}<br>绿线(实体外卖店): %{y:.1f}<extra></extra>",
     ))
     fig_upper.add_vrect(x0=-0.45, x1=0.45, fillcolor="rgba(148, 163, 184, 0.16)", line_width=0)
@@ -2472,11 +2470,11 @@ def render_12m_cycle_block_above_options(
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         height=410,
-        margin=dict(l=22, r=14, t=54, b=102),
+        margin=dict(l=12, r=8, t=54, b=102),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=15)),
     )
     fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
-    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
+    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dot")
     st.plotly_chart(fig_upper, use_container_width=True)
 
     lower_x = [r["lower_x"] for r in rows]
@@ -2489,7 +2487,8 @@ def render_12m_cycle_block_above_options(
     ]
 
     fig_lower = go.Figure()
-    fig_lower.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1.6)
+    # Trading 212 风格均匀细虚线基准线
+    fig_lower.add_hline(y=0, line_dash="dot", line_color="#64748b", line_width=1.4)
 
     for idx_r, r in enumerate(rows):
         amp_v = r["flow_amp_val"]
@@ -2499,7 +2498,7 @@ def render_12m_cycle_block_above_options(
             x=[lower_x[idx_r], lower_x[idx_r]],
             y=[0.0, amp_v],
             mode="lines",
-            line=dict(color=col_hex, width=4.8),
+            line=dict(color=col_hex, width=4.6),
             hoverinfo="skip",
             showlegend=False,
         ))
@@ -2532,11 +2531,11 @@ def render_12m_cycle_block_above_options(
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         height=405,
-        margin=dict(l=22, r=14, t=52, b=105),
+        margin=dict(l=12, r=8, t=52, b=105),
         showlegend=False,
     )
     fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"))
-    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0")
+    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15), tickfont=dict(size=15), gridcolor="#e2e8f0", griddash="dot")
     st.plotly_chart(fig_lower, use_container_width=True)
 
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
@@ -2712,7 +2711,7 @@ elif st.session_state.page == "Stock Analysis":
     m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
     cur_price = float(m["price"])
 
-    col_c, col_l = st.columns([2.5, 1.1])
+    col_c, col_l = st.columns([2.7, 1.0])
     with col_c:
         card_title_html = "<div class='card-header'>" + sym + " — " + m.get('name', sym) + " | Price Chart (" + m.get('src', '') + ")</div>"
         st.markdown(card_title_html, unsafe_allow_html=True)
@@ -2766,7 +2765,8 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#0284c7", width=3.0), showlegend=False))
+        # Trading 212 风格主走势线与细密虚线参考线
+        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#009de0", width=2.4), showlegend=False))
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
             latest_call_val = float(call_wall_series.iloc[-1])
@@ -2775,7 +2775,7 @@ elif st.session_state.page == "Stock Analysis":
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=call_wall_series, mode='lines',
                 name=f"CALL Wall: ${latest_call_val:.2f}",
-                line=dict(color='#16a34a', width=2.5, dash='dash')
+                line=dict(color='#16a34a', width=1.6, dash='dot')
             ))
             fig.add_annotation(
                 x=hdf["Date"].iloc[-1], y=latest_call_val,
@@ -2787,8 +2787,8 @@ elif st.session_state.page == "Stock Analysis":
             fig.add_trace(go.Scatter(
                 x=hdf["Date"], y=put_wall_series, mode='lines',
                 name=f"PUT Wall: ${latest_put_val:.2f}",
-                line=dict(color='#dc2626', width=2.5, dash='dash'),
-                fill='tonexty', fillcolor='rgba(22, 163, 74, 0.04)'
+                line=dict(color='#dc2626', width=1.6, dash='dot'),
+                fill='tonexty', fillcolor='rgba(0, 157, 224, 0.04)'
             ))
             fig.add_annotation(
                 x=hdf["Date"].iloc[-1], y=latest_put_val,
@@ -2799,22 +2799,22 @@ elif st.session_state.page == "Stock Analysis":
 
         fig.add_hline(
             y=cur_price,
-            line_dash="dash",
-            line_color="#64748b",
-            line_width=2.4,
+            line_dash="dot",
+            line_color="#009de0",
+            line_width=1.6,
             annotation_text=f" {cur_price:.2f} ",
             annotation_position="right",
             annotation_font=dict(color="#fff", size=18),
-            annotation_bgcolor="#334155"
+            annotation_bgcolor="#009de0"
         )
 
         fig.update_layout(
             template="plotly_white", paper_bgcolor="#fff", plot_bgcolor="#fff",
             xaxis_rangeslider_visible=False, height=460,
             font=dict(size=19, color="#1e293b"),
-            margin=dict(l=12, r=210, t=12, b=12), showlegend=False
+            margin=dict(l=8, r=195, t=10, b=10), showlegend=False
         )
-        fig.update_yaxes(side="right", gridcolor="#e2e8f0", range=[y_min, y_max])
+        fig.update_yaxes(side="right", gridcolor="#e2e8f0", griddash="dot", range=[y_min, y_max])
         st.plotly_chart(fig, use_container_width=True)
 
     with col_l:
@@ -2826,9 +2826,9 @@ elif st.session_state.page == "Stock Analysis":
             bg = "#eab308" if pct == 0 else "#07193d"
             fg = "#000" if pct == 0 else ("#4ade80" if pct > 0 else "#f87171")
             fw = "900" if pct == 0 else "700"
-            rows_html += "<tr style='background:" + bg + ";border-bottom:1px solid #1e3a8a;'><td style='padding:9px 10px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;'>" + lbl + "</td><td style='padding:9px 10px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;text-align:right;'>" + f"{tp:.2f}" + "</td></tr>"
+            rows_html += "<tr style='background:" + bg + ";border-bottom:1px solid #1e3a8a;'><td style='padding:9px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;'>" + lbl + "</td><td style='padding:9px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;text-align:right;'>" + f"{tp:.2f}" + "</td></tr>"
 
-        html_box = "<div style='background:#061430;border:1px solid #2563eb;border-radius:8px;height:550px;overflow-y:auto;padding:4px;'><table style='width:100%;border-collapse:collapse;font-family:sans-serif;'><thead><tr style='border-bottom:2px solid #1e3a8a;color:#93c5fd;font-size:17px;position:sticky;top:0;background:#061430;'><th style='padding:8px 10px;text-align:left;'>LEVEL</th><th style='padding:8px 10px;text-align:right;'>TARGET PRICE</th></tr></thead><tbody>" + rows_html + "</tbody></table></div>"
+        html_box = "<div style='background:#061430;border:1px solid #2563eb;border-radius:8px;height:550px;overflow-y:auto;padding:3px;width:100%;'><table style='width:100%;border-collapse:collapse;font-family:sans-serif;'><thead><tr style='border-bottom:2px solid #1e3a8a;color:#93c5fd;font-size:17px;position:sticky;top:0;background:#061430;'><th style='padding:8px 8px;text-align:left;'>LEVEL</th><th style='padding:8px 8px;text-align:right;'>TARGET PRICE</th></tr></thead><tbody>" + rows_html + "</tbody></table></div>"
         st.components.v1.html(html_box, height=568)
 
     prev_val = float(m["prev"])
