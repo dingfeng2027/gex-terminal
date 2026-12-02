@@ -65,8 +65,8 @@ DARK_THEME = {
     "call_hi_bg": "#dcfce7",
     "put_red": "#dc2626",
     "put_hi_bg": "#fee2e2",
-    "spot_blue": "#0284c7",
-    "mp_blue": "#4f46e5",
+    "spot_black": "#0f172a",
+    "mp_blue": "#2563eb",
 }
 
 
@@ -1745,7 +1745,7 @@ def _render_matrix_style_html(
         y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:#0f172a;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
-    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='{DARK_THEME['spot_blue']}' stroke-width='1.5' stroke-dasharray='5,4' />"
+    svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='{DARK_THEME['spot_black']}' stroke-width='1.5' />"
 
     for idx in range(layout_cols):
         x_left = idx * col_unit
@@ -1777,23 +1777,24 @@ def _render_matrix_style_html(
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    svg_elements += draw_polyline(pts_price, DARK_THEME["spot_blue"], 2.6, "5,4")
-    svg_elements += draw_polyline(pts_call, DARK_THEME["call_green"], 2.2, "5,4")
-    svg_elements += draw_polyline(pts_put, DARK_THEME["put_red"], 2.2, "5,4")
-    svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.2, "3,3")
+    # 期权矩阵图表全部实线：真实股价黑色、Max Pain 蓝色、Call Wall 绿色、Put Wall 红色
+    svg_elements += draw_polyline(pts_price, DARK_THEME["spot_black"], 2.6, "")
+    svg_elements += draw_polyline(pts_call, DARK_THEME["call_green"], 2.4, "")
+    svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.4, "")
+    svg_elements += draw_polyline(pts_put, DARK_THEME["put_red"], 2.4, "")
 
     for px_c, py_c, p_val in pts_price:
-        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_blue']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='{DARK_THEME['spot_blue']}'>{p_val:.2f}</text>"
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
+        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='#ffffff' stroke-width='1.3' />"
         svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
+    for mx, my, mval in pts_mp:
+        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4.2' fill='{DARK_THEME['mp_blue']}' stroke='#ffffff' stroke-width='1.2' />"
+        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='{DARK_THEME['put_red']}' stroke='#ffffff' stroke-width='1.3' />"
         svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
-    for mx, my, mval in pts_mp:
-        svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='{DARK_THEME['mp_blue']}' />"
-        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
@@ -1889,10 +1890,10 @@ def _render_matrix_style_html(
                 {title_prefix} ({status_badge} | Spot: <span style="background:#eab308; color:#000; padding:1px 7px; border-radius:4px;">${spot:.2f}</span>)
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
-                <span style="color:#0284c7;">┄┄ 股价/现价</span>
-                <span style="color:#16a34a;">-- Call Wall</span>
-                <span style="color:#4f46e5;">-- Max Pain</span>
-                <span style="color:#dc2626;">-- Put Wall</span>
+                <span style="color:#0f172a;">── 真实股价</span>
+                <span style="color:#2563eb;">── Max Pain</span>
+                <span style="color:#16a34a;">── Call Wall</span>
+                <span style="color:#dc2626;">── Put Wall</span>
                 <span style="color:#15803d;">(+增绿)</span>
                 <span style="color:#b91c1c;">(-减红)</span>
             </div>
@@ -2480,7 +2481,6 @@ def render_12m_cycle_block_above_options(
     red_text_pos = ["bottom center" if r < g else "top center" for r, g in zip(red_y, green_y)]
     green_text_pos = ["top center" if g >= r else "bottom center" for r, g in zip(red_y, green_y)]
 
-    # 期权页面图表 1（上轨）：白色背景
     fig_upper = go.Figure()
     fig_upper.add_trace(go.Scatter(
         x=upper_x,
@@ -2544,7 +2544,6 @@ def render_12m_cycle_block_above_options(
         for r in rows
     ]
 
-    # 期权页面图表 2（下轨）：白色背景
     fig_lower = go.Figure()
     fig_lower.add_hline(y=0, line_dash="dash", line_color="#2563eb", line_width=1.4)
 
@@ -2596,7 +2595,6 @@ def render_12m_cycle_block_above_options(
     fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15, color="#334155"), tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash", linecolor="#cbd5e1")
     st.plotly_chart(fig_lower, use_container_width=True)
 
-    # 期权页面图表 3：3日+今+4期多空墙矩阵（白色背景）
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
@@ -2824,18 +2822,18 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        # Stock Analysis 股价走势虚线按涨跌用绿色（涨）和红色（跌）分段显示
+        # 第二张图风格：红绿分段走势线（涨绿跌红）
         fig = go.Figure()
         dates_list = list(hdf["Date"])
         closes_list = [float(x) for x in hdf["Close"]]
         for i in range(len(closes_list) - 1):
             p1, p2 = closes_list[i], closes_list[i + 1]
-            seg_color = "#16a34a" if p2 > p1 else ("#dc2626" if p2 < p1 else "#009de0")
+            seg_color = "#16a34a" if p2 >= p1 else "#dc2626"
             fig.add_trace(go.Scatter(
                 x=[dates_list[i], dates_list[i + 1]],
                 y=[p1, p2],
                 mode="lines",
-                line=dict(color=seg_color, width=2.4, dash="dash"),
+                line=dict(color=seg_color, width=2.2),
                 showlegend=False,
             ))
         if len(closes_list) == 1:
@@ -2843,7 +2841,7 @@ elif st.session_state.page == "Stock Analysis":
                 x=dates_list,
                 y=closes_list,
                 mode="lines",
-                line=dict(color="#009de0", width=2.4, dash="dash"),
+                line=dict(color="#16a34a", width=2.2),
                 showlegend=False,
             ))
 
@@ -2878,9 +2876,9 @@ elif st.session_state.page == "Stock Analysis":
 
         fig.add_hline(
             y=cur_price,
-            line_dash="dash",
+            line_dash="solid",
             line_color="#009de0",
-            line_width=1.6,
+            line_width=1.4,
             annotation_text=f" {cur_price:.2f} ",
             annotation_position="right",
             annotation_font=dict(color="#ffffff", size=18),
@@ -2947,14 +2945,11 @@ elif st.session_state.page == "Options Intelligence":
     prev_spot_val = float(m_opt.get("prev", spot))
     _, cdf, pdf = fetch_real_option_chain_for_date(sym, spot=spot)
 
-    # 包含期权页面第 1、2、3 块图表（均已恢复白色背景）
     render_12m_cycle_block_above_options(sym, m_data=m_opt, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=prev_spot_val)
 
-    # 期权页面第 4 块图表：远期期权到期日多空墙矩阵（白色背景）
     matrix_html, matrix_h = build_custom_option_matrix_html(sym, spot)
     st.components.v1.html(matrix_html, height=matrix_h, scrolling=False)
 
-    # 期权页面第 5 块图表/明细：核心行权价明细表（白色背景）
     st.markdown("<div class='module-container' style='background:#ffffff; border-color:#2563eb; color:#0f172a;'>", unsafe_allow_html=True)
     hdr_c1, hdr_c2 = st.columns([4.5, 1.5])
     hdr_c1.markdown("<div class='card-header' style='color:#0f172a; border-bottom-color:#cbd5e1;'>📊 多源期权库真实核心行权价明细 (Call vs Put 权利金与未平仓对比 | 现价 ±30% 波段全覆盖)</div>", unsafe_allow_html=True)
