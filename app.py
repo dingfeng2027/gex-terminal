@@ -1334,13 +1334,14 @@ def _weekday_cn(dt_obj: datetime) -> str:
 
 
 def _fmt_exp_diff_badge(diff_val: int | None) -> str:
+    # 修改 2：增加用绿色、减少用红色显示差值
     if diff_val is None:
         return ""
     if diff_val > 0:
         return f"<span style='color:#4ade80; font-weight:900; font-size:15px;'>({diff_val:+,})</span>"
     if diff_val < 0:
         return f"<span style='color:#f87171; font-weight:900; font-size:15px;'>({diff_val:+,})</span>"
-    return "<span style='color:#94a3b8; font-weight:800; font-size:15px;'>(+0)</span>"
+    return "<span style='color:#cbd5e1; font-weight:800; font-size:15px;'>(+0)</span>"
 
 
 def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str, Any]]:
@@ -1411,12 +1412,6 @@ def pull_and_filter_3d_1d_4exp(
     spot: float,
     n_future_exp: int = 4,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
-    """
-    8 列结构：
-    - 前 3 列：过去 3 个股票交易日（如今天周三 -> 周二、周一、周五）
-    - 第 4 列：今天（保留 spot + max_pain + call_wall + put_wall 4 个数据）
-    - 后 4 列：未来 4 个期权到期日（max_pain + call_wall + put_wall）
-    """
     today_date = datetime.today().date()
     today_key = today_date.strftime("%Y-%m-%d")
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
@@ -1588,10 +1583,6 @@ def pull_and_filter_real_expirations(
     max_cols: int = 8,
     skip_first_n: int = 5,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
-    """
-    第二张远期期权到期日多空墙矩阵：
-    跳过前 `skip_first_n` 个近端到期日，从接续日（如 14/12）开始往后取 `max_cols` 个期权到期日。
-    """
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
@@ -1752,7 +1743,7 @@ def _render_matrix_style_html(
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
         svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='{DARK_THEME['grid']}' stroke-width='1' stroke-dasharray='5,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:{DARK_THEME['text_muted']};'>{tick_val:.1f}</div>"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:#ffffff;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
     svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='{DARK_THEME['spot_blue']}' stroke-width='1.5' stroke-dasharray='5,4' />"
@@ -1787,23 +1778,25 @@ def _render_matrix_style_html(
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    svg_elements += draw_polyline(pts_price, DARK_THEME["spot_blue"], 2.5)
+    # 修改 1：股价走势线改为虚线
+    svg_elements += draw_polyline(pts_price, DARK_THEME["spot_blue"], 2.5, "5,4")
     svg_elements += draw_polyline(pts_call, DARK_THEME["call_green"], 2.2, "5,4")
     svg_elements += draw_polyline(pts_put, DARK_THEME["put_red"], 2.2, "5,4")
     svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.0, "5,4")
 
+    # 修改 2：Call Wall / Put Wall / OI / 现价数值统一用白色显示
     for px_c, py_c, p_val in pts_price:
         svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_blue']}' stroke='{DARK_THEME['card_bg']}' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='{DARK_THEME['text_main']}'>{p_val:.2f}</text>"
+        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='#ffffff'>{p_val:.2f}</text>"
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='{DARK_THEME['card_bg']}' stroke-width='1.3' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
+        svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='#ffffff'>{val:g}</text>"
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='{DARK_THEME['put_red']}' stroke='{DARK_THEME['card_bg']}' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
+        svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='#ffffff'>{pval:g}</text>"
     for mx, my, mval in pts_mp:
         svg_elements += f"<circle cx='{mx}' cy='{my}' r='4' fill='{DARK_THEME['mp_blue']}' />"
-        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='#ffffff'>{mval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
@@ -1813,7 +1806,7 @@ def _render_matrix_style_html(
 
     cols_html = ""
     if not cols_data:
-        cols_html = f"<div style='grid-column: 1 / -1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:{DARK_THEME['text_muted']};'>暂未获取到 {symbol} 数据</div>"
+        cols_html = f"<div style='grid-column: 1 / -1; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:#ffffff;'>暂未获取到 {symbol} 数据</div>"
     else:
         for c in cols_data:
             is_past_col = (c.get("col_kind") == "past_3d")
@@ -1832,61 +1825,61 @@ def _render_matrix_style_html(
                 bg_cell = f"background:{DARK_THEME['cell_bg']};"
 
             if not c["has_chain"]:
-                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:800;'>—</div>"
-                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:800;'>—</div>"
+                c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#ffffff; font-weight:800;'>—</div>"
+                p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#ffffff; font-weight:800;'>—</div>"
             else:
                 row_h = top3_h // 3
                 c_rows_html = ""
                 if c["c_top"]:
                     for k_val, oi_val, diff_val in c["c_top"]:
                         is_max_c = (k_val == c["call_wall"])
-                        hi_style = f"background:{DARK_THEME['call_hi_bg']}; font-weight:900; color:{DARK_THEME['call_green']};" if is_max_c else f"font-weight:800; color:{DARK_THEME['text_main']};"
+                        hi_style = f"background:{DARK_THEME['call_hi_bg']}; font-weight:900; color:#ffffff;" if is_max_c else "font-weight:800; color:#ffffff;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         c_rows_html += (
                             f"<div style='height:{row_h}px; border-bottom:1px solid {DARK_THEME['grid']}; display:flex; flex-direction:column; "
                             f"justify-content:center; padding:0 4px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
                             f"<div style='display:flex; justify-content:space-between; align-items:center; gap:2px;'>"
-                            f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
-                            f"<span style='color:#475569;'>|</span>"
-                            f"<span style='font-size:16px; white-space:nowrap;'>{oi_val:,}</span></div>"
+                            f"<span style='font-weight:900; font-size:16.5px; color:#ffffff;'>{k_val:g}</span>"
+                            f"<span style='color:#94a3b8;'>|</span>"
+                            f"<span style='font-size:16px; white-space:nowrap; color:#ffffff;'>{oi_val:,}</span></div>"
                             f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
                         )
                 else:
-                    c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:800;'>—</div>"
+                    c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#ffffff; font-weight:800;'>—</div>"
 
                 p_rows_html = ""
                 if c["p_bot"]:
                     for k_val, oi_val, diff_val in c["p_bot"]:
                         is_max_p = (k_val == c["put_wall"])
-                        hi_style = f"background:{DARK_THEME['put_hi_bg']}; font-weight:900; color:{DARK_THEME['put_red']};" if is_max_p else f"font-weight:800; color:{DARK_THEME['text_main']};"
+                        hi_style = f"background:{DARK_THEME['put_hi_bg']}; font-weight:900; color:#ffffff;" if is_max_p else "font-weight:800; color:#ffffff;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         p_rows_html += (
                             f"<div style='height:{row_h}px; border-bottom:1px solid {DARK_THEME['grid']}; display:flex; flex-direction:column; "
                             f"justify-content:center; padding:0 4px; font-size:16px; line-height:1.18; box-sizing:border-box; {hi_style}'>"
                             f"<div style='display:flex; justify-content:space-between; align-items:center; gap:2px;'>"
-                            f"<span style='font-weight:900; font-size:16.5px;'>{k_val:g}</span>"
-                            f"<span style='color:#475569;'>|</span>"
-                            f"<span style='font-size:16px; white-space:nowrap;'>{oi_val:,}</span></div>"
+                            f"<span style='font-weight:900; font-size:16.5px; color:#ffffff;'>{k_val:g}</span>"
+                            f"<span style='color:#94a3b8;'>|</span>"
+                            f"<span style='font-size:16px; white-space:nowrap; color:#ffffff;'>{oi_val:,}</span></div>"
                             f"<div style='text-align:right; font-size:14.5px;'>{diff_badge}</div></div>"
                         )
                 else:
-                    p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:800;'>—</div>"
+                    p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#ffffff; font-weight:800;'>—</div>"
 
-            top_sub_color = DARK_THEME["spot_blue"] if (is_past_col or is_today_col) else DARK_THEME["call_green"]
-            bot_sub_color = "#64748b" if is_past_col else DARK_THEME["put_red"]
+            top_sub_color = "#ffffff"
+            bot_sub_color = "#ffffff"
 
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid {DARK_THEME['border']}; box-sizing:border-box; display:flex; flex-direction:column;">
                     <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:16px; font-weight:900; color:{DARK_THEME['text_main']};">{c['date_str']}</span>
-                        <span style="color:{DARK_THEME['text_muted']}; font-size:14px; font-weight:800;">{c['exp_label']}</span>
+                        <span style="font-size:16px; font-weight:900; color:#ffffff;">{c['date_str']}</span>
+                        <span style="color:#ffffff; font-size:14px; font-weight:800;">{c['exp_label']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{top_sub_color};">{c['call_wall_px_label']}</span>
                     </div>
                     <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell}">{c_rows_html}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell}"></div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; {bg_cell}">{p_rows_html}</div>
                     <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
-                        <span style="font-size:16px; font-weight:900; color:{DARK_THEME['text_main']};">{c['date_str']}</span>
+                        <span style="font-size:16px; font-weight:900; color:#ffffff;">{c['date_str']}</span>
                         <span style="font-size:15.5px; font-weight:900; color:{bot_sub_color};">{c['put_wall_px_label']}</span>
                     </div>
                 </div>
@@ -1900,44 +1893,44 @@ def _render_matrix_style_html(
     html_str = f"""
     <div style="background:{DARK_THEME['card_bg']}; border:2px solid {DARK_THEME['divider']}; border-radius:8px; padding:6px 4px; font-family:sans-serif; color:{DARK_THEME['text_main']}; width:100%; max-width:100%; box-sizing:border-box;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid {DARK_THEME['border']};">
-            <div style="font-size:19.5px; font-weight:900; color:{DARK_THEME['text_main']};">
+            <div style="font-size:19.5px; font-weight:900; color:#ffffff;">
                 {title_prefix} ({status_badge} | Spot: <span style="background:#eab308; color:#000; padding:1px 7px; border-radius:4px;">${spot:.2f}</span>)
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:16px; font-weight:900;">
-                <span style="color:{DARK_THEME['spot_blue']};">━━ 股价/现价</span>
-                <span style="color:{DARK_THEME['call_green']};">-- Call Wall</span>
-                <span style="color:{DARK_THEME['mp_blue']};">-- Max Pain</span>
-                <span style="color:{DARK_THEME['put_red']};">-- Put Wall</span>
-                <span style="color:{DARK_THEME['call_green']};">(+增绿)</span>
-                <span style="color:{DARK_THEME['put_red']};">(-减红)</span>
+                <span style="color:#ffffff;">┄┄ 股价/现价</span>
+                <span style="color:#ffffff;">-- Call Wall</span>
+                <span style="color:#ffffff;">-- Max Pain</span>
+                <span style="color:#ffffff;">-- Put Wall</span>
+                <span style="color:#4ade80;">(+增绿)</span>
+                <span style="color:#f87171;">(-减红)</span>
             </div>
         </div>
         <div style="background:{DARK_THEME['cell_bg']}; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
-            <span style="color:{DARK_THEME['call_green']};">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
-            <span style="color:{DARK_THEME['text_muted']};">{info_note}</span>
-            <span style="color:{DARK_THEME['put_red']};">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
+            <span style="color:#ffffff;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
+            <span style="color:#ffffff;">{info_note}</span>
+            <span style="color:#ffffff;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
         </div>
 
         <div style="position:relative; display:flex; width:100%; height:{total_inner_h}px;">
             <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; box-sizing:border-box;">
-                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:{DARK_THEME['past_bg']}; color:{DARK_THEME['text_main']}; box-sizing:border-box;">
+                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:{DARK_THEME['past_bg']}; color:#ffffff; box-sizing:border-box;">
                     <span>{left_top_title}</span>
-                    <span style="font-size:14.5px; font-weight:800; color:{DARK_THEME['call_green']};">股价/Call Wall</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#ffffff;">股价/Call Wall</span>
                 </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:{DARK_THEME['call_green']}; background:rgba(22, 163, 74, 0.12); text-align:center; box-sizing:border-box;">
+                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#ffffff; background:rgba(22, 163, 74, 0.12); text-align:center; box-sizing:border-box;">
                     <span>上3档 Call</span>
-                    <span style="font-size:14.5px; font-weight:800;">主力阻力</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#ffffff;">主力阻力</span>
                 </div>
                 <div style="height:{svg_h}px; position:relative; border-bottom:2px solid {DARK_THEME['divider']}; background:{DARK_THEME['cell_bg']}; box-sizing:border-box;">
                     {y_ticks_html}
                 </div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:{DARK_THEME['put_red']}; background:rgba(220, 38, 38, 0.12); text-align:center; box-sizing:border-box;">
+                <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#ffffff; background:rgba(220, 38, 38, 0.12); text-align:center; box-sizing:border-box;">
                     <span>下3档 Put</span>
-                    <span style="font-size:14.5px; font-weight:800;">主力支撑</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#ffffff;">主力支撑</span>
                 </div>
-                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:{DARK_THEME['past_bg']}; color:{DARK_THEME['text_main']}; box-sizing:border-box;">
+                <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17px; line-height:1.25; background:{DARK_THEME['past_bg']}; color:#ffffff; box-sizing:border-box;">
                     <span>{left_bot_title}</span>
-                    <span style="font-size:14.5px; font-weight:800; color:{DARK_THEME['put_red']};">Put Wall</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#ffffff;">Put Wall</span>
                 </div>
             </div>
 
@@ -2836,7 +2829,8 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#009de0", width=2.4), showlegend=False))
+        # 修改 1：主股价走势线改为虚线
+        fig = go.Figure(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", line=dict(color="#009de0", width=2.4, dash="dash"), showlegend=False))
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
             latest_call_val = float(call_wall_series.iloc[-1])
@@ -2867,7 +2861,6 @@ elif st.session_state.page == "Stock Analysis":
                 font=dict(color="#dc2626", size=15.5, family="sans-serif")
             )
 
-        # Trading 212 风格现价水平短虚线 + 右侧现价标签
         fig.add_hline(
             y=cur_price,
             line_dash="dash",
@@ -2895,7 +2888,7 @@ elif st.session_state.page == "Stock Analysis":
             lbl = "CURRENT" if pct == 0 else (("+" + str(pct)) if pct > 0 else str(pct)) + "%"
             tp = round(cur_price * (1 + pct / 100.0), 2)
             bg = "#eab308" if pct == 0 else "#07193d"
-            fg = "#000" if pct == 0 else ("#4ade80" if pct > 0 else "#f87171")
+            fg = "#000" if pct == 0 else "#ffffff"
             fw = "900" if pct == 0 else "700"
             rows_html += "<tr style='background:" + bg + ";border-bottom:1px solid #1e3a8a;'><td style='padding:9px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;'>" + lbl + "</td><td style='padding:9px 8px;color:" + fg + ";font-weight:" + fw + ";font-size:17px;text-align:right;'>" + f"{tp:.2f}" + "</td></tr>"
 
