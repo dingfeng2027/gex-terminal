@@ -782,10 +782,11 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     if yfp != "1d" and "." not in symbol:
         nq_df = _query_nasdaq_stock_candles(symbol, days_back=days_back)
         if not nq_df.empty:
-            df_out = nq_df[["Date", "Close"]].copy()
+            df_out = nq_df[["Date", "Close", "High"]].copy()
             if current_price and current_price > 0 and round(float(df_out["Close"].iloc[-1]), 2) != round(float(current_price), 2):
+                cur_f = float(current_price)
                 df_out = pd.concat(
-                    [df_out, pd.DataFrame({"Date": [datetime.today()], "Close": [float(current_price)]})],
+                    [df_out, pd.DataFrame({"Date": [datetime.today()], "Close": [cur_f], "High": [cur_f]})],
                     ignore_index=True
                 )
             return df_out
@@ -796,11 +797,14 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
             interval_str = "5m" if yfp == "1d" else "1d"
             hist = tk.history(period=yfp, interval=interval_str)
             if hist is not None and not hist.empty and "Close" in hist.columns:
-                df_h = hist[["Close"]].dropna().reset_index()
+                cols_keep = ["Close"] + (["High"] if "High" in hist.columns else [])
+                df_h = hist[cols_keep].dropna(subset=["Close"]).reset_index()
                 dt_col = df_h.columns[0]
                 df_h = df_h.rename(columns={dt_col: "Date"})
                 df_h["Date"] = pd.to_datetime(df_h["Date"]).dt.tz_localize(None)
-                return df_h[["Date", "Close"]]
+                if "High" not in df_h.columns:
+                    df_h["High"] = df_h["Close"]
+                return df_h[["Date", "Close", "High"]]
         except Exception:
             pass
 
@@ -808,7 +812,9 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     np.random.seed(abs(hash(symbol + period_str)) % 10000)
     dates = pd.date_range(end=datetime.today(), periods=ndays, freq="B")
     prices = current_price * np.exp(np.cumsum(np.random.normal(0.0005, 0.015, size=len(dates))))
-    return pd.DataFrame({"Date": dates, "Close": prices * (current_price / prices[-1])})
+    adj_closes = prices * (current_price / prices[-1])
+    adj_highs = adj_closes * 1.01
+    return pd.DataFrame({"Date": dates, "Close": adj_closes, "High": adj_highs})
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -1349,7 +1355,8 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
     today_date = datetime.today().date()
     past_pairs: list[tuple[datetime, float | None]] = []
 
-    if hdf is not None and not hdf.empty and "Date" in hdf.columns and "Close" in hdf.columns:
+    if hdf is not None and not hdf.empty and "Date" in hdf.columns:
+        val_col = "High" if "High" in hdf.columns else "Close"
         df_s = hdf.copy()
         df_s["Date"] = pd.to_datetime(df_s["Date"]).dt.tz_localize(None)
         df_s = df_s.sort_values("Date")
@@ -1357,7 +1364,9 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
         past_df = df_s[df_s["d_only"] < today_date]
         for _, r in past_df.tail(3).iterrows():
             dt_obj = datetime(r["d_only"].year, r["d_only"].month, r["d_only"].day)
-            px_v = _parse_float_clean(r["Close"])
+            px_v = _parse_float_clean(r[val_col])
+            if px_v is None or px_v <= 0:
+                px_v = _parse_float_clean(r.get("Close"))
             past_pairs.append((dt_obj, round(float(px_v), 2) if px_v is not None and px_v > 0 else None))
 
     if len(past_pairs) < 3:
@@ -1390,7 +1399,7 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
             "date": dt_p,
             "date_str": dt_p.strftime("%d/%m"),
             "exp_label": f"前3日·{wd_cn}",
-            "call_wall_px_label": f"收 {px_p:.2f}" if px_p is not None else "历史交易日",
+            "call_wall_px_label": f"高 {px_p:.2f}" if px_p is not None else "历史交易日",
             "put_wall_px_label": f"PW {pw_val:g}" if pw_val is not None else "—",
             "is_nearest": False,
             "is_today": False,
@@ -1777,7 +1786,6 @@ def _render_matrix_style_html(
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
-    # 期权矩阵图表全部实线：真实股价黑色、Max Pain 蓝色、Call Wall 绿色、Put Wall 红色
     svg_elements += draw_polyline(pts_price, DARK_THEME["spot_black"], 2.6, "")
     svg_elements += draw_polyline(pts_call, DARK_THEME["call_green"], 2.4, "")
     svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.4, "")
@@ -1946,9 +1954,9 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         symbol, spot, n_future_exp=4
     )
     info_note = (
-        f"前3列：过去3个股票交易日；第4列：今天（4项数据）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个股票交易日(单日最高价)；第4列：今天（4项数据）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前3列：过去3个股票交易日；第4列：今天（4项数据）；后4列：未来4期权到期日"
+        else "前3列：过去3个股票交易日(单日最高价)；第4列：今天（4项数据）；后4列：未来4期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
@@ -2822,7 +2830,6 @@ elif st.session_state.page == "Stock Analysis":
         y_min = c_min - margin
         y_max = c_max + margin
 
-        # 第二张图风格：红绿分段走势线（涨绿跌红）
         fig = go.Figure()
         dates_list = list(hdf["Date"])
         closes_list = [float(x) for x in hdf["Close"]]
