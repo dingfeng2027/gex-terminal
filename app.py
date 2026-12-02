@@ -627,6 +627,7 @@ def _query_nasdaq_stock_candles(symbol: str, days_back: int = 365) -> pd.DataFra
             records = []
             for row in reversed(rows):
                 c_val = _parse_float_clean(row.get("close"))
+                o_val = _parse_float_clean(row.get("open"))
                 h_val = _parse_float_clean(row.get("high"))
                 l_val = _parse_float_clean(row.get("low"))
                 d_str = str(row.get("date", "")).strip()
@@ -635,6 +636,7 @@ def _query_nasdaq_stock_candles(symbol: str, days_back: int = 365) -> pd.DataFra
                         dt_parsed = datetime.strptime(d_str, "%m/%d/%Y")
                         records.append({
                             "Date": dt_parsed,
+                            "Open": float(o_val) if o_val is not None else float(c_val),
                             "Close": float(c_val),
                             "High": float(h_val) if h_val is not None else float(c_val),
                             "Low": float(l_val) if l_val is not None else float(c_val),
@@ -782,11 +784,12 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     if yfp != "1d" and "." not in symbol:
         nq_df = _query_nasdaq_stock_candles(symbol, days_back=days_back)
         if not nq_df.empty:
-            df_out = nq_df[["Date", "Close", "High"]].copy()
+            df_out = nq_df[["Date", "Open", "Close", "High", "Low"]].copy()
             if current_price and current_price > 0 and round(float(df_out["Close"].iloc[-1]), 2) != round(float(current_price), 2):
                 cur_f = float(current_price)
+                last_c = float(df_out["Close"].iloc[-1])
                 df_out = pd.concat(
-                    [df_out, pd.DataFrame({"Date": [datetime.today()], "Close": [cur_f], "High": [cur_f]})],
+                    [df_out, pd.DataFrame({"Date": [datetime.today()], "Open": [last_c], "Close": [cur_f], "High": [max(last_c, cur_f)], "Low": [min(last_c, cur_f)]})],
                     ignore_index=True
                 )
             return df_out
@@ -797,14 +800,18 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
             interval_str = "5m" if yfp == "1d" else "1d"
             hist = tk.history(period=yfp, interval=interval_str)
             if hist is not None and not hist.empty and "Close" in hist.columns:
-                cols_keep = ["Close"] + (["High"] if "High" in hist.columns else [])
+                cols_keep = [c for c in ["Open", "Close", "High", "Low"] if c in hist.columns]
                 df_h = hist[cols_keep].dropna(subset=["Close"]).reset_index()
                 dt_col = df_h.columns[0]
                 df_h = df_h.rename(columns={dt_col: "Date"})
                 df_h["Date"] = pd.to_datetime(df_h["Date"]).dt.tz_localize(None)
+                if "Open" not in df_h.columns:
+                    df_h["Open"] = df_h["Close"].shift(1).fillna(df_h["Close"])
                 if "High" not in df_h.columns:
-                    df_h["High"] = df_h["Close"]
-                return df_h[["Date", "Close", "High"]]
+                    df_h["High"] = df_h[["Open", "Close"]].max(axis=1)
+                if "Low" not in df_h.columns:
+                    df_h["Low"] = df_h[["Open", "Close"]].min(axis=1)
+                return df_h[["Date", "Open", "Close", "High", "Low"]]
         except Exception:
             pass
 
@@ -813,8 +820,11 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     dates = pd.date_range(end=datetime.today(), periods=ndays, freq="B")
     prices = current_price * np.exp(np.cumsum(np.random.normal(0.0005, 0.015, size=len(dates))))
     adj_closes = prices * (current_price / prices[-1])
-    adj_highs = adj_closes * 1.01
-    return pd.DataFrame({"Date": dates, "Close": adj_closes, "High": adj_highs})
+    adj_opens = np.roll(adj_closes, 1)
+    adj_opens[0] = adj_closes[0] * 0.995
+    adj_highs = np.maximum(adj_opens, adj_closes) * 1.008
+    adj_lows = np.minimum(adj_opens, adj_closes) * 0.992
+    return pd.DataFrame({"Date": dates, "Open": adj_opens, "Close": adj_closes, "High": adj_highs, "Low": adj_lows})
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -1570,7 +1580,7 @@ def pull_and_filter_3d_1d_4exp(
             "exp_label": exp_label,
             "call_wall_px_label": call_wall_px_label,
             "put_wall_px_label": put_wall_px_label,
-            "is_nearest": (idx_exp == 0),
+            "is_nearest": False,
             "is_today": False,
             "delta": delta_days,
             "has_chain": has_chain,
@@ -1759,10 +1769,10 @@ def _render_matrix_style_html(
     for idx in range(layout_cols):
         x_left = idx * col_unit
         c_item = cols_data[idx] if idx < len(cols_data) else {}
-        if c_item.get("is_nearest"):
+        if c_item.get("is_today"):
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='{DARK_THEME['focus_col_bg']}' />"
-        elif c_item.get("is_today"):
-            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='{DARK_THEME['today_bg']}' />"
+        elif c_item.get("is_nearest"):
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='#ffffff' />"
         elif c_item.get("col_kind") == "past_3d":
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(148, 163, 184, 0.10)' />"
         svg_elements += f"<line x1='{x_left + col_unit}' y1='0' x2='{x_left + col_unit}' y2='{svg_h}' stroke='{DARK_THEME['border']}' stroke-width='1' stroke-dasharray='5,4' />"
@@ -1817,14 +1827,14 @@ def _render_matrix_style_html(
         for c in cols_data:
             is_past_col = (c.get("col_kind") == "past_3d")
             is_today_col = bool(c.get("is_today"))
-            if c.get("is_nearest"):
+            if is_today_col:
                 bg_col = "background:#fef08a;"
-            elif is_today_col:
-                bg_col = "background:#dbeafe;"
+            elif c.get("is_nearest"):
+                bg_col = "background:#ffffff;"
             elif is_past_col:
                 bg_col = "background:#f1f5f9;"
             else:
-                bg_col = "background:#f8fafc;"
+                bg_col = "background:#ffffff;"
 
             bg_cell_white = "background:#ffffff;"
 
@@ -1954,9 +1964,9 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         symbol, spot, n_future_exp=4
     )
     info_note = (
-        f"前3列：过去3个股票交易日(单日最高价)；第4列：今天（4项数据）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个股票交易日(单日最高价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前3列：过去3个股票交易日(单日最高价)；第4列：今天（4项数据）；后4列：未来4期权到期日"
+        else "前3列：过去3个股票交易日(单日最高价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
@@ -2778,7 +2788,7 @@ elif st.session_state.page == "Stock Analysis":
 
     col_c, col_l = st.columns([2.7, 1.0])
     with col_c:
-        card_title_html = "<div class='card-header'>" + sym + " — " + m.get('name', sym) + " | Price Chart (" + m.get('src', '') + ")</div>"
+        card_title_html = "<div class='card-header'>" + sym + " — " + m.get('name', sym) + " | Trading 212 Style Candles (" + m.get('src', '') + ")</div>"
         st.markdown(card_title_html, unsafe_allow_html=True)
 
         active_p = st.session_state.chart_period
@@ -2807,6 +2817,9 @@ elif st.session_state.page == "Stock Analysis":
             _, opt_cdf, opt_pdf = fetch_real_option_chain_for_date(sym, spot=cur_price)
             _, real_call_wall, _, real_put_wall = extract_top3_walls(opt_cdf, opt_pdf, cur_price)
 
+        low_series = hdf["Low"] if "Low" in hdf.columns else hdf["Close"]
+        high_series = hdf["High"] if "High" in hdf.columns else hdf["Close"]
+
         if st.session_state.show_walls:
             if real_call_wall is not None and real_put_wall is not None:
                 call_wall_series = pd.Series([float(real_call_wall)] * len(hdf), index=hdf.index)
@@ -2817,40 +2830,31 @@ elif st.session_state.page == "Stock Analysis":
                 call_wall_series = rolling_mid * 1.07
                 put_wall_series = rolling_mid * 0.93
                 wall_source_tag = "均线±7%参考"
-            c_min = min(hdf["Close"].min(), put_wall_series.min())
-            c_max = max(hdf["Close"].max(), call_wall_series.max())
+            c_min = min(float(low_series.min()), float(put_wall_series.min()))
+            c_max = max(float(high_series.max()), float(call_wall_series.max()))
         else:
             call_wall_series = None
             put_wall_series = None
             wall_source_tag = ""
-            c_min = hdf["Close"].min()
-            c_max = hdf["Close"].max()
+            c_min = float(low_series.min())
+            c_max = float(high_series.max())
 
         margin = (c_max - c_min) * 0.08 if c_max != c_min else c_min * 0.01
         y_min = c_min - margin
         y_max = c_max + margin
 
         fig = go.Figure()
-        dates_list = list(hdf["Date"])
-        closes_list = [float(x) for x in hdf["Close"]]
-        for i in range(len(closes_list) - 1):
-            p1, p2 = closes_list[i], closes_list[i + 1]
-            seg_color = "#16a34a" if p2 >= p1 else "#dc2626"
-            fig.add_trace(go.Scatter(
-                x=[dates_list[i], dates_list[i + 1]],
-                y=[p1, p2],
-                mode="lines",
-                line=dict(color=seg_color, width=2.2),
-                showlegend=False,
-            ))
-        if len(closes_list) == 1:
-            fig.add_trace(go.Scatter(
-                x=dates_list,
-                y=closes_list,
-                mode="lines",
-                line=dict(color="#16a34a", width=2.2),
-                showlegend=False,
-            ))
+        fig.add_trace(go.Candlestick(
+            x=hdf["Date"],
+            open=hdf["Open"],
+            high=high_series,
+            low=low_series,
+            close=hdf["Close"],
+            increasing=dict(line=dict(color="#16a34a", width=1.4), fillcolor="#22c55e"),
+            decreasing=dict(line=dict(color="#dc2626", width=1.4), fillcolor="#ef4444"),
+            name="股价K线",
+            showlegend=False,
+        ))
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
             latest_call_val = float(call_wall_series.iloc[-1])
