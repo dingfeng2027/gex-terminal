@@ -1621,20 +1621,24 @@ def pull_and_filter_real_expirations(
     symbol: str,
     spot: float,
     max_cols: int = 8,
-    skip_first_n: int = 5,
+    start_after_day_key: str = "2026-12-11",
+    min_start_day_key: str = "2026-12-14",
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
+    # 上方矩阵“3日+今+4期”最右列通常到 11/12（2026-12-11），接续其后应从 14/12（2026-12-14）起算
     ordered_valid_all = sorted([d for d in all_days if d in combined_by_day])
-    if len(ordered_valid_all) > skip_first_n:
-        sorted_valid_exps = ordered_valid_all[skip_first_n : skip_first_n + max_cols]
+    anchor_after = [d for d in ordered_valid_all if d > start_after_day_key and d >= min_start_day_key]
+    if anchor_after:
+        sorted_valid_exps = anchor_after[:max_cols]
     else:
-        sorted_valid_exps = ordered_valid_all[:max_cols]
+        after_1112 = [d for d in ordered_valid_all if d > start_after_day_key]
+        sorted_valid_exps = (after_1112 if after_1112 else ordered_valid_all)[:max_cols]
 
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
-    for d_key in ordered_valid_all[: max_cols + skip_first_n]:
+    for d_key in ordered_valid_all:
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
         col_pdf = rec.get("pdf", pd.DataFrame())
@@ -2033,12 +2037,13 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
 
 def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_real_expirations(
-        symbol, spot, max_cols=8, skip_first_n=5
+        symbol, spot, max_cols=8, start_after_day_key="2026-12-11", min_start_day_key="2026-12-14"
     )
+    first_label = cols_data[0]["date_str"] if cols_data else "14/12"
     info_note = (
-        f"从接续期权到期日起算（如 14/12 起）；括号内为较前一日({prev_date_str}) OI 增减"
+        f"紧接上方 11/12 之后起算（自 {first_label} 起）；括号内为较前一日({prev_date_str}) OI 增减"
         if prev_date_str
-        else "从接续期权到期日起算（如 14/12 起）；已建立今日各到期日 OI 基准快照"
+        else f"紧接上方 11/12 之后起算（自 {first_label} 起）；已建立今日各到期日 OI 基准快照"
     )
     return _render_matrix_style_html(
         symbol=symbol,
@@ -2048,7 +2053,7 @@ def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
         status_msg=status_msg,
         cache_time=cache_time,
         prev_date_str=prev_date_str,
-        title_prefix=f"📊 {symbol} 远期期权到期日多空墙矩阵 (14/12起)",
+        title_prefix=f"📊 {symbol} 远期期权到期日多空墙矩阵 ({first_label}起)",
         left_top_title="远期到期日",
         left_bot_title="到期日轴",
         info_note=info_note,
