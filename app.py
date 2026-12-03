@@ -1761,21 +1761,21 @@ def _render_matrix_style_html(
     v_min = min(all_vals)
     v_max = max(all_vals)
     v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
-    y_low = v_min - v_span * 0.20
-    y_high = v_max + v_span * 0.20
+    y_low = v_min - v_span * 0.22
+    y_high = v_max + v_span * 0.22
 
     left_axis_w = 112
     col_unit = 180
     total_chart_w = layout_cols * col_unit
     header_h = 82
     top3_h = 156
-    svg_h = 340
+    svg_h = 348
     bot3_h = 156
     footer_h = 66
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 54) + 27), 1)
+        return round(svg_h - (ratio * (svg_h - 62) + 31), 1)
 
     svg_elements = ""
     y_ticks_html = ""
@@ -1802,9 +1802,10 @@ def _render_matrix_style_html(
     pts_price, pts_high, pts_low, pts_call, pts_mp, pts_put = [], [], [], [], [], []
     for idx, c in enumerate(cols_data):
         cx = round(idx * col_unit + col_unit / 2, 1)
+        is_past_d = (c.get("col_kind") == "past_3d")
         if c.get("col_kind") in ("past_3d", "today_4data") and c.get("spot") is not None:
-            pts_price.append((cx, val_to_y(c["spot"]), c["spot"]))
-        if c.get("col_kind") == "past_3d":
+            pts_price.append((cx, val_to_y(c["spot"]), c["spot"], is_past_d))
+        if is_past_d:
             if c.get("high_px") is not None:
                 pts_high.append((cx, val_to_y(c["high_px"]), c["high_px"]))
             if c.get("low_px") is not None:
@@ -1812,14 +1813,14 @@ def _render_matrix_style_html(
         if c["call_wall"] is not None:
             pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
         if c["max_pain"] is not None:
-            pts_mp.append((cx, val_to_y(c["max_pain"]), c["max_pain"]))
+            pts_mp.append((cx, val_to_y(c["max_pain"]), c["max_pain"], is_past_d))
         if c["put_wall"] is not None:
             pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
 
     def draw_polyline(pts, color, width=2.4, dash=""):
         if len(pts) < 2:
             return ""
-        p_str = " ".join([f"{x},{y}" for x, y, _ in pts])
+        p_str = " ".join([f"{x},{y}" for x, y, *_ in pts])
         dash_attr = f"stroke-dasharray='{dash}'" if dash else ""
         return f"<polyline fill='none' stroke='{color}' stroke-width='{width}' {dash_attr} points='{p_str}' />"
 
@@ -1832,19 +1833,30 @@ def _render_matrix_style_html(
 
     for hx, hy, h_val in pts_high:
         svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3.5' fill='#22c55e' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{hx}' y='{hy - 8}' text-anchor='middle' font-size='14.5' font-weight='800' fill='#15803d'>高{h_val:.2f}</text>"
+        svg_elements += f"<text x='{hx}' y='{hy - 18}' text-anchor='middle' font-size='14' font-weight='800' fill='#15803d'>高{h_val:.2f}</text>"
+
     for lx, ly, l_val in pts_low:
         svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3.5' fill='#ef4444' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{lx}' y='{ly + 18}' text-anchor='middle' font-size='14.5' font-weight='800' fill='#b91c1c'>低{l_val:.2f}</text>"
-    for px_c, py_c, p_val in pts_price:
+        svg_elements += f"<text x='{lx}' y='{ly + 24}' text-anchor='middle' font-size='14' font-weight='800' fill='#b91c1c'>低{l_val:.2f}</text>"
+
+    for px_c, py_c, p_val, is_p in pts_price:
+        tx_pos = px_c - 26 if is_p else px_c
+        anchor_attr = "text-anchor='end'" if is_p else "text-anchor='middle'"
+        ty_pos = py_c - 6 if is_p else py_c - 10
         svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='17.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='16.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='#ffffff' stroke-width='1.3' />"
         svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
-    for mx, my, mval in pts_mp:
+
+    for mx, my, mval, is_p in pts_mp:
+        tx_pos = mx + 26 if is_p else mx
+        anchor_attr = "text-anchor='start'" if is_p else "text-anchor='middle'"
+        ty_pos = my - 6 if is_p else my - 10
         svg_elements += f"<circle cx='{mx}' cy='{my}' r='4.2' fill='{DARK_THEME['mp_blue']}' stroke='#ffffff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{mx}' y='{my - 10}' text-anchor='middle' font-size='17' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='16.5' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='{DARK_THEME['put_red']}' stroke='#ffffff' stroke-width='1.3' />"
         svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
