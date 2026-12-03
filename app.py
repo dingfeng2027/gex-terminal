@@ -346,7 +346,8 @@ def _save_oi_snapshots(snap_data: dict[str, Any], force_gh: bool = False) -> Non
 def _record_and_get_prev_day_matrix_oi(
     symbol: str,
     today_exp_strikes: dict[str, dict[str, dict[str, int]]],
-) -> tuple[dict[str, dict[str, dict[str, int]]], str]:
+    today_em_by_day: dict[str, dict[str, float]] | None = None,
+) -> tuple[dict[str, dict[str, dict[str, int]]], str, dict[str, dict[str, float]]]:
     clean_sym = str(symbol or "").upper().strip()
     today_str = datetime.today().strftime("%Y-%m-%d")
 
@@ -354,11 +355,20 @@ def _record_and_get_prev_day_matrix_oi(
     matrix_root = disk_snaps.setdefault("_matrix_exp_oi_history", {})
     sym_days: dict[str, Any] = dict(matrix_root.get(clean_sym, {}))
 
+    em_root = disk_snaps.setdefault("_matrix_exp_em_history", {})
+    sym_em_days: dict[str, Any] = dict(em_root.get(clean_sym, {}))
+
     mem_root = st.session_state.setdefault("_matrix_exp_oi_mem", {})
     mem_days: dict[str, Any] = dict(mem_root.get(clean_sym, {}))
     for k_d, v_d in mem_days.items():
         if k_d not in sym_days:
             sym_days[k_d] = v_d
+
+    mem_em_root = st.session_state.setdefault("_matrix_exp_em_mem", {})
+    mem_em_days: dict[str, Any] = dict(mem_em_root.get(clean_sym, {}))
+    for k_d, v_d in mem_em_days.items():
+        if k_d not in sym_em_days:
+            sym_em_days[k_d] = v_d
 
     prev_dates = sorted([d for d in sym_days.keys() if d < today_str])
     prev_date_str = prev_dates[-1] if prev_dates else ""
@@ -366,15 +376,76 @@ def _record_and_get_prev_day_matrix_oi(
         sym_days.get(prev_date_str, {}) if prev_date_str else {}
     )
 
+    changed = False
     if today_exp_strikes:
         sym_days[today_str] = today_exp_strikes
         keep_dates = sorted(sym_days.keys())[-10:]
         trimmed = {d: sym_days[d] for d in keep_dates}
         matrix_root[clean_sym] = trimmed
         mem_root[clean_sym] = trimmed
+        changed = True
+
+    if today_em_by_day:
+        sym_em_days[today_str] = today_em_by_day
+        keep_em_dates = sorted(sym_em_days.keys())[-10:]
+        trimmed_em = {d: sym_em_days[d] for d in keep_em_dates}
+        em_root[clean_sym] = trimmed_em
+        mem_em_root[clean_sym] = trimmed_em
+        changed = True
+
+    if changed:
         _save_oi_snapshots(disk_snaps)
 
-    return prev_day_map, prev_date_str
+    return prev_day_map, prev_date_str, sym_em_days
+
+
+def _compute_expected_move_bounds(
+    cdf: pd.DataFrame,
+    pdf: pd.DataFrame,
+    spot: float,
+) -> tuple[float | None, float | None]:
+    if spot is None or spot <= 0 or not _is_valid_chain_pair(cdf, pdf):
+        return None, None
+
+    c_df = cdf.copy()
+    p_df = pdf.copy()
+    c_df["strike_num"] = pd.to_numeric(c_df["strike"], errors="coerce")
+    p_df["strike_num"] = pd.to_numeric(p_df["strike"], errors="coerce")
+    c_df["px"] = pd.to_numeric(c_df.get("lastPrice", 0.0), errors="coerce").fillna(0.0)
+    p_df["px"] = pd.to_numeric(p_df.get("lastPrice", 0.0), errors="coerce").fillna(0.0)
+    c_df = c_df.dropna(subset=["strike_num"])
+    p_df = p_df.dropna(subset=["strike_num"])
+    if c_df.empty or p_df.empty:
+        return None, None
+
+    c_price_map = c_df.groupby("strike_num")["px"].max().to_dict()
+    p_price_map = p_df.groupby("strike_num")["px"].max().to_dict()
+    common = sorted(set(c_price_map.keys()) & set(p_price_map.keys()))
+
+    if common:
+        atm_strike = min(common, key=lambda k: abs(float(k) - float(spot)))
+        atm_call = float(c_price_map.get(atm_strike, 0.0))
+        atm_put = float(p_price_map.get(atm_strike, 0.0))
+    else:
+        c_atm = min(c_price_map.keys(), key=lambda k: abs(float(k) - float(spot)))
+        p_atm = min(p_price_map.keys(), key=lambda k: abs(float(k) - float(spot)))
+        atm_call = float(c_price_map.get(c_atm, 0.0))
+        atm_put = float(p_price_map.get(p_atm, 0.0))
+
+    straddle_px = atm_call + atm_put
+    if straddle_px <= 0:
+        return None, None
+
+    em_amt = straddle_px * 0.85
+    em_plus = round(float(spot) + em_amt, 2)
+    em_minus = round(max(0.01, float(spot) - em_amt), 2)
+    return em_plus, em_minus
+
+
+def _fmt_em_price_tag(val: float | None, prefix: str) -> str:
+    if val is None:
+        return ""
+    return f"{prefix} €{float(val):.2f}"
 
 
 def _ts_or_str_to_ymd(val: Any) -> str | None:
@@ -530,7 +601,7 @@ def _is_valid_chain_pair(cdf: pd.DataFrame, pdf: pd.DataFrame) -> bool:
 def _parse_float_clean(val):
     if val is None:
         return None
-    s = str(val).replace("$", "").replace(",", "").replace("%", "").replace("+", "").strip()
+    s = str(val).replace("$", "").replace("€", "").replace(",", "").replace("%", "").replace("+", "").strip()
     if s in ("", "--", "N/A", "None", "null"):
         return None
     try:
@@ -1359,7 +1430,11 @@ def _fmt_exp_diff_badge(diff_val: int | None) -> str:
     return "<span style='color:#475569; font-weight:800; font-size:15px;'>(+0)</span>"
 
 
-def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str, Any]]:
+def _recent_3_trading_days_with_slots(
+    symbol: str,
+    spot: float,
+    past_em_history: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     today_date = datetime.today().date()
@@ -1403,6 +1478,7 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
 
     snaps = _load_oi_snapshots()
     hist_eod_map = snaps.get("_eod_trading_day_walls", {}).get(symbol.upper().strip(), {})
+    em_hist = past_em_history if isinstance(past_em_history, dict) else {}
 
     out_cols: list[dict[str, Any]] = []
     for dt_p, px_c, px_h, px_l in past_triples[-3:]:
@@ -1413,6 +1489,12 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
         cw_val = _parse_float_clean(eod_rec.get("call_wall"))
         pw_val = _parse_float_clean(eod_rec.get("put_wall"))
         mp_val = _parse_float_clean(eod_rec.get("max_pain"))
+
+        # 过去3天若无历史期权快照留空；等过了今天产生快照后自动显示
+        day_em_rec = em_hist.get(d_key, {}) if isinstance(em_hist.get(d_key), dict) else {}
+        slot_em = day_em_rec.get(d_key, {}) if isinstance(day_em_rec.get(d_key), dict) else {}
+        em_plus_val = _parse_float_clean(slot_em.get("em_plus"))
+        em_minus_val = _parse_float_clean(slot_em.get("em_minus"))
 
         if px_h is not None and px_l is not None:
             hl_label = f"高{px_h:.2f}/低{px_l:.2f}"
@@ -1443,6 +1525,8 @@ def _recent_3_trading_days_with_slots(symbol: str, spot: float) -> list[dict[str
             "high_px": px_h,
             "low_px": px_l,
             "put_wall": pw_val,
+            "em_plus": em_plus_val,
+            "em_minus": em_minus_val,
         })
     return out_cols
 
@@ -1471,14 +1555,24 @@ def pull_and_filter_3d_1d_4exp(
     today_rec = combined_by_day.get(today_key, {})
     today_cdf = today_rec.get("cdf", pd.DataFrame())
     today_pdf = today_rec.get("pdf", pd.DataFrame())
-    if not _is_valid_chain_pair(today_cdf, today_pdf) and all_days:
+    today_is_direct_exp = _is_valid_chain_pair(today_cdf, today_pdf)
+
+    # “今天”按今天当天的真实日期与真实期权链数据计算 EM+ / EM-（若无当日到期链则取最近期权链作当天参考）
+    em_source_cdf, em_source_pdf = today_cdf, today_pdf
+    if not today_is_direct_exp and all_days:
         nearest_key = sorted(all_days)[0]
         if nearest_key in combined_by_day:
-            today_cdf = combined_by_day[nearest_key].get("cdf", pd.DataFrame())
-            today_pdf = combined_by_day[nearest_key].get("pdf", pd.DataFrame())
+            em_source_cdf = combined_by_day[nearest_key].get("cdf", pd.DataFrame())
+            em_source_pdf = combined_by_day[nearest_key].get("pdf", pd.DataFrame())
 
-    tracked_keys = sorted(set(([today_key] if today_key in combined_by_day else []) + future_only_exps))
+    tracked_keys = sorted(set(([today_key] if today_is_direct_exp else []) + future_only_exps))
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
+    today_em_by_day: dict[str, dict[str, float]] = {}
+
+    t_em_plus, t_em_minus = _compute_expected_move_bounds(em_source_cdf, em_source_pdf, spot)
+    if t_em_plus is not None and t_em_minus is not None:
+        today_em_by_day[today_key] = {"em_plus": t_em_plus, "em_minus": t_em_minus}
+
     for d_key in tracked_keys:
         rec = combined_by_day.get(d_key, {})
         c_df = rec.get("cdf", pd.DataFrame())
@@ -1487,16 +1581,20 @@ def pull_and_filter_3d_1d_4exp(
             c_dict = {f"{float(r['strike']):g}": int(_parse_float_clean(r.get("openInterest")) or 0) for _, r in c_df.iterrows()}
             p_dict = {f"{float(r['strike']):g}": int(_parse_float_clean(r.get("openInterest")) or 0) for _, r in p_df.iterrows()}
             today_exp_strikes[d_key] = {"c": c_dict, "p": p_dict}
+            ep_v, em_v = _compute_expected_move_bounds(c_df, p_df, spot)
+            if ep_v is not None and em_v is not None:
+                today_em_by_day[d_key] = {"em_plus": ep_v, "em_minus": em_v}
 
-    prev_day_map, prev_date_str = _record_and_get_prev_day_matrix_oi(symbol, today_exp_strikes)
+    prev_day_map, prev_date_str, past_em_history = _record_and_get_prev_day_matrix_oi(
+        symbol, today_exp_strikes, today_em_by_day=today_em_by_day
+    )
 
-    cols_data: list[dict[str, Any]] = _recent_3_trading_days_with_slots(symbol, spot)
+    cols_data: list[dict[str, Any]] = _recent_3_trading_days_with_slots(symbol, spot, past_em_history=past_em_history)
     has_any_real_data = False
 
     today_dt = datetime(today_date.year, today_date.month, today_date.day)
     today_wd = _weekday_cn(today_dt)
-    has_today_chain = _is_valid_chain_pair(today_cdf, today_pdf)
-    if has_today_chain:
+    if today_is_direct_exp:
         has_any_real_data = True
         t_c_top, t_cw, t_p_bot, t_pw = extract_top3_walls(today_cdf, today_pdf, spot, delta_days=0)
         t_mp = (
@@ -1540,13 +1638,15 @@ def pull_and_filter_3d_1d_4exp(
         "is_nearest": False,
         "is_today": True,
         "delta": 0,
-        "has_chain": has_today_chain,
+        "has_chain": today_is_direct_exp,
         "c_top": t_c_top_diff,
         "p_bot": t_p_bot_diff,
         "call_wall": t_cw,
         "max_pain": t_mp,
         "spot": spot,
         "put_wall": t_pw,
+        "em_plus": t_em_plus,
+        "em_minus": t_em_minus,
     })
 
     for idx_exp, d_key in enumerate(future_only_exps):
@@ -1588,11 +1688,13 @@ def pull_and_filter_3d_1d_4exp(
                 (float(k_val), int(cur_oi), (int(cur_oi) - int(prev_p_dict[f"{float(k_val):g}"])) if (prev_p_dict and f"{float(k_val):g}" in prev_p_dict) else None)
                 for k_val, cur_oi in p_bot_list
             ]
+            em_p_val, em_m_val = _compute_expected_move_bounds(col_cdf, col_pdf, spot)
         else:
             c_top_with_diff, call_wall_val, p_bot_with_diff, put_wall_val = [], None, [], None
             raw_mp = None
             call_wall_px_label = "—"
             put_wall_px_label = "—"
+            em_p_val, em_m_val = None, None
 
         cols_data.append({
             "col_kind": "future_exp",
@@ -1612,6 +1714,8 @@ def pull_and_filter_3d_1d_4exp(
             "max_pain": raw_mp,
             "spot": None,
             "put_wall": put_wall_val,
+            "em_plus": em_p_val,
+            "em_minus": em_m_val,
         })
 
     return cols_data, has_any_real_data, live_count, status_msg, cache_time, agg_walls, prev_date_str
@@ -1628,7 +1732,6 @@ def pull_and_filter_real_expirations(
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
-    # 上方矩阵“3日+今+4期”最右列通常到 11/12（2026-12-11），接续其后应从 14/12（2026-12-14）起算
     ordered_valid_all = sorted([d for d in all_days if d in combined_by_day])
     anchor_after = [d for d in ordered_valid_all if d > start_after_day_key and d >= min_start_day_key]
     if anchor_after:
@@ -1638,6 +1741,7 @@ def pull_and_filter_real_expirations(
         sorted_valid_exps = (after_1112 if after_1112 else ordered_valid_all)[:max_cols]
 
     today_exp_strikes: dict[str, dict[str, dict[str, int]]] = {}
+    today_em_by_day: dict[str, dict[str, float]] = {}
     for d_key in ordered_valid_all:
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
@@ -1652,8 +1756,13 @@ def pull_and_filter_real_expirations(
                 k_s = f"{float(r_p['strike']):g}"
                 p_dict[k_s] = int(_parse_float_clean(r_p.get("openInterest")) or 0)
             today_exp_strikes[d_key] = {"c": c_dict, "p": p_dict}
+            ep_v, em_v = _compute_expected_move_bounds(col_cdf, col_pdf, spot)
+            if ep_v is not None and em_v is not None:
+                today_em_by_day[d_key] = {"em_plus": ep_v, "em_minus": em_v}
 
-    prev_day_map, prev_date_str = _record_and_get_prev_day_matrix_oi(symbol, today_exp_strikes)
+    prev_day_map, prev_date_str, _ = _record_and_get_prev_day_matrix_oi(
+        symbol, today_exp_strikes, today_em_by_day=today_em_by_day
+    )
 
     cols_data: list[dict[str, Any]] = []
     has_any_real_data = False
@@ -1710,11 +1819,13 @@ def pull_and_filter_real_expirations(
                 )
                 for k_val, cur_oi in p_bot_list
             ]
+            em_p_val, em_m_val = _compute_expected_move_bounds(col_cdf, col_pdf, spot)
         else:
             c_top_with_diff, call_wall_val, p_bot_with_diff, put_wall_val = [], None, [], None
             raw_mp = None
             call_wall_px_label = "—"
             put_wall_px_label = "—"
+            em_p_val, em_m_val = None, None
 
         cols_data.append({
             "col_kind": "real_exp",
@@ -1734,6 +1845,8 @@ def pull_and_filter_real_expirations(
             "max_pain": raw_mp,
             "spot": spot,
             "put_wall": put_wall_val,
+            "em_plus": em_p_val,
+            "em_minus": em_m_val,
         })
 
     return cols_data, has_any_real_data, live_count, status_msg, cache_time, agg_walls, prev_date_str
@@ -1756,7 +1869,11 @@ def _render_matrix_style_html(
 
     all_vals = []
     for c in cols_data:
-        for v in [c["call_wall"], c["max_pain"], c["spot"], c.get("high_px"), c.get("low_px"), c["put_wall"]]:
+        for v in [
+            c["call_wall"], c["max_pain"], c["spot"],
+            c.get("high_px"), c.get("low_px"), c["put_wall"],
+            c.get("em_plus"), c.get("em_minus"),
+        ]:
             if v is not None:
                 all_vals.append(v)
     if not all_vals:
@@ -1773,6 +1890,7 @@ def _render_matrix_style_html(
     total_chart_w = layout_cols * col_unit
     header_h = 82
     top3_h = 156
+    em_band_h = 34
     svg_h = 348
     bot3_h = 156
     footer_h = 66
@@ -1930,6 +2048,11 @@ def _render_matrix_style_html(
                 else:
                     p_rows_html = f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:800; background:#ffffff;'>—</div>"
 
+            em_plus_txt = _fmt_em_price_tag(c.get("em_plus"), "EM +")
+            em_minus_txt = _fmt_em_price_tag(c.get("em_minus"), "EM -")
+            em_plus_bg = "#f0fdf4" if em_plus_txt else "#ffffff"
+            em_minus_bg = "#fef2f2" if em_minus_txt else "#ffffff"
+
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid {DARK_THEME['border']}; box-sizing:border-box; display:flex; flex-direction:column; background:#ffffff;">
                     <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.2; box-sizing:border-box; {bg_col}">
@@ -1937,8 +2060,10 @@ def _render_matrix_style_html(
                         <span style="color:#334155; font-size:13.5px; font-weight:800;">{c['exp_label']}</span>
                         <span style="font-size:14.5px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
                     </div>
-                    <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
+                    <div style="height:{top3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
+                    <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#15803d; background:{em_plus_bg}; white-space:nowrap; box-sizing:border-box;">{em_plus_txt}</div>
                     <div style="height:{svg_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; background:#ffffff;"></div>
+                    <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#b91c1c; background:{em_minus_bg}; white-space:nowrap; box-sizing:border-box;">{em_minus_txt}</div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; {bg_cell_white}">{p_rows_html}</div>
                     <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
@@ -1947,8 +2072,8 @@ def _render_matrix_style_html(
                 </div>
             """
 
-    total_inner_h = header_h + top3_h + svg_h + bot3_h + footer_h
-    svg_top_in_grid = header_h + top3_h
+    total_inner_h = header_h + top3_h + em_band_h + svg_h + em_band_h + bot3_h + footer_h
+    svg_top_in_grid = header_h + top3_h + em_band_h
     comp_height = total_inner_h + 150
     grid_cols_template = f"repeat({layout_cols}, minmax(0, 1fr))"
 
@@ -1964,8 +2089,8 @@ def _render_matrix_style_html(
                 <span style="color:#2563eb;">── Max Pain</span>
                 <span style="color:#16a34a;">── Call Wall</span>
                 <span style="color:#dc2626;">── Put Wall</span>
-                <span style="color:#15803d;">(+增绿)</span>
-                <span style="color:#b91c1c;">(-减红)</span>
+                <span style="color:#15803d;">EM +</span>
+                <span style="color:#b91c1c;">EM -</span>
             </div>
         </div>
         <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
@@ -1980,13 +2105,15 @@ def _render_matrix_style_html(
                     <span>{left_top_title}</span>
                     <span style="font-size:14.5px; font-weight:800; color:#334155;">股价/Call Wall</span>
                 </div>
-                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
+                <div style="height:{top3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
                     <span>上3档 Call</span>
                     <span style="font-size:14.5px; font-weight:800; color:#15803d;">主力阻力</span>
                 </div>
+                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#15803d; background:#f0fdf4; box-sizing:border-box;">EM + 上界</div>
                 <div style="height:{svg_h}px; position:relative; border-bottom:2px solid {DARK_THEME['divider']}; background:#ffffff; box-sizing:border-box;">
                     {y_ticks_html}
                 </div>
+                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#b91c1c; background:#fef2f2; box-sizing:border-box;">EM - 下界</div>
                 <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
                     <span>下3档 Put</span>
                     <span style="font-size:14.5px; font-weight:800; color:#b91c1c;">主力支撑</span>
@@ -2016,9 +2143,9 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         symbol, spot, n_future_exp=4
     )
     info_note = (
-        f"前3列：过去3个股票交易日(单日最高/最低价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个交易日；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前3列：过去3个股票交易日(单日最高/最低价)；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
+        else "前3列：过去3个交易日；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
