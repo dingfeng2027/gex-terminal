@@ -445,7 +445,7 @@ def _compute_expected_move_bounds(
 def _fmt_em_price_tag(val: float | None, prefix: str) -> str:
     if val is None:
         return ""
-    return f"{prefix} €{float(val):.2f}"
+    return f"{prefix} {float(val):.2f}"
 
 
 def _ts_or_str_to_ymd(val: Any) -> str | None:
@@ -1490,7 +1490,6 @@ def _recent_3_trading_days_with_slots(
         pw_val = _parse_float_clean(eod_rec.get("put_wall"))
         mp_val = _parse_float_clean(eod_rec.get("max_pain"))
 
-        # 过去3天若无历史期权快照留空；等过了今天产生快照后自动显示
         day_em_rec = em_hist.get(d_key, {}) if isinstance(em_hist.get(d_key), dict) else {}
         slot_em = day_em_rec.get(d_key, {}) if isinstance(day_em_rec.get(d_key), dict) else {}
         em_plus_val = _parse_float_clean(slot_em.get("em_plus"))
@@ -1557,7 +1556,6 @@ def pull_and_filter_3d_1d_4exp(
     today_pdf = today_rec.get("pdf", pd.DataFrame())
     today_is_direct_exp = _is_valid_chain_pair(today_cdf, today_pdf)
 
-    # “今天”按今天当天的真实日期与真实期权链数据计算 EM+ / EM-（若无当日到期链则取最近期权链作当天参考）
     em_source_cdf, em_source_pdf = today_cdf, today_pdf
     if not today_is_direct_exp and all_days:
         nearest_key = sorted(all_days)[0]
@@ -1891,13 +1889,13 @@ def _render_matrix_style_html(
     header_h = 82
     top3_h = 156
     em_band_h = 34
-    svg_h = 348
+    svg_h = 244
     bot3_h = 156
     footer_h = 66
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 62) + 31), 1)
+        return round(svg_h - (ratio * (svg_h - 46) + 23), 1)
 
     svg_elements = ""
     y_ticks_html = ""
@@ -1905,7 +1903,7 @@ def _render_matrix_style_html(
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
         svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='{DARK_THEME['grid']}' stroke-width='1' stroke-dasharray='5,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 13}px; right:6px; font-size:17.5px; font-weight:800; color:#0f172a;'>{tick_val:.1f}</div>"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 11}px; right:6px; font-size:16.5px; font-weight:800; color:#0f172a;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
     svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='{DARK_THEME['spot_black']}' stroke-width='1.5' />"
@@ -1955,33 +1953,33 @@ def _render_matrix_style_html(
 
     for hx, hy, h_val in pts_high:
         svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3.5' fill='#22c55e' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{hx}' y='{hy - 18}' text-anchor='middle' font-size='14' font-weight='800' fill='#15803d'>高{h_val:.2f}</text>"
+        svg_elements += f"<text x='{hx}' y='{hy - 14}' text-anchor='middle' font-size='13.5' font-weight='800' fill='#15803d'>高{h_val:.2f}</text>"
 
     for lx, ly, l_val in pts_low:
         svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3.5' fill='#ef4444' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{lx}' y='{ly + 24}' text-anchor='middle' font-size='14' font-weight='800' fill='#b91c1c'>低{l_val:.2f}</text>"
+        svg_elements += f"<text x='{lx}' y='{ly + 19}' text-anchor='middle' font-size='13.5' font-weight='800' fill='#b91c1c'>低{l_val:.2f}</text>"
 
     for px_c, py_c, p_val, is_p in pts_price:
-        tx_pos = px_c - 26 if is_p else px_c
+        tx_pos = px_c - 24 if is_p else px_c
         anchor_attr = "text-anchor='end'" if is_p else "text-anchor='middle'"
-        ty_pos = py_c - 6 if is_p else py_c - 10
+        ty_pos = py_c - 5 if is_p else py_c - 8
         svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='16.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='15.5' font-weight='900' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
 
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 10}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
+        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='17' font-weight='900' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
 
     for mx, my, mval, is_p in pts_mp:
-        tx_pos = mx + 26 if is_p else mx
+        tx_pos = mx + 24 if is_p else mx
         anchor_attr = "text-anchor='start'" if is_p else "text-anchor='middle'"
-        ty_pos = my - 6 if is_p else my - 10
+        ty_pos = my - 5 if is_p else my - 8
         svg_elements += f"<circle cx='{mx}' cy='{my}' r='4.2' fill='{DARK_THEME['mp_blue']}' stroke='#ffffff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='16.5' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='15.5' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
 
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='{DARK_THEME['put_red']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px}' y='{py + 22}' text-anchor='middle' font-size='18' font-weight='900' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
+        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='17' font-weight='900' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
@@ -2060,10 +2058,10 @@ def _render_matrix_style_html(
                         <span style="color:#334155; font-size:13.5px; font-weight:800;">{c['exp_label']}</span>
                         <span style="font-size:14.5px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
                     </div>
-                    <div style="height:{top3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
-                    <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#15803d; background:{em_plus_bg}; white-space:nowrap; box-sizing:border-box;">{em_plus_txt}</div>
-                    <div style="height:{svg_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; background:#ffffff;"></div>
-                    <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#b91c1c; background:{em_minus_bg}; white-space:nowrap; box-sizing:border-box;">{em_minus_txt}</div>
+                    <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
+                    <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#15803d; background:{em_plus_bg}; white-space:nowrap; box-sizing:border-box;">{em_plus_txt}</div>
+                    <div style="height:{svg_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; background:#ffffff;"></div>
+                    <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#b91c1c; background:{em_minus_bg}; white-space:nowrap; box-sizing:border-box;">{em_minus_txt}</div>
                     <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; {bg_cell_white}">{p_rows_html}</div>
                     <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.22; box-sizing:border-box; {bg_col}">
                         <span style="font-size:16px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
@@ -2105,15 +2103,15 @@ def _render_matrix_style_html(
                     <span>{left_top_title}</span>
                     <span style="font-size:14.5px; font-weight:800; color:#334155;">股价/Call Wall</span>
                 </div>
-                <div style="height:{top3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
+                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
                     <span>上3档 Call</span>
                     <span style="font-size:14.5px; font-weight:800; color:#15803d;">主力阻力</span>
                 </div>
-                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#15803d; background:#f0fdf4; box-sizing:border-box;">EM + 上界</div>
-                <div style="height:{svg_h}px; position:relative; border-bottom:2px solid {DARK_THEME['divider']}; background:#ffffff; box-sizing:border-box;">
+                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#15803d; background:#f0fdf4; box-sizing:border-box;">EM + 上界</div>
+                <div style="height:{svg_h}px; position:relative; border-bottom:1px solid {DARK_THEME['border']}; background:#ffffff; box-sizing:border-box;">
                     {y_ticks_html}
                 </div>
-                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#b91c1c; background:#fef2f2; box-sizing:border-box;">EM - 下界</div>
+                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; color:#b91c1c; background:#fef2f2; box-sizing:border-box;">EM - 下界</div>
                 <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:17.5px; line-height:1.3; color:#0f172a; background:#ffffff; text-align:center; box-sizing:border-box;">
                     <span>下3档 Put</span>
                     <span style="font-size:14.5px; font-weight:800; color:#b91c1c;">主力支撑</span>
