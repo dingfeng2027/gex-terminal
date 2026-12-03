@@ -181,6 +181,7 @@ PRESET_STOCK_ELEMENTS = {
 
 BIRTHDAY_CACHE_FILE = Path("company_birthdays_cache.json")
 OI_SNAPSHOT_FILE = Path("oi_daily_snapshots.json")
+EARNINGS_CACHE_FILE = Path("earnings_dates_cache.json")
 
 if "page" not in st.session_state:
     st.session_state["page"] = "Market Watch"
@@ -268,6 +269,176 @@ def _save_birthday_cache(cache: dict[str, dict[str, str]]) -> None:
         )
     except Exception:
         pass
+
+
+def _load_earnings_cache() -> dict[str, dict[str, Any]]:
+    if EARNINGS_CACHE_FILE.exists():
+        try:
+            data = json.loads(EARNINGS_CACHE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _save_earnings_cache(cache: dict[str, dict[str, Any]]) -> None:
+    try:
+        EARNINGS_CACHE_FILE.write_text(
+            json.dumps(cache, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except Exception:
+        pass
+
+
+def _ts_or_str_to_ymd(val: Any) -> str | None:
+    if val is None:
+        return None
+    if isinstance(val, (int, float)) and val > 0:
+        try:
+            ts = float(val) / 1000.0 if float(val) > 1e12 else float(val)
+            dt_obj = datetime.utcfromtimestamp(ts)
+            if 1800 <= dt_obj.year <= datetime.today().year + 2:
+                return dt_obj.strftime("%Y-%m-%d")
+        except Exception:
+            return None
+    s = str(val).strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%b %d, %Y"):
+        try:
+            return datetime.strptime(s[:19], fmt).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    return None
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_earnings_dates_info(symbol: str, refresh_nonce: int = 0) -> dict[str, Any]:
+    _ = refresh_nonce
+    clean_sym = str(symbol or "").upper().strip()
+    today_date = datetime.today().date()
+    today_str = today_date.strftime("%Y-%m-%d")
+
+    disk_cache = _load_earnings_cache()
+    cached = disk_cache.get(clean_sym)
+    if isinstance(cached, dict) and cached.get("fetched_date") == today_str:
+        all_d = sorted(set(cached.get("dates", [])))
+        next_d = next((d for d in all_d if d >= today_str), None)
+        days_until = (datetime.strptime(next_d, "%Y-%m-%d").date() - today_date).days if next_d else None
+        return {"dates": all_d, "next_date": next_d, "days_until": days_until}
+
+    found_dates: set[str] = set()
+    if HAS_YF and not clean_sym.endswith(".L") and clean_sym not in {"QQQ", "SPY", "IWM", "DIA", "TLT"}:
+        try:
+            tk = yf.Ticker(clean_sym)
+            try:
+                ed_df = tk.get_earnings_dates(limit=12)
+                if ed_df is not None and not ed_df.empty:
+                    for idx_dt in ed_df.index:
+                        ymd = _ts_or_str_to_ymd(pd.to_datetime(idx_dt).tz_localize(None).strftime("%Y-%m-%d"))
+                        if ymd:
+                            found_dates.add(ymd)
+            except Exception:
+                pass
+
+            try:
+                cal = tk.calendar
+                if isinstance(cal, dict):
+                    ed_list = cal.get("Earnings Date")
+                    if isinstance(ed_list, (list, tuple)):
+                        for item in ed_list:
+                            ymd = _ts_or_str_to_ymd(item)
+                            if ymd:
+                                found_dates.add(ymd)
+                    elif ed_list is not None:
+                        ymd = _ts_or_str_to_ymd(ed_list)
+                        if ymd:
+                            found_dates.add(ymd)
+                elif isinstance(cal, pd.DataFrame) and not cal.empty:
+                    for val in cal.values.flatten():
+                        ymd = _ts_or_str_to_ymd(val)
+                        if ymd:
+                            found_dates.add(ymd)
+            except Exception:
+                pass
+        except Exception:
+            pass
+
+    if not found_dates and isinstance(cached, dict) and cached.get("dates"):
+        found_dates.update(cached["dates"])
+
+    sorted_dates = sorted(found_dates)
+    disk_cache[clean_sym] = {"fetched_date": today_str, "dates": sorted_dates}
+    _save_earnings_cache(disk_cache)
+
+    next_d = next((d for d in sorted_dates if d >= today_str), None)
+    days_until = (datetime.strptime(next_d, "%Y-%m-%d").date() - today_date).days if next_d else None
+    return {"dates": sorted_dates, "next_date": next_d, "days_until": days_until}
+
+
+def _evaluate_entry_timing_signal(
+    symbol: str,
+    spot: float,
+    m_data: dict[str, Any],
+    meta_12m: dict[str, Any],
+    rows_12m: list[dict[str, Any]],
+    cols_data: list[dict[str, Any]],
+    earnings_info: dict[str, Any],
+) -> dict[str, str]:
+    cur_row = rows_12m[1] if len(rows_12m) > 1 else (rows_12m[0] if rows_12m else {})
+    red_score = float(cur_row.get("total_score", 50.0))
+    zone = str(cur_row.get("zone", "rebound"))
+    days_until_er = earnings_info.get("days_until")
+    rsi_val = float(m_data.get("rsi", 50.0))
+    ma20 = float(m_data.get("ma20", spot))
+
+    em_minus_candidates = [float(c["em_minus"]) for c in cols_data if c.get("em_minus") is not None]
+    put_wall_candidates = [float(c["put_wall"]) for c in cols_data if c.get("put_wall") is not None]
+    near_em_minus = min(em_minus_candidates, key=lambda x: abs(x - spot)) if em_minus_candidates else None
+    near_put_wall = min(put_wall_candidates, key=lambda x: abs(x - spot)) if put_wall_candidates else None
+
+    near_support_pts = [v for v in [near_em_minus, near_put_wall] if v is not None and v <= spot * 1.03]
+    support_hint = f"支撑参考 ${min(near_support_pts):.2f}–${max(near_support_pts):.2f}" if near_support_pts else "关注下方均线与 Put Wall"
+
+    if days_until_er is not None and 0 <= days_until_er <= 4:
+        return {
+            "badge": "🔴 财报前窗口·暂缓重仓进场",
+            "color": "#f87171",
+            "bg": "#2a0d14",
+            "border": "#ef4444",
+            "detail": f"距离财报仅 {days_until_er} 天（{earnings_info.get('next_date')}），跳空与波动放大，建议轻仓或等财报落地后再定；{support_hint}。",
+        }
+
+    if zone == "severe" or red_score <= 30.0:
+        return {
+            "badge": "🔴 周期承压·暂缓追多接刀",
+            "color": "#f87171",
+            "bg": "#2a0d14",
+            "border": "#ef4444",
+            "detail": f"本月能量 {red_score:.0f}（{cur_row.get('stage', '受克承压')}），优先控仓等企稳；若做低吸需严守风控（跌破买入价10%止损），{support_hint}。",
+        }
+
+    near_support_hit = (near_em_minus is not None and spot <= near_em_minus * 1.03) or (
+        near_put_wall is not None and spot <= near_put_wall * 1.03
+    )
+    if (zone in ("wash", "rising", "peak") or red_score >= 60.0) and (near_support_hit or rsi_val <= 45.0 or spot <= ma20 * 1.01):
+        return {
+            "badge": "🟢 适合分批进场窗口",
+            "color": "#4ade80",
+            "bg": "#0b281c",
+            "border": "#22c55e",
+            "detail": f"本月能量 {red_score:.0f}（{cur_row.get('positioning', '顺势布局')}）且贴近支撑/回撤区（RSI {rsi_val:.1f}），可分批挂单进场；{support_hint}，涨至+10%/+15%分批止盈留底仓。",
+        }
+
+    return {
+        "badge": "🟡 观察等待·分批轻仓试探",
+        "color": "#facc15",
+        "bg": "#28210a",
+        "border": "#eab308",
+        "detail": f"本月能量 {red_score:.0f}（{cur_row.get('stage', '震荡拉锯')}），当前位置居中，建议等回踩 {support_hint} 或放量站稳后再分批出手。",
+    }
 
 
 def _sync_snapshots_to_github(snap_data: dict[str, Any], force: bool = False) -> None:
@@ -446,28 +617,6 @@ def _fmt_em_price_tag(val: float | None, prefix: str) -> str:
     if val is None:
         return ""
     return f"{prefix} {float(val):.2f}"
-
-
-def _ts_or_str_to_ymd(val: Any) -> str | None:
-    if val is None:
-        return None
-    if isinstance(val, (int, float)) and val > 0:
-        try:
-            ts = float(val) / 1000.0 if float(val) > 1e12 else float(val)
-            dt_obj = datetime.utcfromtimestamp(ts)
-            if 1800 <= dt_obj.year <= datetime.today().year:
-                return dt_obj.strftime("%Y-%m-%d")
-        except Exception:
-            return None
-    s = str(val).strip()
-    if not s:
-        return None
-    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
-        try:
-            return datetime.strptime(s[:19], fmt).strftime("%Y-%m-%d")
-        except Exception:
-            continue
-    return None
 
 
 def auto_find_company_birthday(symbol: str, force_lookup: bool = False) -> tuple[str, str]:
@@ -1434,11 +1583,13 @@ def _recent_3_trading_days_with_slots(
     symbol: str,
     spot: float,
     past_em_history: dict[str, dict[str, Any]] | None = None,
+    earnings_dates_set: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
     today_date = datetime.today().date()
     past_triples: list[tuple[datetime, float | None, float | None, float | None]] = []
+    er_set = earnings_dates_set or set()
 
     if hdf is not None and not hdf.empty and "Date" in hdf.columns:
         df_s = hdf.copy()
@@ -1484,6 +1635,7 @@ def _recent_3_trading_days_with_slots(
     for dt_p, px_c, px_h, px_l in past_triples[-3:]:
         d_key = dt_p.strftime("%Y-%m-%d")
         wd_cn = _weekday_cn(dt_p)
+        is_er = d_key in er_set
         eod_rec = hist_eod_map.get(d_key, {}) if isinstance(hist_eod_map, dict) else {}
 
         cw_val = _parse_float_clean(eod_rec.get("call_wall"))
@@ -1509,11 +1661,12 @@ def _recent_3_trading_days_with_slots(
             "day_key": d_key,
             "date": dt_p,
             "date_str": dt_p.strftime("%d/%m"),
-            "exp_label": f"前3日·{wd_cn}",
+            "exp_label": f"前3日·{wd_cn}" + (" · 📊财报" if is_er else ""),
             "call_wall_px_label": hl_label,
             "put_wall_px_label": f"PW {pw_val:g}" if pw_val is not None else "—",
             "is_nearest": False,
             "is_today": False,
+            "is_earnings": is_er,
             "delta": (dt_p.date() - today_date).days,
             "has_chain": False,
             "c_top": [],
@@ -1535,6 +1688,10 @@ def pull_and_filter_3d_1d_4exp(
     spot: float,
     n_future_exp: int = 4,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
+    er_set = set(er_info.get("dates", []))
+
     today_date = datetime.today().date()
     today_key = today_date.strftime("%Y-%m-%d")
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
@@ -1587,11 +1744,14 @@ def pull_and_filter_3d_1d_4exp(
         symbol, today_exp_strikes, today_em_by_day=today_em_by_day
     )
 
-    cols_data: list[dict[str, Any]] = _recent_3_trading_days_with_slots(symbol, spot, past_em_history=past_em_history)
+    cols_data: list[dict[str, Any]] = _recent_3_trading_days_with_slots(
+        symbol, spot, past_em_history=past_em_history, earnings_dates_set=er_set
+    )
     has_any_real_data = False
 
     today_dt = datetime(today_date.year, today_date.month, today_date.day)
     today_wd = _weekday_cn(today_dt)
+    today_is_er = today_key in er_set
     if today_is_direct_exp:
         has_any_real_data = True
         t_c_top, t_cw, t_p_bot, t_pw = extract_top3_walls(today_cdf, today_pdf, spot, delta_days=0)
@@ -1630,11 +1790,12 @@ def pull_and_filter_3d_1d_4exp(
         "day_key": today_key,
         "date": today_dt,
         "date_str": today_dt.strftime("%d/%m"),
-        "exp_label": f"今天·{today_wd}",
+        "exp_label": f"今天·{today_wd}" + (" · 📊财报" if today_is_er else ""),
         "call_wall_px_label": f"CW {t_cw:g}" if t_cw is not None else f"今 {spot:.2f}",
         "put_wall_px_label": f"PW {t_pw:g}" if t_pw is not None else "—",
         "is_nearest": False,
         "is_today": True,
+        "is_earnings": today_is_er,
         "delta": 0,
         "has_chain": today_is_direct_exp,
         "c_top": t_c_top_diff,
@@ -1652,6 +1813,7 @@ def pull_and_filter_3d_1d_4exp(
         dt = datetime(exp_date.year, exp_date.month, exp_date.day)
         wd_cn = _weekday_cn(dt)
         delta_days = (exp_date - today_date).days
+        is_er = d_key in er_set
 
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
@@ -1664,7 +1826,7 @@ def pull_and_filter_3d_1d_4exp(
         prev_c_dict: dict[str, int] = prev_exp_rec.get("c", {}) if isinstance(prev_exp_rec, dict) else {}
         prev_p_dict: dict[str, int] = prev_exp_rec.get("p", {}) if isinstance(prev_exp_rec, dict) else {}
 
-        exp_label = f"剩{max(1, delta_days)}天·{wd_cn}"
+        exp_label = f"剩{max(1, delta_days)}天·{wd_cn}" + (" · 📊财报" if is_er else "")
 
         if has_chain:
             c_top_list, call_wall_val, p_bot_list, put_wall_val = extract_top3_walls(
@@ -1704,6 +1866,7 @@ def pull_and_filter_3d_1d_4exp(
             "put_wall_px_label": put_wall_px_label,
             "is_nearest": False,
             "is_today": False,
+            "is_earnings": is_er,
             "delta": delta_days,
             "has_chain": has_chain,
             "c_top": c_top_with_diff,
@@ -1726,6 +1889,10 @@ def pull_and_filter_real_expirations(
     start_after_day_key: str = "2026-12-11",
     min_start_day_key: str = "2026-12-14",
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
+    er_set = set(er_info.get("dates", []))
+
     today_date = datetime.today().date()
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
@@ -1771,6 +1938,7 @@ def pull_and_filter_real_expirations(
         wd_cn = _weekday_cn(dt)
         delta_days = (exp_date - today_date).days
         is_nearest = (idx_exp == 0)
+        is_er = d_key in er_set
 
         rec = combined_by_day.get(d_key, {})
         col_cdf = rec.get("cdf", pd.DataFrame())
@@ -1783,7 +1951,8 @@ def pull_and_filter_real_expirations(
         prev_c_dict: dict[str, int] = prev_exp_rec.get("c", {}) if isinstance(prev_exp_rec, dict) else {}
         prev_p_dict: dict[str, int] = prev_exp_rec.get("p", {}) if isinstance(prev_exp_rec, dict) else {}
 
-        exp_label = "今日到期" if delta_days == 0 else f"剩{max(0, delta_days)}天·{wd_cn}"
+        base_lbl = "今日到期" if delta_days == 0 else f"剩{max(0, delta_days)}天·{wd_cn}"
+        exp_label = base_lbl + (" · 📊财报" if is_er else "")
 
         if has_chain:
             c_top_list, call_wall_val, p_bot_list, put_wall_val = extract_top3_walls(
@@ -1835,6 +2004,7 @@ def pull_and_filter_real_expirations(
             "put_wall_px_label": put_wall_px_label,
             "is_nearest": is_nearest,
             "is_today": False,
+            "is_earnings": is_er,
             "delta": delta_days,
             "has_chain": has_chain,
             "c_top": c_top_with_diff,
@@ -1862,6 +2032,7 @@ def _render_matrix_style_html(
     left_top_title: str,
     left_bot_title: str,
     info_note: str,
+    earnings_banner_txt: str = "",
 ) -> tuple[str, int]:
     layout_cols = max(1, len(cols_data))
 
@@ -1911,7 +2082,9 @@ def _render_matrix_style_html(
     for idx in range(layout_cols):
         x_left = idx * col_unit
         c_item = cols_data[idx] if idx < len(cols_data) else {}
-        if c_item.get("is_today"):
+        if c_item.get("is_earnings"):
+            svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='rgba(249, 115, 22, 0.14)' />"
+        elif c_item.get("is_today"):
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='{DARK_THEME['focus_col_bg']}' />"
         elif c_item.get("is_nearest"):
             svg_elements += f"<rect x='{x_left}' y='0' width='{col_unit}' height='{svg_h}' fill='#ffffff' />"
@@ -1994,7 +2167,10 @@ def _render_matrix_style_html(
         for c in cols_data:
             is_past_col = (c.get("col_kind") == "past_3d")
             is_today_col = bool(c.get("is_today"))
-            if is_today_col:
+            is_er_col = bool(c.get("is_earnings"))
+            if is_er_col:
+                bg_col = "background:#fed7aa;"
+            elif is_today_col:
                 bg_col = "background:#fef08a;"
             elif c.get("is_nearest"):
                 bg_col = "background:#ffffff;"
@@ -2050,13 +2226,15 @@ def _render_matrix_style_html(
             em_minus_txt = _fmt_em_price_tag(c.get("em_minus"), "EM -")
             em_plus_bg = "#f0fdf4" if em_plus_txt else "#ffffff"
             em_minus_bg = "#fef2f2" if em_minus_txt else "#ffffff"
+            er_badge_html = "<span style='background:#ea580c; color:#ffffff; font-size:12.5px; font-weight:900; padding:1px 5px; border-radius:4px; margin-top:1px;'>📊 财报日</span>" if is_er_col else ""
 
             cols_html += f"""
                 <div style="min-width:0; border-right:1px solid {DARK_THEME['border']}; box-sizing:border-box; display:flex; flex-direction:column; background:#ffffff;">
-                    <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.2; box-sizing:border-box; {bg_col}">
+                    <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px 2px; line-height:1.15; box-sizing:border-box; {bg_col}">
                         <span style="font-size:15.5px; font-weight:900; color:#0f172a;">{c['date_str']}</span>
-                        <span style="color:#334155; font-size:13.5px; font-weight:800;">{c['exp_label']}</span>
-                        <span style="font-size:14.5px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
+                        <span style="color:#334155; font-size:13px; font-weight:800;">{c['exp_label']}</span>
+                        <span style="font-size:14px; font-weight:900; color:#0f172a;">{c['call_wall_px_label']}</span>
+                        {er_badge_html}
                     </div>
                     <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; {bg_cell_white}">{c_rows_html}</div>
                     <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; padding:0 3px; font-size:14px; font-weight:900; color:#15803d; background:{em_plus_bg}; white-space:nowrap; box-sizing:border-box;">{em_plus_txt}</div>
@@ -2074,6 +2252,7 @@ def _render_matrix_style_html(
     svg_top_in_grid = header_h + top3_h + em_band_h
     comp_height = total_inner_h + 150
     grid_cols_template = f"repeat({layout_cols}, minmax(0, 1fr))"
+    er_line_html = f"<div style='background:#fff7ed; border:1px solid #fb923c; color:#9a3412; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:15px; font-weight:800;'>{earnings_banner_txt}</div>" if earnings_banner_txt else ""
 
     html_str = f"""
     <div style="background:#ffffff; border:2px solid {DARK_THEME['divider']}; border-radius:8px; padding:6px 4px; font-family:sans-serif; color:#0f172a; width:100%; max-width:100%; box-sizing:border-box;">
@@ -2089,8 +2268,10 @@ def _render_matrix_style_html(
                 <span style="color:#dc2626;">── Put Wall</span>
                 <span style="color:#15803d;">EM +</span>
                 <span style="color:#b91c1c;">EM -</span>
+                <span style="color:#ea580c;">📊 财报日</span>
             </div>
         </div>
+        {er_line_html}
         <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:800; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
             <span style="color:#0f172a;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
             <span style="color:#0f172a;">{info_note}</span>
@@ -2140,6 +2321,12 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
         symbol, spot, n_future_exp=4
     )
+    er_info = fetch_earnings_dates_info(symbol, refresh_nonce=int(st.session_state.get("calc_refresh_nonce", 0)))
+    er_banner = (
+        f"📊 {symbol} 下次财报日：{er_info['next_date']}（距今 {er_info['days_until']} 天）"
+        if er_info.get("next_date")
+        else f"📊 {symbol} 财报日：暂无公开日历（ETF或未披露）"
+    )
     info_note = (
         f"前3列：过去3个交易日；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
@@ -2157,6 +2344,7 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[st
         left_top_title="3日+今+4期",
         left_bot_title="日/到期轴",
         info_note=info_note,
+        earnings_banner_txt=er_banner,
     )
 
 
@@ -2598,9 +2786,29 @@ def render_12m_cycle_block_above_options(
 ):
     _ = prev_spot
     now_dt = datetime.today()
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
+    cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4)
+    er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
+    entry_sig = _evaluate_entry_timing_signal(
+        symbol=symbol,
+        spot=spot_price,
+        m_data=m_data or {},
+        meta_12m=meta,
+        rows_12m=rows,
+        cols_data=cols_top,
+        earnings_info=er_info,
+    )
 
     st.markdown("<div class='module-container' style='padding:8px 3px; margin-bottom:6px;'>", unsafe_allow_html=True)
+
+    st.markdown(
+        f"<div style='background:{entry_sig['bg']}; border:1.5px solid {entry_sig['border']}; border-radius:8px; padding:7px 11px; margin-bottom:6px; font-size:17px; line-height:1.4;'>"
+        f"<span style='color:{entry_sig['color']}; font-weight:900; font-size:18.5px;'>{entry_sig['badge']}</span>"
+        f"<span style='color:#e2e8f0; font-weight:700;'> ｜ {entry_sig['detail']}</span>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
@@ -2845,6 +3053,8 @@ def render_native_market_watch():
     losers = 0
     for sym in st.session_state.tickers:
         d = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+        er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce)
+        next_er = er_info.get("next_date") or "—"
         chg = round(d["price"] - d["prev"], 2)
         pct = round((chg / d["prev"]) * 100, 2) if d["prev"] else 0.0
         if chg > 0:
@@ -2853,6 +3063,7 @@ def render_native_market_watch():
             losers += 1
         rows.append({
             "COMPANY CODE": sym,
+            "EARNINGS": next_er,
             "SRC": d.get("src", ""),
             "TODAY PRICE": d["price"],
             "YESTERDAY PRICE": d["prev"],
@@ -2880,6 +3091,8 @@ def render_native_market_watch():
             return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 23px; font-weight: 800;"
         if col == "COMPANY CODE":
             return base + " color: #60a5fa; font-weight: 900;"
+        if col == "EARNINGS":
+            return base + " color: #fb923c; font-size: 18px;"
         if col == "SRC":
             c_src = "#4ade80" if val == "NQ" else ("#38bdf8" if val == "YH" else "#f87171")
             return base + " color: " + c_src + "; font-size: 18px;"
@@ -2892,6 +3105,7 @@ def render_native_market_watch():
 
     col_cfg = {
         "COMPANY CODE": st.column_config.TextColumn("CODE", width="small"),
+        "EARNINGS": st.column_config.TextColumn("财报日", width="small"),
         "SRC": st.column_config.TextColumn("SRC", width="small"),
         "TODAY PRICE": st.column_config.NumberColumn("TODAY", width="small"),
         "YESTERDAY PRICE": st.column_config.NumberColumn("PREV", width="small"),
@@ -2962,7 +3176,18 @@ elif st.session_state.page == "Stock Analysis":
     sym = step1_resolve_individual_stock_fundamentals(st.session_state.selected_ticker)["symbol"]
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce)
     cur_price = float(m["price"])
+
+    er_txt = (
+        f"📊 下次财报日：{er_info['next_date']}（距今 {er_info['days_until']} 天）"
+        if er_info.get("next_date")
+        else "📊 财报日：暂无公开日历"
+    )
+    st.markdown(
+        f"<div style='background:#07193d; border:1px solid #fb923c; border-radius:7px; padding:6px 10px; margin-bottom:5px; font-size:17px; font-weight:800; color:#fdba74;'>{er_txt}</div>",
+        unsafe_allow_html=True,
+    )
 
     col_c, col_l = st.columns([2.7, 1.0])
     with col_c:
@@ -3033,6 +3258,30 @@ elif st.session_state.page == "Stock Analysis":
             name="股价K线",
             showlegend=False,
         ))
+
+        if hdf is not None and not hdf.empty and "Date" in hdf.columns and er_info.get("dates"):
+            h_dates = pd.to_datetime(hdf["Date"]).dt.tz_localize(None)
+            h_min_d = h_dates.min().date()
+            h_max_d = h_dates.max().date()
+            for er_d_str in er_info["dates"]:
+                try:
+                    er_d = datetime.strptime(er_d_str, "%Y-%m-%d").date()
+                except Exception:
+                    continue
+                if h_min_d <= er_d <= h_max_d:
+                    er_dt_obj = datetime(er_d.year, er_d.month, er_d.day)
+                    fig.add_vline(x=er_dt_obj, line_dash="dot", line_color="#ea580c", line_width=1.8)
+                    fig.add_annotation(
+                        x=er_dt_obj,
+                        y=y_max,
+                        text=f"📊 财报 {er_d.strftime('%m/%d')}",
+                        showarrow=False,
+                        yanchor="top",
+                        bgcolor="#ffedd5",
+                        bordercolor="#ea580c",
+                        borderwidth=1,
+                        font=dict(color="#9a3412", size=13.5),
+                    )
 
         if st.session_state.show_walls and call_wall_series is not None and put_wall_series is not None:
             latest_call_val = float(call_wall_series.iloc[-1])
