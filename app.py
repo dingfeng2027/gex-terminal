@@ -23,7 +23,16 @@ except Exception:
     yf = None
     HAS_YF = False
 
-plt.rcParams["font.sans-serif"] = ["Arial Unicode MS", "Microsoft YaHei", "SimHei", "DejaVu Sans"]
+plt.rcParams["font.sans-serif"] = [
+    "Noto Sans CJK SC",
+    "Noto Sans CJK TC",
+    "Noto Sans CJK JP",
+    "WenQuanYi Zen Hei",
+    "Arial Unicode MS",
+    "Microsoft YaHei",
+    "SimHei",
+    "DejaVu Sans",
+]
 plt.rcParams["axes.unicode_minus"] = False
 
 st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar_state="collapsed")
@@ -138,7 +147,7 @@ FALLBACK_DATA = {
 }
 
 # ==============================================================================
-# 0. 内建常见美股五行属性库（兼容更新后的 STOCK_DB 与原有标的）
+# 0. 内建常见美股五行属性库
 # ==============================================================================
 STOCK_DB = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火",
@@ -164,7 +173,7 @@ PRESET_STOCK_BIRTHDAYS = {
 }
 
 # ==============================================================================
-# 1. 跨年度流月节气五行与大环境数据库（保留原 12 个月周期数据）
+# 1. 跨年度流月节气五行与大环境数据库（12 个月周期与假期季节性走势）
 # ==============================================================================
 MASTER_CALENDAR = [
     ("2026-11", 1, "11/26-立冬水起\n(实业口碑爆发)", "土水", 58, 90),
@@ -269,7 +278,7 @@ if "stock_custom_elements" not in st.session_state:
     st.session_state["stock_custom_elements"] = {}
 
 if "energy_num_months" not in st.session_state:
-    st.session_state["energy_num_months"] = 4
+    st.session_state["energy_num_months"] = 6
 
 if "calc_refresh_nonce" not in st.session_state:
     st.session_state["calc_refresh_nonce"] = 0
@@ -2284,7 +2293,7 @@ def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     )
 
 
-# ==================== 独立程序 B：四横日历星期天推演 + 保留原 12 个月周期/假期季节性图表 ====================
+# ==================== 独立程序 B：四横日历星期天推演 + 12 个月周期/假期季节性图表 ====================
 
 STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
@@ -2336,37 +2345,85 @@ def _date_to_day_ganzhi(dt_obj: datetime) -> tuple[str, str]:
     return STEMS[diff % 10], BRANCHES[diff % 12]
 
 
-def get_month_meta(y, m):
-    by = y if m >= 2 else y - 1
-    ysi = (by - 4) % 10
-    br, off, mac, sto, pair, act = MONTH_CFG[m]
-    st_ch = STEMS[((ysi % 5) * 2 + 2 + off) % 10]
-    gz = f"{st_ch}{br}"
-    rel_map = {
-        "申": ("天剋地沖" if st_ch == "庚" else "寅申相沖"),
-        "巳": "寅巳相害",
-        "午": "寅午半合",
-        "戌": "寅午戌三合",
-        "亥": "寅亥六合",
-    }
-    rel = rel_map.get(br, "天剋地沖" if (br == "子" and st_ch == "庚") else f"{STEM_EL[st_ch]}{BR_EL[br]}相生")
-    return f"{STEM_EL[st_ch]}{BR_EL[br]}", mac, sto, f"{m:02d}/{y}-{gz}月", f"{pair}-{rel}", act
+def _effective_ganzhi_year(dt_obj: datetime) -> int:
+    """以每年 2 月 4 日立春为界确定干支历年份"""
+    lichun = datetime(dt_obj.year, 2, 4)
+    return dt_obj.year - 1 if dt_obj < lichun else dt_obj.year
 
 
-def build_series(sy, sm, num_months=4):
+def get_dynamic_week_meta(dt_obj: datetime, w_idx: int, span: int, stock_elem: str = "火"):
+    """按每个星期日的真实日期动态推算流年年柱、流月干支与五行合冲"""
+    gz_y = _effective_ganzhi_year(dt_obj)
+    y_stem, y_br = _year_ganzhi(gz_y, dt_obj.month)
+    m_stem, m_br = _month_ganzhi(gz_y, dt_obj.month)
+
+    year_gz = f"{y_stem}{y_br}"
+    month_gz = f"{m_stem}{m_br}"
+    el_pair = f"{STEM_EL[m_stem]}{BR_EL[m_br]}"
+    year_el = f"{STEM_EL[y_stem]}{BR_EL[y_br]}"
+
+    pair_br = {y_br, m_br}
+    if {"寅", "申"} <= pair_br:
+        rel = "寅申相冲"
+    elif {"子", "午"} <= pair_br:
+        rel = "子午相冲"
+    elif {"卯", "酉"} <= pair_br:
+        rel = "卯酉相冲"
+    elif {"寅", "巳"} <= pair_br:
+        rel = "寅巳相害"
+    elif {"寅", "亥"} <= pair_br:
+        rel = "寅亥六合"
+    elif {"寅", "午"} <= pair_br:
+        rel = "寅午半合"
+    else:
+        rel = f"年{year_el}/月{el_pair}"
+
+    base_macro, base_store = MONTH_CFG[dt_obj.month][2], MONTH_CFG[dt_obj.month][3]
+    prog = (w_idx - 1) / max(1, span - 1)
+    woff = np.sin(prog * np.pi) * 10 - (5 if w_idx == span else 0)
+    macro_val = max(10, min(95, round(base_macro + woff, 1)))
+    store_val = max(25, min(98, round(base_store + (prog - 0.3) * 8, 1)))
+
+    month_els = {STEM_EL[m_stem], BR_EL[m_br]}
+    favored_el = next(k for k, v in GENERATES.items() if v == stock_elem)
+    taboo_el = next(k for k, v in OVERCOMES.items() if v == stock_elem)
+
+    if taboo_el in month_els and "相冲" in rel:
+        action_txt = f"{year_gz}年·防冲忌{taboo_el}控仓"
+    elif stock_elem in month_els or favored_el in month_els:
+        action_txt = f"{year_gz}年·順{stock_elem}/{favored_el}順勢"
+    elif "相冲" in rel or "相害" in rel:
+        action_txt = f"{year_gz}年·{rel}震盪觀察"
+    else:
+        action_txt = f"{year_gz}年·平穩波段應對"
+
+    r2 = f"{dt_obj.month:02d}/{dt_obj.year}·{year_gz}年 {month_gz}月"
+    r3 = f"{el_pair}·{rel}"
+    return el_pair, macro_val, store_val, r2, r3, action_txt
+
+
+def build_series(sy, sm, num_months=6, stock_elem="火"):
     series, cy, cm = [], sy, sm
     for _ in range(num_months):
         ym = f"{cy:04d}-{cm:02d}"
         suns = [w[calendar.SUNDAY] for w in calendar.monthcalendar(cy, cm) if w[calendar.SUNDAY] != 0]
-        el, mac, sto, r2, r3, r4 = get_month_meta(cy, cm)
         nw = len(suns)
         for idx, sd in enumerate(suns):
-            prog = idx / max(1, nw - 1)
-            woff = np.sin(prog * np.pi) * 12 - (6 if idx == nw - 1 else 0) - (15 if cm == 10 and idx == nw - 1 else 0)
+            dt_sun = datetime(cy, cm, sd)
+            el, mac, sto, r2, r3, r4 = get_dynamic_week_meta(dt_sun, idx + 1, nw, stock_elem=stock_elem)
             series.append({
-                "ym": ym, "m": cm, "sd": sd, "w_idx": idx + 1, "is_start": (idx == 0), "span": nw,
-                "el": el, "macro": max(10, min(95, round(mac + woff, 1))),
-                "store": max(25, min(98, round(sto + (prog - 0.3) * 8, 1))), "r2": r2, "r3": r3, "r4": r4,
+                "ym": ym,
+                "m": cm,
+                "sd": sd,
+                "w_idx": idx + 1,
+                "is_start": (idx == 0),
+                "span": nw,
+                "el": el,
+                "macro": mac,
+                "store": sto,
+                "r2": r2,
+                "r3": r3,
+                "r4": r4,
             })
         cm = 1 if cm == 12 else cm + 1
         if cm == 1:
@@ -2506,19 +2563,20 @@ def _build_four_row_bazi_matplotlib_fig(
     cym: str,
     cp: float,
     vol: float,
-    num_months: int = 4,
+    num_months: int = 6,
 ) -> tuple[plt.Figure, dict[str, str]]:
     y, m = map(int, cym.split("-"))
     py, pm = (y, m - 1) if m > 1 else (y - 1, 12)
     pym = f"{py:04d}-{pm:02d}"
 
-    series = build_series(py, pm, num_months=num_months)
+    series = build_series(py, pm, num_months=num_months, stock_elem=sel)
     res = [calc_metrics(sel, d, cp, vol) for d in series]
     scores, prices = [r[0] for r in res], [r[1] for r in res]
+    macro_list = [d["macro"] for d in series]
 
     fig_w = 16 if num_months <= 5 else 22
-    fig, ax1 = plt.subplots(figsize=(fig_w, 9.2), dpi=150)
-    plt.subplots_adjust(left=0.13, right=0.88, bottom=0.28, top=0.88)
+    fig, ax1 = plt.subplots(figsize=(fig_w, 6.44), dpi=150)
+    plt.subplots_adjust(left=0.13, right=0.88, bottom=0.29, top=0.88)
 
     x = np.arange(len(series))
     p_idx = [i for i, d in enumerate(series) if d["ym"] == pym]
@@ -2546,7 +2604,19 @@ def _build_four_row_bazi_matplotlib_fig(
             blocks.append((i, d["span"], d["r2"], d["r3"], d["r4"]))
     ax1.axvline(len(series) - 0.5, color="#495057", lw=1.5, alpha=0.75)
 
-    ax1.plot(x, [d["macro"] for d in series], "#ff9999", ls="--", lw=1.8, label="美股大環境基準線")
+    ax1.plot(x, macro_list, "#ff9999", ls="--", lw=1.8, marker=".", ms=6, label="美股大環境基準線")
+    for xi, m_val in zip(x, macro_list):
+        ax1.annotate(
+            f"{m_val:.0f}",
+            (xi, m_val),
+            textcoords="offset points",
+            xytext=(0, 5),
+            ha="center",
+            fontsize=8,
+            fontweight="bold",
+            color="#cc4c4c",
+        )
+
     ax1.plot(x, scores, "#d62728", lw=3.2, marker="o", ms=7, label=f"{tk}[屬{sel}] × 甲寅本命線")
     ax1.plot(x, [d["store"] for d in series], "#2ca02c", lw=3.2, marker="s", ms=7, label="實體外賣店現金流")
 
@@ -2623,27 +2693,23 @@ def _build_four_row_bazi_matplotlib_fig(
 
 
 def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float) -> go.Figure:
-    """保留原本的 12 个月周期与假期/季节性走势图表及数据（底部 3 条水平横栏）"""
-    cycle_12m_rows = {
-        (2026, 11): ("11/2026", "感恩节假期", "机构资金调仓"),
-        (2026, 12): ("12/2026", "圣诞假期", "年底税务抛盘"),
-        (2027, 1):  ("01/2027", "新年资金回流", "机构砸盘抽底"),
-        (2027, 2):  ("02/2027", "财报季尾声", "资金获利抛售"),
-        (2027, 3):  ("03/2027", "三巫日", "年度税务抛售"),
-        (2027, 4):  ("04/2027", "财报一季", "个股财报震荡"),
-        (2027, 5):  ("05/2027", "财报尾声", "机构财报调仓"),
-        (2027, 6):  ("06/2027", "三巫日", "机构年度调仓"),
-        (2027, 7):  ("07/2027", "财报二季", "个股财报波动"),
-        (2027, 8):  ("08/2027", "夏季假期", "机构假期抛售"),
-        (2027, 9):  ("09/2027", "劳动节回流", "月中砸盘抽底"),
-        (2027, 10): ("10/2027", "财报三季", "机构获利抛售"),
-    }
+    """12 个月周期与假期/季节性走势图表及数据（按当前时间自动往后推 12 个月）"""
+    now_dt = datetime.today()
+    cy, cm = now_dt.year, now_dt.month
 
-    ordered_keys = list(cycle_12m_rows.keys())
-
-    seasonal_base = {
-        11: 70.0, 12: 52.0, 1: 66.0, 2: 64.0, 3: 58.0, 4: 68.0,
-        5: 65.0,  6: 62.0,  7: 67.0, 8: 56.0, 9: 44.0, 10: 74.0,
+    month_season_cfg = {
+        1: ("新年资金回流", "机构砸盘抽底", 66.0),
+        2: ("春节/财报季尾声", "资金获利抛售", 64.0),
+        3: ("三巫日", "年度税务抛售", 58.0),
+        4: ("财报一季", "个股财报震荡", 68.0),
+        5: ("阵亡将士纪念日/财报尾声", "机构财报调仓", 65.0),
+        6: ("三巫日", "机构年度调仓", 62.0),
+        7: ("独立日/财报二季", "个股财报波动", 67.0),
+        8: ("夏季假期", "机构假期抛售", 56.0),
+        9: ("劳动节回流", "月中砸盘抽底", 44.0),
+        10: ("财报三季", "机构获利抛售", 74.0),
+        11: ("感恩节假期", "机构资金调仓", 70.0),
+        12: ("圣诞假期", "年底税务抛盘", 52.0),
     }
 
     elem_adj = {
@@ -2654,12 +2720,26 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         "土": {3: 4, 6: 5, 9: 4, 11: 5, 12: 3},
     }
 
-    x_idx = list(range(len(ordered_keys)))
-    cycle_scores = []
-    holiday_idx_scores = []
-    est_prices = []
+    ordered_keys: list[tuple[int, int]] = []
+    cycle_12m_rows: dict[tuple[int, int], tuple[str, str, str]] = {}
+    x_idx: list[int] = []
+    cycle_scores: list[float] = []
+    holiday_idx_scores: list[float] = []
+    est_prices: list[float] = []
 
-    for yr_i, mo_i in ordered_keys:
+    for idx_step in range(12):
+        yr_i, mo_i = cy, cm
+        key_ym = (yr_i, mo_i)
+        ordered_keys.append(key_ym)
+        x_idx.append(idx_step)
+
+        hol_txt, flow_txt, base_season = month_season_cfg[mo_i]
+        gz_y = _effective_ganzhi_year(datetime(yr_i, mo_i, 15))
+        y_stem, y_br = _year_ganzhi(gz_y, mo_i)
+        m_stem, m_br = _month_ganzhi(gz_y, mo_i)
+        month_label = f"{mo_i:02d}/{yr_i}({y_stem}{y_br}·{m_stem}{m_br})"
+        cycle_12m_rows[key_ym] = (month_label, hol_txt, flow_txt)
+
         ym_key = f"{yr_i:04d}-{mo_i:02d}"
         m_items = [item for item in MASTER_CALENDAR if item[0] == ym_key]
         if m_items:
@@ -2667,18 +2747,23 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
             avg_store = float(np.mean([it[5] for it in m_items]))
             elem_joined = "".join([it[3] for it in m_items])
         else:
-            avg_macro = 55.0
-            avg_store = 65.0
-            elem_joined = "土水"
+            avg_macro = float(MONTH_CFG[mo_i][2])
+            avg_store = float(MONTH_CFG[mo_i][3])
+            elem_joined = f"{STEM_EL[m_stem]}{BR_EL[m_br]}"
 
         bazi_sc, _ = calc_bazi_score_and_price(stock_elem, ym_key, 2, elem_joined, avg_macro, spot_price, 0.30)
         adj_val = elem_adj.get(stock_elem, {}).get(mo_i, 0)
-        combined_12m = round(float(np.clip(bazi_sc * 0.65 + seasonal_base[mo_i] * 0.35 + adj_val, 10.0, 98.0)), 1)
+        combined_12m = round(float(np.clip(bazi_sc * 0.65 + base_season * 0.35 + adj_val, 10.0, 98.0)), 1)
         px_12m = round(float(spot_price) * (1.0 + (combined_12m - 55.0) / 100.0 * 0.35), 2)
 
         cycle_scores.append(combined_12m)
-        holiday_idx_scores.append(round(float(np.clip(seasonal_base[mo_i] * 0.6 + avg_store * 0.4, 15.0, 98.0)), 1))
+        holiday_idx_scores.append(round(float(np.clip(base_season * 0.6 + avg_store * 0.4, 15.0, 98.0)), 1))
         est_prices.append(px_12m)
+
+        cm += 1
+        if cm > 12:
+            cm = 1
+            cy += 1
 
     fig_12m = go.Figure()
     fig_12m.add_trace(go.Scatter(
@@ -2708,13 +2793,24 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
     ))
 
     n_m = max(1, len(ordered_keys))
+    shapes_list = []
+    annotations_list = []
+
+    for i_m in range(n_m):
+        x_sep = (i_m + 1.0) / n_m
+        shapes_list.append(dict(
+            type="line",
+            xref="paper", yref="paper",
+            x0=x_sep, x1=x_sep,
+            y0=0.0, y1=1.0,
+            line=dict(color="#cbd5e1", width=1.2, dash="dot"),
+        ))
+
     band_defs = [
         (-0.22, -0.14, 0, "#f1f5f9", "#0f172a", True),
         (-0.30, -0.22, 1, "#ffffff", "#1e293b", False),
         (-0.38, -0.30, 2, "#f8fafc", "#334155", False),
     ]
-    shapes_list = []
-    annotations_list = []
 
     for y0_p, y1_p, field_idx, fill_c, txt_c, is_bold in band_defs:
         shapes_list.append(dict(
@@ -2746,12 +2842,13 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
                 showarrow=False,
                 xanchor="center",
                 yanchor="middle",
-                font=dict(size=11.5, color=txt_c),
+                font=dict(size=10.5, color=txt_c),
             ))
 
+    start_lbl, end_lbl = cycle_12m_rows[ordered_keys[0]][0], cycle_12m_rows[ordered_keys[-1]][0]
     fig_12m.update_layout(
         title=dict(
-            text=f"【12个月周期与假期季节性走势】— {symbol}（含假期/财报/调仓窗口参考）",
+            text=f"【12个月周期与假期季节性走势】— {symbol}（{start_lbl} → {end_lbl} 自动滚动）",
             font=dict(size=16.5, color="#0f172a"),
         ),
         paper_bgcolor="#ffffff",
@@ -2796,7 +2893,7 @@ def render_12m_cycle_block_above_options(
     auto_vol = float(m_safe.get("annual_vol", 0.35) or 0.35)
 
     natal = step1_resolve_individual_stock_fundamentals(symbol, ref_dt=now_dt)
-    num_months = int(st.session_state.get("energy_num_months", 4))
+    num_months = int(st.session_state.get("energy_num_months", 6))
     cur_ym_str = now_dt.strftime("%Y-%m")
 
     fig_4row, tr_info = _build_four_row_bazi_matplotlib_fig(
@@ -2850,9 +2947,9 @@ def render_12m_cycle_block_above_options(
     with top_h2:
         with st.expander("🗓️ 调节月数 · 校准出生日/五行", expanded=False):
             new_months = st.slider(
-                "推演月数（默认4个月）",
+                "推演月数（默认6个月）",
                 min_value=2,
-                max_value=8,
+                max_value=12,
                 value=num_months,
                 step=1,
                 key=f"mo_sld_{symbol}",
@@ -2875,7 +2972,7 @@ def render_12m_cycle_block_above_options(
                 bump_calc_nonce()
                 st.rerun()
             if b_c2.button("恢复默认", key=f"bday_auto_btn_{symbol}", use_container_width=True):
-                st.session_state["energy_num_months"] = 4
+                st.session_state["energy_num_months"] = 6
                 st.session_state["stock_custom_elements"].pop(symbol, None)
                 auto_find_company_birthday(symbol, force_lookup=True)
                 reset_ticker_isolated_store(symbol)
@@ -2885,11 +2982,9 @@ def render_12m_cycle_block_above_options(
     st.pyplot(fig_4row, use_container_width=True)
     plt.close(fig_4row)
 
-    # 保留原本的 12 个月周期与假期季节性走势图表及数据
     fig_12m = _build_12m_holiday_cycle_fig(symbol=symbol, stock_elem=natal["element"], spot_price=spot_price)
     st.plotly_chart(fig_12m, use_container_width=True)
 
-    # 独立程序 A：期权到期与财报日多空墙矩阵继续独立渲染
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
