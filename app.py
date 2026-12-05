@@ -5,10 +5,12 @@ import hashlib
 import hmac
 import json
 import os
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -23,17 +25,56 @@ except Exception:
     yf = None
     HAS_YF = False
 
-plt.rcParams["font.sans-serif"] = [
-    "Noto Sans CJK SC",
-    "Noto Sans CJK TC",
-    "Noto Sans CJK JP",
-    "WenQuanYi Zen Hei",
-    "Arial Unicode MS",
-    "Microsoft YaHei",
-    "SimHei",
-    "DejaVu Sans",
-]
-plt.rcParams["axes.unicode_minus"] = False
+
+def _ensure_matplotlib_cjk_font() -> str:
+    """优先直接加载系统中文字体文件，确保 Linux 容器下稳定显示中文"""
+    candidate_files = [
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJKsc-Regular.otf",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    ]
+
+    font_dirs = ["/usr/share/fonts", "/usr/local/share/fonts", os.path.expanduser("~/.fonts")]
+    for fdir in font_dirs:
+        if not os.path.isdir(fdir):
+            continue
+        for root_d, _, files in os.walk(fdir):
+            for fn in files:
+                low = fn.lower()
+                if low.endswith((".ttf", ".ttc", ".otf")) and any(
+                    k in low for k in ("cjk", "noto", "wqy", "han", "fallback", "pingfang", "yahei", "simhei")
+                ):
+                    full_p = os.path.join(root_d, fn)
+                    if full_p not in candidate_files:
+                        candidate_files.append(full_p)
+
+    for fpath in candidate_files:
+        if os.path.isfile(fpath):
+            try:
+                fm.fontManager.addfont(fpath)
+                prop = fm.FontProperties(fname=fpath)
+                fname = prop.get_name()
+                if fname:
+                    plt.rcParams["font.sans-serif"] = [fname, "DejaVu Sans"]
+                    plt.rcParams["axes.unicode_minus"] = False
+                    return fname
+            except Exception:
+                continue
+
+    try:
+        subprocess.run(["fc-cache", "-f"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except Exception:
+        pass
+
+    plt.rcParams["font.sans-serif"] = ["Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans"]
+    plt.rcParams["axes.unicode_minus"] = False
+    return "fallback"
+
+
+_ensure_matplotlib_cjk_font()
 
 st.set_page_config(page_title="CAPITAL QUANT v2", layout="wide", initial_sidebar_state="collapsed")
 
@@ -2565,6 +2606,8 @@ def _build_four_row_bazi_matplotlib_fig(
     vol: float,
     num_months: int = 6,
 ) -> tuple[plt.Figure, dict[str, str]]:
+    _ensure_matplotlib_cjk_font()
+
     y, m = map(int, cym.split("-"))
     py, pm = (y, m - 1) if m > 1 else (y - 1, 12)
     pym = f"{py:04d}-{pm:02d}"
@@ -2574,103 +2617,136 @@ def _build_four_row_bazi_matplotlib_fig(
     scores, prices = [r[0] for r in res], [r[1] for r in res]
     macro_list = [d["macro"] for d in series]
 
-    fig_w = 16 if num_months <= 5 else 22
-    fig, ax1 = plt.subplots(figsize=(fig_w, 6.44), dpi=150)
-    plt.subplots_adjust(left=0.13, right=0.88, bottom=0.29, top=0.88)
+    # 整体放大约 15%（画布高度、底部留白与字号同步适度加大）
+    scale = 1.15
+    fig_w = 17 if num_months <= 5 else 23.5
+    fig, ax1 = plt.subplots(figsize=(fig_w, 6.44 * scale), dpi=150)
+    plt.subplots_adjust(left=0.14, right=0.88, bottom=0.33, top=0.87)
 
     x = np.arange(len(series))
+
+    # 每月起止边界靠紧月首(-0.35)与月末(+0.35)
+    blocks: list[tuple[int, int, int, str, str, str]] = []
+    cur_start = 0
+    for i, d in enumerate(series):
+        if i > 0 and d["is_start"]:
+            prev_d = series[cur_start]
+            blocks.append((cur_start, i - 1, i - cur_start, prev_d["r2"], prev_d["r3"], prev_d["r4"]))
+            cur_start = i
+    if series:
+        last_d = series[cur_start]
+        blocks.append((cur_start, len(series) - 1, len(series) - cur_start, last_d["r2"], last_d["r3"], last_d["r4"]))
+
+    def _block_span_bounds(s_idx: int, e_idx: int) -> tuple[float, float]:
+        left_b = (s_idx - 0.35) if s_idx == 0 else (s_idx - 0.32)
+        right_b = (e_idx + 0.35) if e_idx == len(series) - 1 else (e_idx + 0.32)
+        return left_b, right_b
+
     p_idx = [i for i, d in enumerate(series) if d["ym"] == pym]
     c_idx = [i for i, d in enumerate(series) if d["ym"] == cym]
 
     if p_idx:
-        ax1.axvspan(p_idx[0] - 0.5, p_idx[-1] + 0.5, color="#e9ecef", alpha=0.65, label=f"过去回顾 ({pym})")
+        pl, pr = _block_span_bounds(p_idx[0], p_idx[-1])
+        ax1.axvspan(pl, pr, color="#e9ecef", alpha=0.65, label=f"过去回顾 ({pym})")
         ax1.text(
-            np.mean(p_idx), 107, f"◀ 過去回顧 ({pym})",
-            ha="center", va="center", fontsize=9.5, fontweight="bold",
+            (pl + pr) / 2.0, 107, f"◀ 過去回顧 ({pym})",
+            ha="center", va="center", fontsize=9.5 * scale, fontweight="bold",
             bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#adb5bd"),
         )
     if c_idx:
-        ax1.axvspan(c_idx[0] - 0.5, c_idx[-1] + 0.5, color="#fff3b0", alpha=0.88, label=f"★ 本月座標 ({cym})")
+        cl, cr = _block_span_bounds(c_idx[0], c_idx[-1])
+        ax1.axvspan(cl, cr, color="#fff3b0", alpha=0.88, label=f"★ 本月座標 ({cym})")
         ax1.text(
-            np.mean(c_idx), 107, f"★ 本月座標 ({cym})",
-            ha="center", va="center", fontsize=10, fontweight="bold", color="#995c00",
+            (cl + cr) / 2.0, 107, f"★ 本月座標 ({cym})",
+            ha="center", va="center", fontsize=10 * scale, fontweight="bold", color="#995c00",
             bbox=dict(boxstyle="round,pad=0.25", fc="#ffe066", ec="#cc7a00"),
         )
 
-    blocks = []
-    for i, d in enumerate(series):
-        if d["is_start"]:
-            ax1.axvline(i - 0.5, color="#495057", lw=1.5, alpha=0.75)
-            blocks.append((i, d["span"], d["r2"], d["r3"], d["r4"]))
-    ax1.axvline(len(series) - 0.5, color="#495057", lw=1.5, alpha=0.75)
+    # 粉红虚线：仅画线，不标数字
+    ax1.plot(x, macro_list, "#ff9999", ls="--", lw=1.8 * scale, marker=".", ms=5.5, alpha=0.8, label="美股大環境基準線")
 
-    ax1.plot(x, macro_list, "#ff9999", ls="--", lw=1.8, marker=".", ms=6, label="美股大環境基準線")
-    for xi, m_val in zip(x, macro_list):
-        ax1.annotate(
-            f"{m_val:.0f}",
-            (xi, m_val),
-            textcoords="offset points",
-            xytext=(0, 5),
-            ha="center",
-            fontsize=8,
-            fontweight="bold",
-            color="#cc4c4c",
-        )
-
-    ax1.plot(x, scores, "#d62728", lw=3.2, marker="o", ms=7, label=f"{tk}[屬{sel}] × 甲寅本命線")
-    ax1.plot(x, [d["store"] for d in series], "#2ca02c", lw=3.2, marker="s", ms=7, label="實體外賣店現金流")
+    # 红色主线：画线并标出每个星期日的能量点数
+    ax1.plot(x, scores, "#d62728", lw=3.2 * scale, marker="o", ms=7.5, label=f"{tk}[屬{sel}] × 甲寅本命線")
+    ax1.plot(x, [d["store"] for d in series], "#2ca02c", lw=3.2 * scale, marker="s", ms=7.5, label="實體外賣店現金流")
 
     ax2 = ax1.twinx()
     ax2.set_ylim(cp * (1 - vol), cp * (1 + 1.3 * vol))
-    ax2.set_ylabel(f"{tk} 目標價位 ($ USD)", fontsize=11, fontweight="bold", color="#b30000")
+    ax2.set_ylabel(f"{tk} 目標價位 ($ USD)", fontsize=11 * scale, fontweight="bold", color="#b30000")
+    ax2.tick_params(axis="y", labelsize=9.5 * scale)
 
     buy_pts, sell_pts = [], []
+    signal_indices: set[int] = set()
     for i, (d, sc, pr) in enumerate(zip(series, scores, prices)):
         if sc <= 32 and (i == 0 or sc <= scores[i - 1]) and (i == len(series) - 1 or sc <= scores[i + 1]):
             buy_pts.append(f"{d['m']}/{d['sd']}(${pr})")
-            ax1.scatter(i, sc, color="#0052cc", s=140, zorder=6, marker="^")
+            signal_indices.add(i)
+            ax1.scatter(i, sc, color="#0052cc", s=155, zorder=6, marker="^")
             ax1.annotate(
                 f"▲BUY {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, max(6.0, sc - 15.0)),
-                ha="center", fontsize=8.5, fontweight="bold", color="#0052cc",
-                bbox=dict(boxstyle="round,pad=0.2", fc="#e6f0ff", ec="#0052cc"),
+                (i, sc), xytext=(i, max(6.0, sc - 16.0)),
+                ha="center", fontsize=8.5 * scale, fontweight="bold", color="#0052cc",
+                bbox=dict(boxstyle="round,pad=0.22", fc="#e6f0ff", ec="#0052cc"),
             )
         elif sc >= 78 and (i == 0 or sc >= scores[i - 1]) and (i == len(series) - 1 or sc >= scores[i + 1]):
             sell_pts.append(f"{d['m']}/{d['sd']}(${pr})")
-            ax1.scatter(i, sc, color="#b30000", s=140, zorder=6, marker="v")
+            signal_indices.add(i)
+            ax1.scatter(i, sc, color="#b30000", s=155, zorder=6, marker="v")
             ax1.annotate(
                 f"▼SELL {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, min(102.0, sc + 9.0)),
-                ha="center", fontsize=8.5, fontweight="bold", color="#b30000",
-                bbox=dict(boxstyle="round,pad=0.2", fc="#ffe6e6", ec="#b30000"),
+                (i, sc), xytext=(i, min(102.0, sc + 9.5)),
+                ha="center", fontsize=8.5 * scale, fontweight="bold", color="#b30000",
+                bbox=dict(boxstyle="round,pad=0.22", fc="#ffe6e6", ec="#b30000"),
             )
 
+    # 红线点数标注（每个点上方标出红线分值）
+    for xi, sc_val in zip(x, scores):
+        if int(xi) in signal_indices:
+            continue
+        ax1.annotate(
+            f"{sc_val:.0f}",
+            (xi, sc_val),
+            textcoords="offset points",
+            xytext=(0, 8),
+            ha="center",
+            fontsize=8.5 * scale,
+            fontweight="bold",
+            color="#b91c1c",
+        )
+
     ax1.set_xticks(x)
-    ax1.set_xticklabels([str(d["sd"]) for d in series], fontsize=10, fontweight="bold")
+    ax1.set_xticklabels([str(d["sd"]) for d in series], fontsize=10 * scale, fontweight="bold")
+    ax1.tick_params(axis="y", labelsize=9.5 * scale)
+
     for yp, lt, col in [
-        (-0.05, "週日日期▶", "#6c757d"),
-        (-0.115, "流月干支▶", "#0052cc"),
-        (-0.18, "五行合沖▶", "#800080"),
-        (-0.245, "操作定性▶", "#b30000"),
+        (-0.055, "週日日期▶", "#6c757d"),
+        (-0.125, "流月干支▶", "#0052cc"),
+        (-0.195, "五行合沖▶", "#800080"),
+        (-0.265, "操作定性▶", "#b30000"),
     ]:
-        ax1.text(-0.6, yp, lt, transform=ax1.get_xaxis_transform(), ha="right", va="center", fontsize=9, fontweight="bold", color=col)
+        ax1.text(-0.55, yp, lt, transform=ax1.get_xaxis_transform(), ha="right", va="center", fontsize=9 * scale, fontweight="bold", color=col)
 
-    for si, sp, r2, r3, r4 in blocks:
-        cx = si + (sp - 1) / 2.0
-        ax1.plot([si - 0.5, si - 0.5], [0, -0.28], transform=ax1.get_xaxis_transform(), color="#495057", lw=1.4, clip_on=False)
-        ax1.text(cx, -0.115, r2, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.5, fontweight="bold", color="#003366")
-        ax1.text(cx, -0.18, r3, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9, fontweight="bold", color="#5900b3")
-        ax1.text(cx, -0.245, r4, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9, fontweight="bold", color="#990000")
+    first_left = (blocks[0][0] - 0.35) if blocks else -0.35
+    last_right = (blocks[-1][1] + 0.35) if blocks else (len(series) - 0.65)
 
-    ax1.plot([len(series) - 0.5, len(series) - 0.5], [0, -0.28], transform=ax1.get_xaxis_transform(), color="#495057", lw=1.4, clip_on=False)
-    for yl in [-0.082, -0.148, -0.214, -0.28]:
-        ax1.plot([-0.5, len(series) - 0.5], [yl, yl], transform=ax1.get_xaxis_transform(), color="#adb5bd", lw=0.8, clip_on=False)
+    for s_idx, e_idx, _, r2, r3, r4 in blocks:
+        lb, rb = _block_span_bounds(s_idx, e_idx)
+        cx = (lb + rb) / 2.0
+        ax1.axvline(lb, color="#334155", lw=1.5, alpha=0.85)
+        ax1.axvline(rb, color="#334155", lw=1.5, alpha=0.85)
+        ax1.plot([lb, lb], [0, -0.30], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+        ax1.plot([rb, rb], [0, -0.30], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+        ax1.text(cx, -0.125, r2, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.5 * scale, fontweight="bold", color="#003366")
+        ax1.text(cx, -0.195, r3, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9 * scale, fontweight="bold", color="#5900b3")
+        ax1.text(cx, -0.265, r4, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9 * scale, fontweight="bold", color="#990000")
 
-    ax1.set_xlim(-0.5, len(series) - 0.5)
+    for yl in [-0.09, -0.16, -0.23, -0.30]:
+        ax1.plot([first_left, last_right], [yl, yl], transform=ax1.get_xaxis_transform(), color="#adb5bd", lw=0.85, clip_on=False)
+
+    ax1.set_xlim(first_left - 0.25, last_right + 0.25)
     ax1.set_ylim(0, 115)
-    ax1.set_title(f"【四橫日曆推演版】{tk}（現價 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基準月：{cym}", fontsize=13.5, fontweight="bold", pad=16)
+    ax1.set_title(f"【四橫日曆推演版】{tk}（現價 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基準月：{cym}", fontsize=13.5 * scale, fontweight="bold", pad=18)
     ax1.grid(True, axis="y", ls="--", alpha=0.45)
-    ax1.legend(loc="upper right", fontsize=9)
+    ax1.legend(loc="upper right", fontsize=9 * scale)
 
     ref_idx = c_idx[0] if c_idx else (len(series) // 2)
     ref_item = series[ref_idx] if series else {"ym": cym, "sd": 1, "r4": "觀察"}
