@@ -415,6 +415,7 @@ def _evaluate_option_expiration_signal(
     cols_data: list[dict[str, Any]],
     earnings_info: dict[str, Any],
 ) -> dict[str, str]:
+    _ = symbol
     days_until_er = earnings_info.get("days_until")
     rsi_val = float(m_data.get("rsi", 50.0))
     ma20 = float(m_data.get("ma20", spot))
@@ -1324,6 +1325,7 @@ def _collect_multi_source_options(symbol: str) -> tuple[list[str], dict[str, dic
 
 
 def fetch_real_option_chain_for_date(symbol, target_dt_timestamp=None, spot=None):
+    _ = spot
     all_days, combined_by_day, _, _, _ = _collect_multi_source_options(symbol)
     exp_ts_list: list[int] = []
     for d_str in all_days:
@@ -1706,7 +1708,7 @@ def pull_and_filter_3d_1d_4exp(
         "em_minus": t_em_minus,
     })
 
-    for idx_exp, d_key in enumerate(future_only_exps):
+    for d_key in future_only_exps:
         exp_date = datetime.strptime(d_key, "%Y-%m-%d").date()
         dt = datetime(exp_date.year, exp_date.month, exp_date.day)
         wd_cn = _weekday_cn(dt)
@@ -2338,11 +2340,9 @@ def calc_bazi_score_and_price(stock_elem: str, ym_str: str, w_in_m: int, elem_st
     }
     elem_score = float(np.mean([rules[e][stock_elem] for e in elem_str if e in rules])) if elem_str else 60.0
 
-    # 10月底（第4週）屬火標的「土晦火」提前回調修正
     if stock_elem == "火" and ym_str.endswith("-10") and int(w_in_m) == 4:
         elem_score -= 22.0
 
-    # 1974年11月28日（甲寅木虎、生於亥月）本命喜用神加權
     bazi_affinity = 65.0
     if "火" in elem_str or "土" in elem_str:
         bazi_affinity += 22.0
@@ -2458,7 +2458,6 @@ def build_weekly_energy_series(
     w_count = max(8, min(48, int(window_weeks)))
     sliced = MASTER_CALENDAR[start_idx : start_idx + w_count]
 
-    # 以基准月 prev_ym 的第一个星期日作为起点，按星期日逐周推进（6, 13, 20, 27...）
     p_yr, p_mo = map(int, prev_ym.split("-"))
     anchor_dt = datetime(p_yr, p_mo, 1)
     days_to_sun = (6 - anchor_dt.weekday()) % 7
@@ -2491,7 +2490,6 @@ def build_weekly_energy_series(
             "is_curr": is_curr,
         })
 
-    # 侦测波段买/卖拐点
     for i in range(1, len(rows) - 1):
         sc_cur = rows[i]["stock_score"]
         rows[i]["is_buy_pt"] = bool(sc_cur <= 32.0 and sc_cur <= rows[i - 1]["stock_score"] and sc_cur <= rows[i + 1]["stock_score"])
@@ -2502,7 +2500,6 @@ def build_weekly_energy_series(
         rows[-1]["is_buy_pt"] = False
         rows[-1]["is_sell_pt"] = False
 
-    # 生成“个股能量走势”独立提示栏目文案
     curr_weeks = [r for r in rows if r["is_curr"]]
     ref_row = curr_weeks[0] if curr_weeks else (rows[4] if len(rows) > 4 else rows[0])
     next_row = rows[min(len(rows) - 1, ref_row["idx"] + 2)] if rows else ref_row
@@ -2567,43 +2564,27 @@ def build_weekly_energy_series(
 
 
 def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float) -> go.Figure:
-    """12个月周期与假期/季节性走势图表"""
-    now_d = datetime.today()
-    months_seq = []
-    for offset in range(12):
-        total_m = (now_d.year * 12 + (now_d.month - 1)) + offset
-        yr_i = total_m // 12
-        mo_i = (total_m % 12) + 1
-        months_seq.append((yr_i, mo_i))
-
-    seasonal_base = {
-        1: 66.0,   # 元旦/机构回流
-        2: 64.0,   # 春节/冬假
-        3: 58.0,   # 3月底财税节点
-        4: 68.0,   # 复活节/Q1财报
-        5: 65.0,   # 5月长假
-        6: 62.0,   # 年中结算
-        7: 67.0,   # 暑期交易
-        8: 56.0,   # 8月夏休
-        9: 44.0,   # 9月秋季假期回调窗口
-        10: 74.0,  # Q3财报旺季
-        11: 70.0,  # 感恩节/黑五
-        12: 52.0,  # 圣诞假期/税务卖出
+    """12个月周期与假期/季节性走势图表（底部 3 条水平横栏）"""
+    cycle_12m_rows = {
+        (2026, 11): ("11/2026", "感恩节假期", "机构资金调仓"),
+        (2026, 12): ("12/2026", "圣诞假期", "年底税务抛盘"),
+        (2027, 1):  ("01/2027", "新年资金回流", "机构砸盘抽底"),
+        (2027, 2):  ("02/2027", "财报季尾声", "资金获利抛售"),
+        (2027, 3):  ("03/2027", "三巫日", "年度税务抛售"),
+        (2027, 4):  ("04/2027", "财报一季", "个股财报震荡"),
+        (2027, 5):  ("05/2027", "财报尾声", "机构财报调仓"),
+        (2027, 6):  ("06/2027", "三巫日", "机构年度调仓"),
+        (2027, 7):  ("07/2027", "财报二季", "个股财报波动"),
+        (2027, 8):  ("08/2027", "夏季假期", "机构假期抛售"),
+        (2027, 9):  ("09/2027", "劳动节回流", "月中砸盘抽底"),
+        (2027, 10): ("10/2027", "财报三季", "机构获利抛售"),
     }
 
-    holiday_tags = {
-        1: "元旦/机构建仓",
-        2: "春节/冬假",
-        3: "3月底财税节点",
-        4: "复活节/Q1财报",
-        5: "5月长假",
-        6: "年中结算",
-        7: "暑期交易",
-        8: "8月夏休",
-        9: "9月秋季回调",
-        10: "Q3财报旺季",
-        11: "感恩节/黑五",
-        12: "圣诞假期/税务卖出",
+    ordered_keys = list(cycle_12m_rows.keys())
+
+    seasonal_base = {
+        11: 70.0, 12: 52.0, 1: 66.0, 2: 64.0, 3: 58.0, 4: 68.0,
+        5: 65.0,  6: 62.0,  7: 67.0, 8: 56.0, 9: 44.0, 10: 74.0,
     }
 
     elem_adj = {
@@ -2614,12 +2595,12 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         "土": {3: 4, 6: 5, 9: 4, 11: 5, 12: 3},
     }
 
-    x_labels = []
+    x_idx = list(range(len(ordered_keys)))
     cycle_scores = []
     holiday_idx_scores = []
     est_prices = []
 
-    for yr_i, mo_i in months_seq:
+    for yr_i, mo_i in ordered_keys:
         ym_key = f"{yr_i:04d}-{mo_i:02d}"
         m_items = [item for item in MASTER_CALENDAR if item[0] == ym_key]
         if m_items:
@@ -2636,14 +2617,13 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         combined_12m = round(float(np.clip(bazi_sc * 0.65 + seasonal_base[mo_i] * 0.35 + adj_val, 10.0, 98.0)), 1)
         px_12m = round(float(spot_price) * (1.0 + (combined_12m - 55.0) / 100.0 * 0.35), 2)
 
-        x_labels.append(f"{mo_i:02d}/{yr_i%100:02d}<br>{holiday_tags[mo_i]}")
         cycle_scores.append(combined_12m)
         holiday_idx_scores.append(round(float(np.clip(seasonal_base[mo_i] * 0.6 + avg_store * 0.4, 15.0, 98.0)), 1))
         est_prices.append(px_12m)
 
     fig_12m = go.Figure()
     fig_12m.add_trace(go.Scatter(
-        x=x_labels,
+        x=x_idx,
         y=holiday_idx_scores,
         mode="lines+markers",
         name="假期与季节性节奏指数",
@@ -2651,7 +2631,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         marker=dict(size=7, color="#0284c7"),
     ))
     fig_12m.add_trace(go.Scatter(
-        x=x_labels,
+        x=x_idx,
         y=cycle_scores,
         mode="lines+markers+text",
         name=f"{symbol} 12个月周期综合能量",
@@ -2661,10 +2641,55 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         line=dict(color="#7c3aed", width=3.0),
         marker=dict(size=8, color="#7c3aed", line=dict(color="#ffffff", width=1.2)),
         hovertemplate=[
-            f"<b>%{{x}}</b><br>12月周期能量: <b>{sc:.1f}</b><br>季节参考价: <b>${px:.2f}</b><extra></extra>"
-            for sc, px in zip(cycle_scores, est_prices)
+            f"<b>{cycle_12m_rows[k][0]}</b><br>"
+            f"{cycle_12m_rows[k][1]} · {cycle_12m_rows[k][2]}<br>"
+            f"12月周期能量: <b>{sc:.1f}</b> | 季节参考价: <b>${px:.2f}</b><extra></extra>"
+            for k, sc, px in zip(ordered_keys, cycle_scores, est_prices)
         ],
     ))
+
+    # 底部 3 条水平横栏：第一横栏(年月)、第二横栏(事件1)、第三横栏(事件2)
+    n_m = max(1, len(ordered_keys))
+    band_defs = [
+        (-0.22, -0.14, 0, "#f1f5f9", "#0f172a", True),
+        (-0.30, -0.22, 1, "#ffffff", "#1e293b", False),
+        (-0.38, -0.30, 2, "#f8fafc", "#334155", False),
+    ]
+    shapes_list = []
+    annotations_list = []
+
+    for y0_p, y1_p, field_idx, fill_c, txt_c, is_bold in band_defs:
+        shapes_list.append(dict(
+            type="rect",
+            xref="paper", yref="paper",
+            x0=0.0, x1=1.0,
+            y0=y0_p, y1=y1_p,
+            fillcolor=fill_c,
+            line=dict(color="#cbd5e1", width=1),
+        ))
+        for i_m, k_m in enumerate(ordered_keys):
+            x_center = (i_m + 0.5) / n_m
+            x_sep = (i_m + 1.0) / n_m
+            if i_m < n_m - 1:
+                shapes_list.append(dict(
+                    type="line",
+                    xref="paper", yref="paper",
+                    x0=x_sep, x1=x_sep,
+                    y0=y0_p, y1=y1_p,
+                    line=dict(color="#cbd5e1", width=1),
+                ))
+            cell_txt = cycle_12m_rows[k_m][field_idx]
+            annotations_list.append(dict(
+                x=x_center,
+                y=(y0_p + y1_p) / 2.0,
+                xref="paper",
+                yref="paper",
+                text=f"<b>{cell_txt}</b>" if is_bold else cell_txt,
+                showarrow=False,
+                xanchor="center",
+                yanchor="middle",
+                font=dict(size=11.5, color=txt_c),
+            ))
 
     fig_12m.update_layout(
         title=dict(
@@ -2674,9 +2699,18 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=350,
-        margin=dict(l=12, r=12, t=54, b=82),
+        height=430,
+        margin=dict(l=12, r=12, t=54, b=145),
+        shapes=shapes_list,
+        annotations=annotations_list,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=14, color="#0f172a")),
+    )
+    fig_12m.update_xaxes(
+        tickmode="array",
+        tickvals=[],
+        ticktext=[],
+        showticklabels=False,
+        linecolor="#cbd5e1",
     )
     fig_12m.update_yaxes(
         range=[0, 112],
@@ -2715,7 +2749,6 @@ def render_12m_cycle_block_above_options(
     cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4)
     er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
 
-    # 1) 保留原有的期权/到期红绿提示栏
     opt_sig = _evaluate_option_expiration_signal(
         symbol=symbol,
         spot=spot_price,
@@ -2723,7 +2756,6 @@ def render_12m_cycle_block_above_options(
         cols_data=cols_top,
         earnings_info=er_info,
     )
-    # 2) 新增独立“个股能量走势”提示栏
     tr_info = meta["trend_info"]
 
     st.markdown("<div class='module-container' style='padding:8px 4px; margin-bottom:6px;'>", unsafe_allow_html=True)
@@ -2881,7 +2913,7 @@ def render_12m_cycle_block_above_options(
                 hoverinfo="skip",
             ))
 
-    tick_step = 1 if len(rows) <= 14 else 2
+    # 每个星期日都完整标示在横轴上（tick_step = 1）
     fig_energy.update_layout(
         title=dict(
             text=f"【动态滚筒6个月·{meta['window_weeks']}周】虚实双向套利模型 — {symbol}（现价 ${spot_price:.2f} / 波幅 ±{auto_vol*100:.1f}%）| 基准月：{meta['current_ym']}",
@@ -2890,16 +2922,16 @@ def render_12m_cycle_block_above_options(
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=460,
-        margin=dict(l=12, r=12, t=58, b=95),
+        height=470,
+        margin=dict(l=12, r=12, t=58, b=105),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=14.5, color="#0f172a")),
     )
     fig_energy.update_xaxes(
         tickmode="array",
-        tickvals=list(x_idx[::tick_step]),
-        ticktext=x_labels[::tick_step],
+        tickvals=list(x_idx),
+        ticktext=x_labels,
         tickangle=0,
-        tickfont=dict(size=13, color="#0f172a"),
+        tickfont=dict(size=11.5, color="#0f172a"),
         linecolor="#cbd5e1",
     )
     fig_energy.update_yaxes(
@@ -2913,7 +2945,7 @@ def render_12m_cycle_block_above_options(
     )
     st.plotly_chart(fig_energy, use_container_width=True)
 
-    # 找回：12个月周期与假期季节性走势图表
+    # 12个月周期与假期季节性走势图表（底部 3 条水平横栏）
     fig_12m = _build_12m_holiday_cycle_fig(symbol=symbol, stock_elem=meta["element"], spot_price=spot_price)
     st.plotly_chart(fig_12m, use_container_width=True)
 
