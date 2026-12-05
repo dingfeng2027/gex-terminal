@@ -131,53 +131,84 @@ FALLBACK_DATA = {
     "EQQQ.L": {"name": "Invesco EQQQ", "price": 405.70, "prev": 402.15, "pe": None, "mcap": "ETF"},
 }
 
+# ==============================================================================
+# 0. 内建常见美股五行属性库（融入最新更新库 + 原有自选标的）
+# ==============================================================================
+STOCK_ELEMENT_DB = {
+    "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火",
+    "CEG": "火", "MPWR": "火", "MRVL": "火", "CBRS": "火", "SPCX": "火",
+    "MSFT": "水", "META": "水", "NFLX": "水", "GOOGL": "水", "GOOG": "水", "CRM": "水",
+    "AAPL": "金", "ASML": "金", "JPM": "金", "GS": "金", "LMT": "金", "INTC": "金", "QQQ": "金", "EQQQ.L": "金",
+    "LLY": "木", "NVO": "木", "UNH": "木", "ISRG": "木", "ENPH": "木",
+    "AMZN": "土", "WMT": "土", "COST": "土", "CAT": "土", "HD": "土", "NG.L": "土", "VUAG.L": "土",
+}
+
 PRESET_STOCK_BIRTHDAYS = {
-    "NVDA": "1993-04-05",
-    "AMD": "1969-05-01",
-    "TSM": "1987-02-21",
-    "ASML": "1984-03-23",
-    "MSFT": "1975-04-04",
-    "GOOGL": "1998-09-04",
-    "META": "2004-02-04",
-    "AMZN": "1994-07-05",
-    "AAPL": "1976-04-01",
-    "TSLA": "2003-07-01",
-    "NFLX": "1997-08-29",
-    "MRVL": "1995-05-14",
-    "MPWR": "1997-08-22",
-    "SMCI": "1993-09-16",
-    "CEG": "1999-04-30",
-    "CBRS": "2016-05-01",
-    "SPCX": "2002-03-14",
-    "NG.L": "1990-03-26",
-    "QQQ": "1999-03-10",
-    "VUAG.L": "2019-05-21",
+    "NVDA": "1993-04-05", "AMD": "1969-05-01", "TSM": "1987-02-21", "ASML": "1984-03-23",
+    "MSFT": "1975-04-04", "GOOGL": "1998-09-04", "META": "2004-02-04", "AMZN": "1994-07-05",
+    "AAPL": "1976-04-01", "TSLA": "2003-07-01", "NFLX": "1997-08-29", "MRVL": "1995-05-14",
+    "MPWR": "1997-08-22", "SMCI": "1993-09-16", "CEG": "1999-04-30", "CBRS": "2016-05-01",
+    "SPCX": "2002-03-14", "NG.L": "1990-03-26", "QQQ": "1999-03-10", "VUAG.L": "2019-05-21",
     "EQQQ.L": "2002-12-03",
 }
 
-PRESET_STOCK_ELEMENTS = {
-    "NVDA": "火",
-    "AMD": "火",
-    "TSLA": "火",
-    "CEG": "火",
-    "SMCI": "火",
-    "MPWR": "火",
-    "MRVL": "火",
-    "CBRS": "火",
-    "AAPL": "金",
-    "ASML": "金",
-    "TSM": "金",
-    "MSFT": "水",
-    "META": "水",
-    "NFLX": "水",
-    "GOOGL": "木",
-    "AMZN": "土",
-    "SPCX": "火",
-    "NG.L": "土",
-    "QQQ": "金",
-    "VUAG.L": "土",
-    "EQQQ.L": "金",
-}
+# ==============================================================================
+# 1. 跨年度流月节气五行与大环境数据库 (2026丙午年 Q4 至 2027丁未年 全年)
+# ==============================================================================
+MASTER_CALENDAR = [
+    ("2026-11", 1, "26/11月-立冬水起\n(实业口碑爆发)", "土水", 58, 90),
+    ("2026-11", 2, "", "水木", 48, 94),
+    ("2026-11", 3, "", "水", 42, 95),
+    ("2026-11", 4, "", "水", 36, 88),
+    ("2026-12", 1, "26/12月-天克地冲\n(庚子破月/极限防御)", "水", 22, 72),
+    ("2026-12", 2, "", "水", 15, 65),
+    ("2026-12", 3, "", "水", 12, 60),
+    ("2026-12", 4, "", "水土", 25, 62),
+    ("2027-01", 1, "27/01月-辛丑蓄水\n(春节前夕回温)", "土水", 40, 68),
+    ("2027-01", 2, "", "土", 48, 72),
+    ("2027-01", 3, "", "土金", 55, 76),
+    ("2027-01", 4, "", "土火", 62, 80),
+    ("2027-02", 1, "27/02月-丁未立春\n(寅木归位/新局启动)", "木火", 68, 75),
+    ("2027-02", 2, "", "木火", 74, 72),
+    ("2027-02", 3, "", "木", 76, 70),
+    ("2027-02", 4, "", "木火", 72, 68),
+    ("2027-03", 1, "27/03月-癸卯助旺\n(春季科技反弹波)", "木水", 70, 66),
+    ("2027-03", 2, "", "木", 75, 68),
+    ("2027-03", 3, "", "木火", 80, 70),
+    ("2027-03", 4, "", "木火", 82, 72),
+    ("2027-04", 1, "27/04月-甲辰财库\n(财报季震荡整理)", "土木", 75, 74),
+    ("2027-04", 2, "", "土", 68, 76),
+    ("2027-04", 3, "", "土水", 64, 78),
+    ("2027-04", 4, "", "土火", 70, 80),
+    ("2027-05", 1, "27/05月-乙巳相害\n(防合约是非/波段高)", "火木", 78, 76),
+    ("2027-05", 2, "", "火", 84, 74),
+    ("2027-05", 3, "", "火", 86, 72),
+    ("2027-05", 4, "", "火金", 76, 70),
+    ("2027-06", 1, "27/06月-丙午盛火\n(上半年获利了结区)", "火", 82, 65),
+    ("2027-06", 2, "", "火土", 88, 62),
+    ("2027-06", 3, "", "火土", 85, 60),
+    ("2027-06", 4, "", "火土", 78, 58),
+    ("2027-07", 1, "27/07月-丁未燥土\n(火土过燥/降仓避险)", "土火", 72, 52),
+    ("2027-07", 2, "", "土", 65, 48),
+    ("2027-07", 3, "", "土", 60, 45),
+    ("2027-07", 4, "", "土金", 55, 42),
+    ("2027-08", 1, "27/08月-戊申冲动\n(寅申相冲/波动加剧)", "金土", 52, 45),
+    ("2027-08", 2, "", "金", 45, 48),
+    ("2027-08", 3, "", "金", 38, 52),
+    ("2027-08", 4, "", "金", 35, 55),
+    ("2027-09", 1, "27/09月-己酉金旺\n(秋季洗盘黄金坑)", "金土", 28, 60),
+    ("2027-09", 2, "", "金", 22, 65),
+    ("2027-09", 3, "", "金", 25, 70),
+    ("2027-09", 4, "", "金水", 34, 75),
+    ("2027-10", 1, "27/10月-庚戌开库\n(Q4财报季主升浪)", "土金", 68, 82),
+    ("2027-10", 2, "", "土火", 82, 88),
+    ("2027-10", 3, "", "土火", 88, 92),
+    ("2027-10", 4, "", "土", 74, 94),
+    ("2027-11", 1, "27/11月-辛亥六合\n(贵人合局/实业巅峰)", "水金", 65, 96),
+    ("2027-11", 2, "", "水木", 70, 95),
+    ("2027-11", 3, "", "水木", 72, 92),
+    ("2027-11", 4, "", "水", 66, 90),
+]
 
 BIRTHDAY_CACHE_FILE = Path("company_birthdays_cache.json")
 OI_SNAPSHOT_FILE = Path("oi_daily_snapshots.json")
@@ -226,11 +257,8 @@ if "stock_birthday_sources" not in st.session_state:
 if "stock_custom_elements" not in st.session_state:
     st.session_state["stock_custom_elements"] = {}
 
-if "macro_weight" not in st.session_state:
-    st.session_state["macro_weight"] = 0.6
-
-if "flow_manual_overrides" not in st.session_state:
-    st.session_state["flow_manual_overrides"] = {}
+if "energy_window_weeks" not in st.session_state:
+    st.session_state["energy_window_weeks"] = 16
 
 if "calc_refresh_nonce" not in st.session_state:
     st.session_state["calc_refresh_nonce"] = 0
@@ -378,18 +406,15 @@ def fetch_earnings_dates_info(symbol: str, refresh_nonce: int = 0) -> dict[str, 
     return {"dates": sorted_dates, "next_date": next_d, "days_until": days_until}
 
 
-def _evaluate_entry_timing_signal(
+# ==================== 独立程序 A：期权到期与进场时机提示 ====================
+
+def _evaluate_option_expiration_signal(
     symbol: str,
     spot: float,
     m_data: dict[str, Any],
-    meta_12m: dict[str, Any],
-    rows_12m: list[dict[str, Any]],
     cols_data: list[dict[str, Any]],
     earnings_info: dict[str, Any],
 ) -> dict[str, str]:
-    cur_row = rows_12m[1] if len(rows_12m) > 1 else (rows_12m[0] if rows_12m else {})
-    red_score = float(cur_row.get("total_score", 50.0))
-    zone = str(cur_row.get("zone", "rebound"))
     days_until_er = earnings_info.get("days_until")
     rsi_val = float(m_data.get("rsi", 50.0))
     ma20 = float(m_data.get("ma20", spot))
@@ -404,40 +429,31 @@ def _evaluate_entry_timing_signal(
 
     if days_until_er is not None and 0 <= days_until_er <= 4:
         return {
-            "badge": "🔴 财报前窗口·暂缓重仓进场",
+            "badge": "🔴 [期权/事件提示] 财报前窗口·暂缓重仓进场",
             "color": "#f87171",
             "bg": "#2a0d14",
             "border": "#ef4444",
-            "detail": f"距离财报仅 {days_until_er} 天（{earnings_info.get('next_date')}），跳空与波动放大，建议轻仓或等财报落地后再定；{support_hint}。",
-        }
-
-    if zone == "severe" or red_score <= 30.0:
-        return {
-            "badge": "🔴 周期承压·暂缓追多接刀",
-            "color": "#f87171",
-            "bg": "#2a0d14",
-            "border": "#ef4444",
-            "detail": f"本月能量 {red_score:.0f}（{cur_row.get('stage', '受克承压')}），优先控仓等企稳；若做低吸需严守风控（跌破买入价10%止损），{support_hint}。",
+            "detail": f"距离财报仅 {days_until_er} 天（{earnings_info.get('next_date')}），期权隐波与跳空风险高，建议轻仓或等财报落地；{support_hint}。",
         }
 
     near_support_hit = (near_em_minus is not None and spot <= near_em_minus * 1.03) or (
         near_put_wall is not None and spot <= near_put_wall * 1.03
     )
-    if (zone in ("wash", "rising", "peak") or red_score >= 60.0) and (near_support_hit or rsi_val <= 45.0 or spot <= ma20 * 1.01):
+    if near_support_hit or rsi_val <= 35.0 or spot <= ma20 * 0.98:
         return {
-            "badge": "🟢 适合分批进场窗口",
+            "badge": "🟢 [期权/结构提示] 贴近下沿支撑·可分批低吸",
             "color": "#4ade80",
             "bg": "#0b281c",
             "border": "#22c55e",
-            "detail": f"本月能量 {red_score:.0f}（{cur_row.get('positioning', '顺势布局')}）且贴近支撑/回撤区（RSI {rsi_val:.1f}），可分批挂单进场；{support_hint}，涨至+10%/+15%分批止盈留底仓。",
+            "detail": f"价格靠近下沿防守或超卖区（RSI {rsi_val:.1f}），可分批挂单进场；{support_hint}，涨至+10%/+15%分批止盈留底仓，跌破买入价10%止损。",
         }
 
     return {
-        "badge": "🟡 观察等待·分批轻仓试探",
+        "badge": "🟡 [期权/结构提示] 到期区间拉锯·控仓观察",
         "color": "#facc15",
         "bg": "#28210a",
         "border": "#eab308",
-        "detail": f"本月能量 {red_score:.0f}（{cur_row.get('stage', '震荡拉锯')}），当前位置居中，建议等回踩 {support_hint} 或放量站稳后再分批出手。",
+        "detail": f"现价处于期权上下沿区间内（RSI {rsi_val:.1f}），建议等回踩 {support_hint} 或放量突破阻力后再分批出手。",
     }
 
 
@@ -937,7 +953,7 @@ def fetch_stock_metrics(symbol, live=True, refresh_nonce: int = 0):
             "name": fb["name"], "price": fb["price"], "prev": fb["prev"],
             "ma20": fb["price"] * 0.98, "ma50": fb["price"] * 0.95, "ma200": fb["price"] * 0.88,
             "recent_high": fb["price"] * 1.08, "recent_low": fb["price"] * 0.92,
-            "high52": fb["price"] * 1.15, "low52": fb["price"] * 0.80, "rsi": 55.0,
+            "high52": fb["price"] * 1.15, "low52": fb["price"] * 0.80, "rsi": 55.0, "annual_vol": 0.35,
             "pe": fb.get("pe"), "eps": 5.0, "mcap": fb.get("mcap", "100B"), "src": "OFFLINE",
         }
 
@@ -958,9 +974,14 @@ def fetch_stock_metrics(symbol, live=True, refresh_nonce: int = 0):
             h52 = nq_quote.get("high52") or (yf_hist_fb.get("high52") if yf_hist_fb else max(closes))
             l52 = nq_quote.get("low52") or (yf_hist_fb.get("low52") if yf_hist_fb else min(closes))
 
+        s_arr = pd.Series(closes, dtype=float)
+        log_ret = np.log(s_arr / s_arr.shift(1)).dropna()
+        ann_vol = round(float(log_ret.std() * np.sqrt(252)), 4) if len(log_ret) > 2 else 0.35
+
         calc = _calc_indicators_from_closes(closes, nq_quote["price"], nq_quote["prev"], h52, l52)
         calc.update({
             "name": nq_quote.get("name") or fb.get("name", symbol),
+            "annual_vol": ann_vol,
             "pe": fb.get("pe", 25.0),
             "eps": 5.0,
             "mcap": nq_quote.get("mcap") or fb.get("mcap", "100B"),
@@ -970,12 +991,16 @@ def fetch_stock_metrics(symbol, live=True, refresh_nonce: int = 0):
 
     yf_res = _query_yahoo_stock_fallback(symbol)
     if yf_res:
+        s_arr = pd.Series(yf_res["closes"], dtype=float)
+        log_ret = np.log(s_arr / s_arr.shift(1)).dropna()
+        ann_vol = round(float(log_ret.std() * np.sqrt(252)), 4) if len(log_ret) > 2 else 0.35
         calc = _calc_indicators_from_closes(
             yf_res["closes"], yf_res["price"], yf_res["prev"],
             yf_res.get("high52"), yf_res.get("low52")
         )
         calc.update({
             "name": fb.get("name", symbol),
+            "annual_vol": ann_vol,
             "pe": fb.get("pe", 25.0),
             "eps": 5.0,
             "mcap": fb.get("mcap", "100B"),
@@ -989,7 +1014,7 @@ def fetch_stock_metrics(symbol, live=True, refresh_nonce: int = 0):
         "name": fb["name"], "price": p, "prev": prev,
         "ma20": p * 0.98, "ma50": p * 0.95, "ma200": p * 0.88,
         "recent_high": p * 1.08, "recent_low": p * 0.92,
-        "high52": p * 1.15, "low52": p * 0.80, "rsi": 55.0,
+        "high52": p * 1.15, "low52": p * 0.80, "rsi": 55.0, "annual_vol": 0.35,
         "pe": fb.get("pe"), "eps": 5.0, "mcap": fb.get("mcap", "100B"), "src": "FB",
     }
 
@@ -1045,133 +1070,6 @@ def fetch_history_df(symbol, period_str, current_price, refresh_nonce: int = 0):
     adj_highs = np.maximum(adj_opens, adj_closes) * 1.008
     adj_lows = np.minimum(adj_opens, adj_closes) * 0.992
     return pd.DataFrame({"Date": dates, "Open": adj_opens, "Close": adj_closes, "High": adj_highs, "Low": adj_lows})
-
-
-@st.cache_data(ttl=900, show_spinner=False)
-def _fetch_multi_year_seasonal_flows(symbol: str, refresh_nonce: int = 0) -> dict[int, dict[str, Any]]:
-    _ = refresh_nonce
-    clean_sym = str(symbol or "").upper().strip()
-
-    seasonal_specs: dict[int, tuple[str, float, float, float]] = {
-        1:  ("新年资金回流", +2.1, +4.2, +5.9),
-        2:  ("财报尾声卖盘", -2.4, -2.4, -6.5),
-        3:  ("季末税务抛盘", -2.8, -2.8, -7.2),
-        4:  ("税后资金回流", +2.5, +4.6, +6.8),
-        5:  ("财报尾声震荡", +1.9, +1.8, +5.4),
-        6:  ("三巫日调仓期", -1.9, -1.9, -5.1),
-        7:  ("财报季节调仓", +2.8, +3.7, +6.4),
-        8:  ("假期流动抛盘", -3.0, -3.2, -8.3),
-        9:  ("月中回流砸盘", -3.0, -3.9, -8.3),
-        10: ("财报季节震荡", +3.2, +5.4, +7.6),
-        11: ("假期资金调整", +2.2, +2.6, +6.1),
-        12: ("年末税务抛盘", -3.0, -4.5, -8.3),
-    }
-
-    df_hist = pd.DataFrame()
-    if "." not in clean_sym:
-        df_hist = _query_nasdaq_stock_candles(clean_sym, days_back=2200)
-    if df_hist.empty and HAS_YF:
-        try:
-            tk = yf.Ticker(clean_sym)
-            h_yf = tk.history(period="6y", interval="1d")
-            if h_yf is not None and not h_yf.empty and "Close" in h_yf.columns:
-                tmp = h_yf[["Close"]].dropna().reset_index()
-                dt_c = tmp.columns[0]
-                tmp = tmp.rename(columns={dt_c: "Date"})
-                tmp["Date"] = pd.to_datetime(tmp["Date"]).dt.tz_localize(None)
-                df_hist = tmp[["Date", "Close"]]
-        except Exception:
-            pass
-
-    month_year_moves: dict[int, list[tuple[int, float]]] = {m: [] for m in range(1, 13)}
-    if not df_hist.empty and len(df_hist) >= 40:
-        d_work = df_hist.copy()
-        d_work["Year"] = d_work["Date"].dt.year
-        d_work["Month"] = d_work["Date"].dt.month
-        for (yr, mo), grp in d_work.groupby(["Year", "Month"]):
-            grp_s = grp.sort_values("Date")
-            if len(grp_s) >= 4:
-                mid_idx = len(grp_s) // 2
-                p_start = float(grp_s["Close"].iloc[0])
-                p_end = float(grp_s["Close"].iloc[-1])
-                if p_start > 0:
-                    if mo == 9:
-                        p_mid_peak = float(grp_s["Close"].iloc[: max(mid_idx + 1, 2)].max())
-                        pct_move = ((p_end - p_mid_peak) / p_mid_peak) * 100.0
-                    else:
-                        pct_move = ((p_end - p_start) / p_start) * 100.0
-                    pct_clamped = round(float(np.clip(pct_move, -18.0, 18.0)), 1)
-                    month_year_moves[int(mo)].append((int(yr), pct_clamped))
-
-    out: dict[int, dict[str, Any]] = {}
-    for m_idx in range(1, 13):
-        label_txt, default_gain_avg, prior_pct, default_peak = seasonal_specs[m_idx]
-        hist_list = month_year_moves[m_idx]
-
-        if len(hist_list) >= 2:
-            vals = [x[1] for x in hist_list]
-            avg_pct = round(float(np.mean(vals)) * 0.7 + prior_pct * 0.3, 1)
-            pos_vals = [v for v in vals if v > 0]
-            neg_abs_vals = [abs(v) for v in vals if v < 0]
-
-            if pos_vals:
-                gain_avg = round(float(np.mean(pos_vals)), 1)
-                gain_max = round(float(max(pos_vals)), 1)
-                if gain_max < gain_avg:
-                    gain_max = gain_avg
-            else:
-                gain_avg = default_gain_avg
-                gain_max = max(default_peak, gain_avg + 1.5)
-
-            if neg_abs_vals:
-                drop_avg = round(float(np.mean(neg_abs_vals)), 1)
-                drop_max = round(float(max(neg_abs_vals)), 1)
-                if drop_max < drop_avg:
-                    drop_max = drop_avg
-            else:
-                drop_avg = abs(default_gain_avg) if default_gain_avg < 0 else 2.5
-                drop_max = max(abs(default_peak), drop_avg + 1.5)
-
-            years_cnt = len(hist_list)
-            sample_txt = " ".join([f"{y}:{v:+.1f}%" for y, v in hist_list[-4:]])
-            src_desc = f"近{years_cnt}年历史({sample_txt})"
-        else:
-            avg_pct = prior_pct
-            gain_avg = default_gain_avg if default_gain_avg > 0 else 2.1
-            gain_max = max(default_peak, gain_avg + 1.5)
-            drop_avg = abs(default_gain_avg) if default_gain_avg < 0 else 3.0
-            drop_max = max(abs(default_peak), drop_avg + 1.5)
-            src_desc = "季节性节律基准"
-
-        is_inflow = avg_pct >= 0
-        arrow_icon = "▲" if is_inflow else "▼"
-        dir_word = "资金进场" if is_inflow else "资金出场"
-
-        if is_inflow:
-            arrow_badge = f"{arrow_icon} 升幅{gain_avg:.1f}%-最高{gain_max:.1f}%"
-            signed_amp_pct = gain_avg
-        else:
-            arrow_badge = f"{arrow_icon} 跌幅{drop_avg:.1f}%-最低{drop_max:.1f}%"
-            signed_amp_pct = -drop_avg
-
-        amp_val = round(float(np.clip(signed_amp_pct * 1.15, -18.0, 18.0)), 1)
-
-        out[m_idx] = {
-            "month_num": m_idx,
-            "flow_label": label_txt,
-            "avg_pct": avg_pct,
-            "gain_avg": gain_avg,
-            "gain_max": gain_max,
-            "drop_avg": drop_avg,
-            "drop_max": drop_max,
-            "amp_val": amp_val,
-            "is_inflow": is_inflow,
-            "dir_word": dir_word,
-            "arrow_icon": arrow_icon,
-            "arrow_badge": arrow_badge,
-            "src_desc": src_desc,
-        }
-    return out
 
 
 # ==================== 2. OPTIONS ENGINE (CBOE + NASDAQ + YAHOO REAL AGGREGATOR) ====================
@@ -2373,103 +2271,25 @@ def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     )
 
 
-# ==================== 3. 虚实双向套利五行生克引擎 ====================
+# ==================== 独立程序 B：1974甲寅本命 × 跨年度流月节气周度能量引擎 ====================
 
 TIANGAN = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 DIZHI = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
 
 TIANGAN_ELEMENT = {
-    "甲": "木", "乙": "木",
-    "丙": "火", "丁": "火",
-    "戊": "土", "己": "土",
-    "庚": "金", "辛": "金",
+    "甲": "木", "乙": "木", "丙": "火", "丁": "火",
+    "戊": "土", "己": "土", "庚": "金", "辛": "金",
     "壬": "水", "癸": "水",
 }
 
 DIZHI_ELEMENT = {
-    "寅": "木", "卯": "木",
-    "巳": "火", "午": "火",
+    "寅": "木", "卯": "木", "巳": "火", "午": "火",
     "辰": "土", "戌": "土", "丑": "土", "未": "土",
-    "申": "金", "酉": "金",
-    "亥": "水", "子": "水",
+    "申": "金", "酉": "金", "亥": "水", "子": "水",
 }
 
 GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
 OVERCOMES = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
-
-MONTH_ELEMENT_STR_BY_MONTH: dict[int, str] = {
-    1:  "金土",
-    2:  "木",
-    3:  "木",
-    4:  "土",
-    5:  "火",
-    6:  "火",
-    7:  "土",
-    8:  "火金",
-    9:  "金",
-    10: "火土",
-    11: "水木",
-    12: "水",
-}
-
-MACRO_BASE_SCORE_BY_MONTH: dict[int, float] = {
-    1:  55.0,
-    2:  62.0,
-    3:  68.0,
-    4:  64.0,
-    5:  76.0,
-    6:  78.0,
-    7:  72.0,
-    8:  75.0,
-    9:  25.0,
-    10: 88.0,
-    11: 70.0,
-    12: 15.0,
-}
-
-PHYSICAL_STORE_SCORE_BY_MONTH: dict[int, float] = {
-    1:  75.0,
-    2:  58.0,
-    3:  66.0,
-    4:  70.0,
-    5:  76.0,
-    6:  74.0,
-    7:  68.0,
-    8:  30.0,
-    9:  45.0,
-    10: 80.0,
-    11: 95.0,
-    12: 60.0,
-}
-
-FIXED_MACRO_BACKGROUND_REFERENCE: dict[int, dict[str, str]] = {
-    1:  {"zhi": "丑", "stage": "辛丑·冬末整固", "top_label": "新年资金回流"},
-    2:  {"zhi": "寅", "stage": "壬寅·初春木气", "top_label": "财报尾声卖盘"},
-    3:  {"zhi": "卯", "stage": "癸卯·仲春升发", "top_label": "季末税务抛盘"},
-    4:  {"zhi": "辰", "stage": "甲辰·暮春湿土", "top_label": "税后资金回流"},
-    5:  {"zhi": "巳", "stage": "乙巳·初夏火旺", "top_label": "财报尾声震荡"},
-    6:  {"zhi": "午", "stage": "丙午·盛夏离火", "top_label": "三巫日调仓期"},
-    7:  {"zhi": "未", "stage": "丁未·季夏燥土", "top_label": "财报季节调仓"},
-    8:  {"zhi": "申", "stage": "丙申·火金交战", "top_label": "假期流动抛盘"},
-    9:  {"zhi": "酉", "stage": "丁酉·冲月清洗", "top_label": "月中回流砸盘"},
-    10: {"zhi": "戌", "stage": "戊戌·旺月爆发", "top_label": "财报季节震荡"},
-    11: {"zhi": "亥", "stage": "己亥·成果入库", "top_label": "假期资金调整"},
-    12: {"zhi": "子", "stage": "庚子·刑月重塑", "top_label": "年末税务抛盘"},
-}
-
-
-def calculate_element_score(month_elem_str: str, stock_elem: str) -> float:
-    interaction_rules = {
-        "火": {"火": 85, "土": 95, "金": 15, "水": 65, "木": 55},
-        "金": {"金": 80, "水": 95, "木": 15, "火": 70, "土": 50},
-        "土": {"土": 80, "金": 90, "水": 20, "木": 75, "火": 55},
-        "水": {"水": 85, "木": 95, "火": 10, "土": 75, "金": 50},
-        "木": {"木": 85, "火": 95, "土": 20, "金": 70, "水": 55},
-    }
-    scores = [interaction_rules[e][stock_elem] for e in str(month_elem_str) if e in interaction_rules and stock_elem in interaction_rules[e]]
-    if not scores:
-        return 60.0
-    return float(np.mean(scores))
 
 
 def _year_ganzhi(year: int, month: int) -> tuple[str, str]:
@@ -2498,14 +2318,40 @@ def _date_to_day_ganzhi(dt_obj: datetime) -> tuple[str, str]:
     return TIANGAN[diff % 10], DIZHI[diff % 12]
 
 
-def _resolve_isolated_stock_element(symbol: str, day_gan_el: str) -> tuple[str, str]:
+def _resolve_stock_element_v2(symbol: str, day_gan_el: str) -> tuple[str, str]:
     clean_sym = str(symbol or "").upper().strip()
     custom_map = st.session_state.setdefault("stock_custom_elements", {})
     if clean_sym in custom_map and custom_map[clean_sym] in ("木", "火", "土", "金", "水"):
         return custom_map[clean_sym], "手动指定五行"
-    if clean_sym in PRESET_STOCK_ELEMENTS:
-        return PRESET_STOCK_ELEMENTS[clean_sym], "标的五行属性"
+    if clean_sym in STOCK_ELEMENT_DB:
+        return STOCK_ELEMENT_DB[clean_sym], "内置五行库"
     return day_gan_el, f"出生日干五行({day_gan_el})"
+
+
+def calc_bazi_score_and_price(stock_elem: str, ym_str: str, w_in_m: int, elem_str: str, macro_score: float, base_price: float, vol: float) -> tuple[float, float]:
+    rules = {
+        "火": {"火": 88, "土": 90, "金": 15, "水": 65, "木": 55},
+        "金": {"金": 82, "水": 95, "木": 15, "火": 70, "土": 50},
+        "土": {"土": 80, "金": 90, "水": 20, "木": 75, "火": 42},
+        "水": {"水": 88, "木": 95, "火": 10, "土": 75, "金": 50},
+        "木": {"木": 85, "火": 95, "土": 20, "金": 70, "水": 55},
+    }
+    elem_score = float(np.mean([rules[e][stock_elem] for e in elem_str if e in rules])) if elem_str else 60.0
+
+    # 10月底（第4週）屬火標的「土晦火」提前回調修正
+    if stock_elem == "火" and ym_str.endswith("-10") and int(w_in_m) == 4:
+        elem_score -= 22.0
+
+    # 1974年11月28日（甲寅木虎、生於亥月）本命喜用神加權
+    bazi_affinity = 65.0
+    if "火" in elem_str or "土" in elem_str:
+        bazi_affinity += 22.0
+    if "金" in elem_str or "水" in elem_str:
+        bazi_affinity -= 15.0
+
+    final_score = round(float(np.clip((macro_score * 0.45) + (elem_score * 0.35) + (bazi_affinity * 0.20), 5.0, 98.0)), 1)
+    est_price = round(float(base_price) * (1.0 + ((final_score - 50.0) / 50.0) * float(vol)), 2)
+    return final_score, est_price
 
 
 def _get_ticker_private_namespace(symbol: str) -> dict[str, Any]:
@@ -2544,7 +2390,7 @@ def step1_resolve_individual_stock_fundamentals(
     b_m_gan, b_m_zhi = _month_ganzhi(b_dt.year, b_dt.month)
 
     day_gan_el = TIANGAN_ELEMENT[d_gan]
-    stock_el, el_src = _resolve_isolated_stock_element(clean_sym, day_gan_el)
+    stock_el, el_src = _resolve_stock_element_v2(clean_sym, day_gan_el)
     zhi_el = DIZHI_ELEMENT[d_zhi]
 
     favored_el = next(k for k, v in GENERATES.items() if v == stock_el)
@@ -2553,7 +2399,7 @@ def step1_resolve_individual_stock_fundamentals(
     wealth_el = OVERCOMES[stock_el]
     taboo_el = next(k for k, v in OVERCOMES.items() if v == stock_el)
 
-    cohort_type = "存量标的" if clean_sym in PRESET_STOCK_BIRTHDAYS else "新添加/新股标的"
+    cohort_type = "存量标的" if clean_sym in STOCK_ELEMENT_DB or clean_sym in PRESET_STOCK_BIRTHDAYS else "新添加/新股标的"
     is_low_vol = stock_el == "土" or clean_sym in {"NG.L", "VUAG.L", "QQQ", "EQQQ.L"}
     vol_regime = "稳健低波" if is_low_vol else "高弹性波动"
 
@@ -2587,193 +2433,125 @@ def step1_resolve_individual_stock_fundamentals(
     return profile
 
 
-def _build_ticker_isolated_12m_payload(
+def build_weekly_energy_series(
     symbol: str,
+    spot_price: float,
+    auto_vol: float,
+    window_weeks: int = 16,
+    custom_current_ym: str | None = None,
     custom_date: str = "",
     ref_dt: datetime | None = None,
-    m_data: dict[str, Any] | None = None,
-    cdf: pd.DataFrame | None = None,
-    pdf: pd.DataFrame | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    _ = (m_data, cdf, pdf)
     now = ref_dt or datetime.today()
     natal = step1_resolve_individual_stock_fundamentals(symbol, custom_date=custom_date, ref_dt=now)
     ns = _get_ticker_private_namespace(natal["symbol"])
-
     clean_sym = natal["symbol"]
     stock_el = natal["element"]
-    macro_weight = float(st.session_state.get("macro_weight", 0.6))
-    stock_weight = 1.0 - macro_weight
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
 
-    seasonal_flows = _fetch_multi_year_seasonal_flows(clean_sym, refresh_nonce=nonce)
+    current_ym = custom_current_ym or now.strftime("%Y-%m")
+    yr, mo = map(int, current_ym.split("-"))
+    prev_yr = yr if mo > 1 else yr - 1
+    prev_mo = mo - 1 if mo > 1 else 12
+    prev_ym = f"{prev_yr:04d}-{prev_mo:02d}"
 
-    cur_y_gan, _ = _year_ganzhi(now.year, now.month)
-    start_ym_idx = (now.year * 12 + (now.month - 1)) - 1
-    cur_ym_idx = now.year * 12 + (now.month - 1)
+    start_candidates = [i for i, item in enumerate(MASTER_CALENDAR) if item[0] == prev_ym]
+    start_idx = start_candidates[0] if start_candidates else 0
+    w_count = max(8, min(48, int(window_weeks)))
+    sliced = MASTER_CALENDAR[start_idx : start_idx + w_count]
 
     rows: list[dict[str, Any]] = []
-    for col_idx in range(12):
-        ym_idx = start_ym_idx + col_idx
-        y_num = ym_idx // 12
-        m_num = (ym_idx % 12) + 1
-
-        y_gan, y_zhi = _year_ganzhi(y_num, m_num)
-        m_gan, m_zhi = _month_ganzhi(y_num, m_num)
-        macro_bg = FIXED_MACRO_BACKGROUND_REFERENCE[m_num]
-        s_flow = seasonal_flows[m_num]
-
-        month_elem_str = MONTH_ELEMENT_STR_BY_MONTH[m_num]
-        macro_base = MACRO_BASE_SCORE_BY_MONTH[m_num]
-        elem_score = calculate_element_score(month_elem_str, stock_el)
-
-        combined_red_score = round(
-            max(0.0, min(100.0, (macro_base * macro_weight) + (elem_score * stock_weight))),
-            1,
-        )
-        green_store_score = round(PHYSICAL_STORE_SCORE_BY_MONTH[m_num], 1)
-
-        rel_text = f"月气{month_elem_str}→{stock_el}生克分{elem_score:.0f} (大盘{macro_base:.0f}×{macro_weight:.1f}+五行{elem_score:.0f}×{stock_weight:.1f})"
-
-        if combined_red_score >= 75.0:
-            zone = "peak"
-            stage = f"{stock_el}属旺势冲高"
-            positioning = f"{stock_el}属顺势进攻"
-            trend_out = f"📈 {stage}"
-            auto_tone = "green"
-        elif combined_red_score <= 30.0:
-            zone = "severe"
-            stage = f"{stock_el}属受克承压"
-            positioning = f"{stock_el}属防御保本"
-            trend_out = f"📉 {stage}"
-            auto_tone = "red"
-        elif combined_red_score <= 48.0:
-            zone = "wash"
-            stage = f"{stock_el}属清洗整固"
-            positioning = f"{stock_el}属低吸潜伏"
-            trend_out = f"↘ {stage}"
-            auto_tone = "green"
-        elif combined_red_score >= 65.0:
-            zone = "rising"
-            stage = f"{stock_el}属得助抬升"
-            positioning = f"{stock_el}属顺势持有"
-            trend_out = f"↗ {stage}"
-            auto_tone = "green"
-        else:
-            zone = "rebound"
-            stage = f"{stock_el}属震荡拉锯"
-            positioning = f"{stock_el}属控仓观察"
-            trend_out = f"→ {stage}"
-            auto_tone = "yellow"
-
-        if col_idx == 0:
-            slot_role = "上月回顾"
-            col_tag = "第1栏·上月"
-        elif ym_idx == cur_ym_idx:
-            slot_role = "本月基准"
-            col_tag = "第2栏·本月"
-        else:
-            slot_role = "顺延推演"
-            col_tag = f"第{col_idx + 1}栏"
-
-        override_key = f"{clean_sym}_{y_num}-{m_num:02d}"
-        flow_tone = st.session_state.get("flow_manual_overrides", {}).get(override_key, auto_tone)
-        action_label = {"green": "吸筹", "yellow": "洗盘·拉锯", "red": "派发"}[flow_tone]
-
-        flow_label = s_flow["flow_label"]
-        flow_arrow_txt = s_flow["arrow_badge"]
-        yy_short = str(y_num)[2:]
-
-        stage_tail = macro_bg["stage"].split("·")[-1] if "·" in macro_bg["stage"] else macro_bg["stage"]
-
+    for idx_w, (ym_s, wk_n, note_txt, elem_s, macro_sc, store_sc) in enumerate(sliced):
+        sc, pr = calc_bazi_score_and_price(stock_el, ym_s, wk_n, elem_s, macro_sc, spot_price, auto_vol)
+        is_prev = (ym_s == prev_ym)
+        is_curr = (ym_s == current_ym)
         rows.append({
-            "col_idx": col_idx,
-            "col_tag": col_tag,
-            "ym_idx": ym_idx,
-            "year_num": y_num,
-            "month_num": m_num,
-            "ym_str": f"{y_num}-{m_num:02d}",
-            "slot_role": slot_role,
-            "y_ganzhi": f"{y_gan}{y_zhi}",
-            "m_ganzhi": f"{m_gan}{m_zhi}",
-            "month_elem_str": month_elem_str,
-            "macro_base": macro_base,
-            "elem_score": round(elem_score, 1),
-            "stage": stage,
-            "zone": zone,
-            "total_score": combined_red_score,
-            "flow_score": green_store_score,
-            "flow_label": flow_label,
-            "flow_avg_pct": s_flow["avg_pct"],
-            "flow_amp_val": s_flow["amp_val"],
-            "flow_is_inflow": s_flow["is_inflow"],
-            "flow_dir_word": s_flow["dir_word"],
-            "flow_arrow_txt": flow_arrow_txt,
-            "flow_src_desc": s_flow["src_desc"],
-            "inst_top_label": macro_bg["top_label"],
-            "rel_text": rel_text,
-            "positioning": positioning,
-            "trend_out": trend_out,
-            "flow_tone": flow_tone,
-            "action_label": action_label,
-            "override_key": override_key,
-            "upper_x": f"{m_num:02d}/{yy_short}<br>{m_gan}{m_zhi}·{month_elem_str}<br><b>{stage}</b>",
-            "lower_x": f"{m_num:02d}/{yy_short}<br>{stage_tail}<br><b>-{flow_label}</b>",
+            "idx": idx_w,
+            "ym_str": ym_s,
+            "week_num": wk_n,
+            "x_label": f"{ym_s[2:]}\nW{wk_n}",
+            "note": note_txt,
+            "elem_str": elem_s,
+            "macro_score": float(macro_sc),
+            "store_score": float(store_sc),
+            "stock_score": float(sc),
+            "est_price": float(pr),
+            "is_prev": is_prev,
+            "is_curr": is_curr,
         })
 
-    alerts: list[str] = []
-    for i, r in enumerate(rows):
-        nxt = rows[i + 1] if i + 1 < len(rows) else None
-        early_shift = False
-        alert_txt = ""
-        if nxt and nxt["zone"] in ("severe", "wash"):
-            early_shift = True
-            alert_txt = f"⚡ 提早~15天作用：下月({nxt['month_num']}月·{nxt['m_ganzhi']})见【{nxt['stage']}】（{nxt['positioning']}），注意提前调仓"
-        elif r["zone"] in ("severe", "trap"):
-            early_shift = True
-            alert_txt = f"⚡ 提早~15天作用：当月【{r['stage']}】（{r['positioning']}），注意节奏切换"
-        r["early_shift"] = early_shift
-        r["early_alert"] = alert_txt
-        if r["col_idx"] in (1, 2) and alert_txt:
-            alerts.append(alert_txt)
+    # 侦测波段买/卖拐点
+    for i in range(1, len(rows) - 1):
+        sc_cur = rows[i]["stock_score"]
+        rows[i]["is_buy_pt"] = bool(sc_cur <= 32.0 and sc_cur <= rows[i - 1]["stock_score"] and sc_cur <= rows[i + 1]["stock_score"])
+        rows[i]["is_sell_pt"] = bool(sc_cur >= 80.0 and sc_cur >= rows[i - 1]["stock_score"] and sc_cur >= rows[i + 1]["stock_score"])
+    if rows:
+        rows[0]["is_buy_pt"] = False
+        rows[0]["is_sell_pt"] = False
+        rows[-1]["is_buy_pt"] = False
+        rows[-1]["is_sell_pt"] = False
 
-    cur_row = rows[1] if len(rows) > 1 else rows[0]
+    # 生成“个股能量走势”独立提示栏目文案
+    curr_weeks = [r for r in rows if r["is_curr"]]
+    ref_row = curr_weeks[0] if curr_weeks else (rows[4] if len(rows) > 4 else rows[0])
+    next_row = rows[min(len(rows) - 1, ref_row["idx"] + 2)] if rows else ref_row
+    slope_delta = round(next_row["stock_score"] - ref_row["stock_score"], 1)
+
+    if ref_row["stock_score"] <= 35.0 and slope_delta >= 0:
+        trend_badge = "📈 [个股能量走势] 低位整固·酝酿拐头向上"
+        trend_color = "#4ade80"
+        trend_bg = "#0b281c"
+        trend_border = "#22c55e"
+    elif slope_delta >= 6.0:
+        trend_badge = "🚀 [个股能量走势] 能量逐步走强·波段上行"
+        trend_color = "#4ade80"
+        trend_bg = "#0b281c"
+        trend_border = "#22c55e"
+    elif ref_row["stock_score"] >= 75.0 and slope_delta <= -4.0:
+        trend_badge = "⚠️ [个股能量走势] 高位动能放缓·留意兑现"
+        trend_color = "#facc15"
+        trend_bg = "#28210a"
+        trend_border = "#eab308"
+    elif slope_delta <= -6.0 or ref_row["stock_score"] <= 30.0:
+        trend_badge = "📉 [个股能量走势] 能量回落承压·注意防回撤"
+        trend_color = "#f87171"
+        trend_bg = "#2a0d14"
+        trend_border = "#ef4444"
+    else:
+        trend_badge = "↔️ [个股能量走势] 能量横盘拉锯·等待方向"
+        trend_color = "#93c5fd"
+        trend_bg = "#0c234d"
+        trend_border = "#3b82f6"
+
+    buy_notes = [f"{r['ym_str']}-W{r['week_num']}(${r['est_price']})" for r in rows if r.get("is_buy_pt")][:2]
+    sell_notes = [f"{r['ym_str']}-W{r['week_num']}(${r['est_price']})" for r in rows if r.get("is_sell_pt")][:2]
+    ext_txt = ""
+    if buy_notes:
+        ext_txt += f"｜波段买点参考: {', '.join(buy_notes)}"
+    if sell_notes:
+        ext_txt += f"｜波段卖点参考: {', '.join(sell_notes)}"
+
+    trend_info = {
+        "badge": trend_badge,
+        "color": trend_color,
+        "bg": trend_bg,
+        "border": trend_border,
+        "detail": (
+            f"当前基准 {ref_row['ym_str']}-W{ref_row['week_num']} 个股能量 {ref_row['stock_score']:.1f}"
+            f"（推演价 ${ref_row['est_price']:.2f}），向后2周能量变化 {slope_delta:+.1f}{ext_txt}。"
+        ),
+    }
+
     meta_out = {
         **natal,
-        "macro_weight": macro_weight,
-        "stock_weight": stock_weight,
-        "era_name": "九紫离火运 (2024-2043)",
-        "era_phase": f"加权公式: 大盘基准×{macro_weight:.1f} + 五行生克×{stock_weight:.1f}",
-        "era_trend": "绿线=实体外卖店利潤模型",
-        "cur_year_ganzhi": f"{cur_y_gan}{_year_ganzhi(now.year, now.month)[1]}",
-        "col1_label": f"{rows[0]['year_num']}年{rows[0]['month_num']}月({rows[0]['m_ganzhi']}·{rows[0]['stage']})",
-        "col2_label": f"{rows[1]['year_num']}年{rows[1]['month_num']}月({rows[1]['m_ganzhi']}·{rows[1]['stage']})",
-        "cur_positioning": cur_row["positioning"],
-        "cur_trend_out": cur_row["trend_out"],
-        "cur_split_desc": f"红线({clean_sym}属{stock_el})={cur_row['total_score']:.1f} · 绿线(实体外卖店)={cur_row['flow_score']:.1f} ({cur_row['rel_text']})",
-        "alerts": alerts,
+        "current_ym": current_ym,
+        "prev_ym": prev_ym,
+        "window_weeks": w_count,
+        "auto_vol": float(auto_vol),
+        "trend_info": trend_info,
     }
     ns["rows"] = rows
     ns["meta"] = meta_out
     return rows, meta_out
-
-
-def build_12m_stock_series(
-    symbol: str,
-    custom_date: str = "",
-    ref_dt: datetime | None = None,
-    m_data: dict[str, Any] | None = None,
-    cdf: pd.DataFrame | None = None,
-    pdf: pd.DataFrame | None = None,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    return _build_ticker_isolated_12m_payload(
-        symbol=symbol,
-        custom_date=custom_date,
-        ref_dt=ref_dt,
-        m_data=m_data,
-        cdf=cdf,
-        pdf=pdf,
-    )
 
 
 def render_12m_cycle_block_above_options(
@@ -2784,58 +2562,84 @@ def render_12m_cycle_block_above_options(
     spot_price: float = 150.0,
     prev_spot: float | None = None,
 ):
-    _ = prev_spot
+    _ = (cdf, pdf, prev_spot)
     now_dt = datetime.today()
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    rows, meta = build_12m_stock_series(symbol, ref_dt=now_dt, m_data=m_data, cdf=cdf, pdf=pdf)
+    m_safe = m_data or {}
+    auto_vol = float(m_safe.get("annual_vol", 0.35) or 0.35)
+
+    w_weeks = int(st.session_state.get("energy_window_weeks", 16))
+    rows, meta = build_weekly_energy_series(
+        symbol=symbol,
+        spot_price=spot_price,
+        auto_vol=auto_vol,
+        window_weeks=w_weeks,
+        custom_date="",
+        ref_dt=now_dt,
+    )
     cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4)
     er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
-    entry_sig = _evaluate_entry_timing_signal(
+
+    # 1) 保留原有的期权/到期红绿提示栏
+    opt_sig = _evaluate_option_expiration_signal(
         symbol=symbol,
         spot=spot_price,
-        m_data=m_data or {},
-        meta_12m=meta,
-        rows_12m=rows,
+        m_data=m_safe,
         cols_data=cols_top,
         earnings_info=er_info,
     )
+    # 2) 新增独立“个股能量走势”提示栏
+    tr_info = meta["trend_info"]
 
-    st.markdown("<div class='module-container' style='padding:8px 3px; margin-bottom:6px;'>", unsafe_allow_html=True)
+    st.markdown("<div class='module-container' style='padding:8px 4px; margin-bottom:6px;'>", unsafe_allow_html=True)
 
     st.markdown(
-        f"<div style='background:{entry_sig['bg']}; border:1.5px solid {entry_sig['border']}; border-radius:8px; padding:7px 11px; margin-bottom:6px; font-size:17px; line-height:1.4;'>"
-        f"<span style='color:{entry_sig['color']}; font-weight:900; font-size:18.5px;'>{entry_sig['badge']}</span>"
-        f"<span style='color:#e2e8f0; font-weight:700;'> ｜ {entry_sig['detail']}</span>"
+        f"<div style='background:{opt_sig['bg']}; border:1.5px solid {opt_sig['border']}; border-radius:8px; padding:7px 11px; margin-bottom:5px; font-size:17px; line-height:1.4;'>"
+        f"<span style='color:{opt_sig['color']}; font-weight:900; font-size:18px;'>{opt_sig['badge']}</span>"
+        f"<span style='color:#e2e8f0; font-weight:700;'> ｜ {opt_sig['detail']}</span>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        f"<div style='background:{tr_info['bg']}; border:1.5px solid {tr_info['border']}; border-radius:8px; padding:7px 11px; margin-bottom:6px; font-size:17px; line-height:1.4;'>"
+        f"<span style='color:{tr_info['color']}; font-weight:900; font-size:18px;'>{tr_info['badge']}</span>"
+        f"<span style='color:#e2e8f0; font-weight:700;'> ｜ {tr_info['detail']}</span>"
         f"</div>",
         unsafe_allow_html=True,
     )
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
-        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 独立五行12月能量面板 · 生克加权引擎 ({meta['engine_id']})</div>"
+        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 动态滚动态势能量程序 ({meta['engine_id']}) · 显示 {meta['window_weeks']} 周</div>"
         f"<div style='font-size:17px; line-height:1.4; color:#cbd5e1;'>"
-        f"① 个股独立五行盘({meta['cohort_type']}·{meta['vol_regime']}): <b>{meta['birthday_mode']} · 日柱 {meta['ganzhi']} · {meta['wuxing_positioning']}</b><br>"
-        f"② 加权推演公式: <b>{meta['era_phase']}</b> | <b>{meta['era_trend']}</b><br>"
-        f"本月指数: <b><span style='color:#93c5fd;'>{meta['cur_split_desc']}</span></b> | "
-        f"本月定位: <b><span style='color:#facc15;'>{meta['cur_positioning']}</span> · <span style='color:#4ade80;'>{meta['cur_trend_out']}</span></b>"
+        f"① 个股五行建档: <b>{meta['birthday_mode']} · 日柱 {meta['ganzhi']} · {meta['wuxing_positioning']}</b><br>"
+        f"② 1974甲寅本命引擎: <b>大盘×0.45 + 五行×0.35 + 本命喜用神×0.20</b> | 現價 <b>${spot_price:.2f}</b> / 自動年化波幅 <b>±{auto_vol*100:.1f}%</b>"
         f"</div>",
         unsafe_allow_html=True,
     )
 
     with top_h2:
-        with st.expander("🎂 校准出生日/五行 · 权重与资金灯", expanded=False):
+        with st.expander("🗓️ 调节周数窗口 · 校准出生日/五行", expanded=False):
+            new_win = st.slider(
+                "显示周数（减少周数可让每个星期更清楚）",
+                min_value=8,
+                max_value=48,
+                value=w_weeks,
+                step=4,
+                key=f"win_sld_{symbol}",
+            )
             new_bday = st.text_input("出生日期 (YYYY-MM-DD)", value=meta["birthday"], key=f"bday_in_{symbol}")
             el_choices = ["木", "火", "土", "金", "水"]
             cur_el_idx = el_choices.index(meta["element"]) if meta["element"] in el_choices else 1
             chosen_el = st.selectbox(f"{symbol} 个股五行属性", el_choices, index=cur_el_idx, key=f"el_sel_{symbol}")
-            new_mw = st.slider("大盘基准权重 (macro_weight)", min_value=0.0, max_value=1.0, value=float(meta["macro_weight"]), step=0.1, key=f"mw_sld_{symbol}")
 
             b_c1, b_c2 = st.columns(2)
-            if b_c1.button("保存参数", key=f"bday_btn_{symbol}", use_container_width=True):
+            if b_c1.button("保存设置", key=f"bday_btn_{symbol}", use_container_width=True):
+                st.session_state["energy_window_weeks"] = int(new_win)
                 st.session_state["stock_birthdays"][symbol] = new_bday.strip()
                 st.session_state["stock_birthday_sources"][symbol] = "手动校准出生日"
                 st.session_state["stock_custom_elements"][symbol] = chosen_el
-                st.session_state["macro_weight"] = float(new_mw)
                 disk_c = _load_birthday_cache()
                 disk_c[symbol] = {"date": new_bday.strip(), "source": "手动校准出生日"}
                 _save_birthday_cache(disk_c)
@@ -2843,162 +2647,138 @@ def render_12m_cycle_block_above_options(
                 bump_calc_nonce()
                 st.rerun()
             if b_c2.button("恢复默认", key=f"bday_auto_btn_{symbol}", use_container_width=True):
+                st.session_state["energy_window_weeks"] = 16
                 st.session_state["stock_custom_elements"].pop(symbol, None)
-                st.session_state["macro_weight"] = 0.6
                 auto_find_company_birthday(symbol, force_lookup=True)
                 reset_ticker_isolated_store(symbol)
                 bump_calc_nonce()
                 st.rerun()
 
-            m_opts = [f"{r['ym_str']} ({r['m_ganzhi']}·{r['flow_label']})" for r in rows]
-            pick_m = st.selectbox("选择月份调资金灯", m_opts, index=1, key=f"flow_m_sel_{symbol}")
-            pick_idx = m_opts.index(pick_m)
-            cur_tone = rows[pick_idx]["flow_tone"]
-            tone_map_cn = {"green": "🟢 绿(吸筹)", "yellow": "🟡 黄(洗盘·拉锯)", "red": "🔴 红(派发)"}
-            rev_tone_map = {v: k for k, v in tone_map_cn.items()}
-            chosen_tone_cn = st.radio(
-                "资金/造市商状态",
-                list(tone_map_cn.values()),
-                index=list(tone_map_cn.keys()).index(cur_tone),
-                key=f"flow_tone_radio_{symbol}_{pick_idx}",
-            )
-            if st.button("保存该月资金灯", key=f"flow_save_btn_{symbol}", use_container_width=True):
-                st.session_state["flow_manual_overrides"][rows[pick_idx]["override_key"]] = rev_tone_map[chosen_tone_cn]
-                st.rerun()
+    x_idx = np.arange(len(rows))
+    x_labels = [r["x_label"] for r in rows]
+    macro_y = [r["macro_score"] for r in rows]
+    stock_y = [r["stock_score"] for r in rows]
+    store_y = [r["store_score"] for r in rows]
 
-    if meta["alerts"]:
-        st.markdown(
-            f"<div style='background:#1e1b4b; border:1px solid #facc15; border-radius:7px; padding:7px 10px; margin:5px 0; font-size:16.5px; color:#fde047; font-weight:800;'>"
-            + " ｜ ".join(meta["alerts"])
-            + "</div>",
-            unsafe_allow_html=True,
+    fig_energy = go.Figure()
+
+    prev_idx_list = [r["idx"] for r in rows if r["is_prev"]]
+    curr_idx_list = [r["idx"] for r in rows if r["is_curr"]]
+    if prev_idx_list:
+        fig_energy.add_vrect(
+            x0=prev_idx_list[0] - 0.5,
+            x1=prev_idx_list[-1] + 0.5,
+            fillcolor="rgba(148, 163, 184, 0.22)",
+            line_width=0,
+        )
+    if curr_idx_list:
+        fig_energy.add_vrect(
+            x0=curr_idx_list[0] - 0.5,
+            x1=curr_idx_list[-1] + 0.5,
+            fillcolor="rgba(250, 204, 21, 0.25)",
+            line_width=0,
         )
 
-    upper_x = [r["upper_x"] for r in rows]
-    red_y = [r["total_score"] for r in rows]
-    green_y = [r["flow_score"] for r in rows]
-    upper_hover = [
-        f"{r['upper_x']}<br>红线({symbol}属{meta['element']}综合): {r['total_score']:.1f}<br>绿线(实体外卖店): {r['flow_score']:.1f}<br>{r['rel_text']}<extra></extra>"
-        for r in rows
-    ]
-
-    red_text_pos = ["bottom center" if r < g else "top center" for r, g in zip(red_y, green_y)]
-    green_text_pos = ["top center" if g >= r else "bottom center" for r, g in zip(red_y, green_y)]
-
-    fig_upper = go.Figure()
-    fig_upper.add_trace(go.Scatter(
-        x=upper_x,
-        y=red_y,
-        mode="lines+markers+text",
-        name=f"红线：{symbol} [属{meta['element']}] 综合能量线",
-        text=[f"{v:.0f}" for v in red_y],
-        textposition=red_text_pos,
-        textfont=dict(size=17, color="#dc2626"),
-        line=dict(color="#ef4444", width=3.2),
-        marker=dict(size=10, color="#ef4444", line=dict(color="#0f172a", width=1.2)),
-        hovertemplate=upper_hover,
+    fig_energy.add_trace(go.Scatter(
+        x=x_idx,
+        y=macro_y,
+        mode="lines",
+        name="美股大环境基准线 (Macro)",
+        line=dict(color="#f87171", width=1.8, dash="dash"),
+        hovertemplate="%{text}<br>大盘基准: %{y:.1f}<extra></extra>",
+        text=[f"{r['ym_str']} W{r['week_num']}" for r in rows],
     ))
-    fig_upper.add_trace(go.Scatter(
-        x=upper_x,
-        y=green_y,
-        mode="lines+markers+text",
-        name="绿线：实体外卖店利潤模型 (实/现金流)",
-        text=[f"{v:.0f}" for v in green_y],
-        textposition=green_text_pos,
-        textfont=dict(size=17, color="#16a34a"),
-        line=dict(color="#22c55e", width=3.2),
-        marker=dict(size=10, color="#22c55e", line=dict(color="#0f172a", width=1.2)),
-        hovertemplate="%{x}<br>绿线(实体外卖店): %{y:.1f}<extra></extra>",
+
+    show_pt_labels = len(rows) <= 20
+    fig_energy.add_trace(go.Scatter(
+        x=x_idx,
+        y=stock_y,
+        mode="lines+markers+text" if show_pt_labels else "lines+markers",
+        name=f"{symbol} [属{meta['element']}] × 1974甲寅本命推演线",
+        text=[f"{v:.0f}" for v in stock_y] if show_pt_labels else None,
+        textposition="top center",
+        textfont=dict(size=14, color="#b91c1c"),
+        line=dict(color="#dc2626", width=3.2),
+        marker=dict(size=8, color="#dc2626", line=dict(color="#ffffff", width=1.2)),
+        hovertemplate=[
+            f"<b>{r['ym_str']} W{r['week_num']}</b>（五行:{r['elem_str']}）<br>"
+            f"{symbol}能量: <b>{r['stock_score']:.1f}</b> | 推演价: <b>${r['est_price']:.2f}</b><extra></extra>"
+            for r in rows
+        ],
     ))
-    fig_upper.add_vrect(x0=-0.45, x1=0.45, fillcolor="rgba(2, 132, 199, 0.08)", line_width=0)
-    fig_upper.add_vrect(x0=0.55, x1=1.45, fillcolor="rgba(250, 204, 21, 0.18)", line_width=0)
+
+    fig_energy.add_trace(go.Scatter(
+        x=x_idx,
+        y=store_y,
+        mode="lines+markers",
+        name="实体外卖店现金流模型 (实/多巴胺)",
+        line=dict(color="#16a34a", width=2.8),
+        marker=dict(symbol="square", size=7, color="#16a34a"),
+        hovertemplate=[
+            f"<b>{r['ym_str']} W{r['week_num']}</b><br>实体现金流: <b>{r['store_score']:.1f}</b><extra></extra>"
+            for r in rows
+        ],
+    ))
 
     for r in rows:
-        if r["early_shift"]:
-            below_y = max(4.0, min(red_y[r["col_idx"]], green_y[r["col_idx"]]) - 17.0)
-            fig_upper.add_annotation(
-                x=r["upper_x"],
-                y=below_y,
-                text="⚡提早~15天",
-                showarrow=False,
-                yanchor="top",
-                font=dict(size=14.5, color="#92400e"),
-                bgcolor="#fef9c3",
-            )
+        if r.get("is_buy_pt"):
+            fig_energy.add_trace(go.Scatter(
+                x=[r["idx"]],
+                y=[r["stock_score"]],
+                mode="markers+text",
+                marker=dict(symbol="triangle-up", size=16, color="#1d4ed8", line=dict(color="#ffffff", width=1.2)),
+                text=[f"买 ${r['est_price']}"],
+                textposition="bottom center",
+                textfont=dict(size=13, color="#1d4ed8"),
+                showlegend=False,
+                hoverinfo="skip",
+            ))
+        elif r.get("is_sell_pt"):
+            fig_energy.add_trace(go.Scatter(
+                x=[r["idx"]],
+                y=[r["stock_score"]],
+                mode="markers+text",
+                marker=dict(symbol="triangle-down", size=16, color="#b91c1c", line=dict(color="#ffffff", width=1.2)),
+                text=[f"卖 ${r['est_price']}"],
+                textposition="top center",
+                textfont=dict(size=13, color="#b91c1c"),
+                showlegend=False,
+                hoverinfo="skip",
+            ))
 
-    fig_upper.update_layout(
-        title=dict(text=f"① 上轨：{symbol} [属{meta['element']}] 综合能量线 vs 实体外卖店利潤绿线", font=dict(size=17.5, color="#0f172a")),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
-        font=dict(color="#0f172a"),
-        height=410,
-        margin=dict(l=12, r=8, t=54, b=102),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=15, color="#0f172a")),
-    )
-    fig_upper.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"), linecolor="#cbd5e1")
-    fig_upper.update_yaxes(range=[-6, 114], title="相对能量 / 利潤指数 (0-100)", title_font=dict(size=15, color="#334155"), tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash", linecolor="#cbd5e1")
-    st.plotly_chart(fig_upper, use_container_width=True)
-
-    lower_x = [r["lower_x"] for r in rows]
-    lower_labels = [r["flow_arrow_txt"] for r in rows]
-    lower_hover = [
-        f"<b>{r['year_num']}年-{r['month_num']:02d}-{r['m_ganzhi']}</b>（-{r['flow_label']}）<br>"
-        f"幅度详情: <b>{r['flow_arrow_txt']}</b><br>"
-        f"历史依据: {r['flow_src_desc']}<extra></extra>"
-        for r in rows
-    ]
-
-    fig_lower = go.Figure()
-    fig_lower.add_hline(y=0, line_dash="dash", line_color="#2563eb", line_width=1.4)
-
-    for idx_r, r in enumerate(rows):
-        amp_v = r["flow_amp_val"]
-        is_in = r["flow_is_inflow"]
-        col_hex = "#16a34a" if is_in else "#dc2626"
-        fig_lower.add_trace(go.Scatter(
-            x=[lower_x[idx_r], lower_x[idx_r]],
-            y=[0.0, amp_v],
-            mode="lines",
-            line=dict(color=col_hex, width=4.6),
-            hoverinfo="skip",
-            showlegend=False,
-        ))
-        fig_lower.add_trace(go.Scatter(
-            x=[lower_x[idx_r]],
-            y=[amp_v],
-            mode="markers+text",
-            marker=dict(
-                symbol="triangle-up" if is_in else "triangle-down",
-                size=20,
-                color=col_hex,
-                line=dict(color="#ffffff", width=1.4),
-            ),
-            text=[lower_labels[idx_r]],
-            textposition="top center" if is_in else "bottom center",
-            textfont=dict(size=14.5, color=col_hex),
-            hovertemplate=lower_hover[idx_r],
-            showlegend=False,
-        ))
-
-    fig_lower.add_vrect(x0=-0.45, x1=0.45, fillcolor="rgba(2, 132, 199, 0.08)", line_width=0)
-    fig_lower.add_vrect(x0=0.55, x1=1.45, fillcolor="rgba(250, 204, 21, 0.18)", line_width=0)
-
-    fig_lower.update_layout(
+    tick_step = 1 if len(rows) <= 20 else 2
+    fig_energy.update_layout(
         title=dict(
-            text=f"② 下轨：{symbol} 历年季节性时间点资金进出场幅度（▲ 升幅/最高 / ▼ 跌幅/最低）",
-            font=dict(size=17.5, color="#0f172a"),
+            text=f"【动态滚筒{meta['window_weeks']}周】虚实双向套利模型 — {symbol}（现价 ${spot_price:.2f} / 波幅 ±{auto_vol*100:.1f}%）| 基准月：{meta['current_ym']}",
+            font=dict(size=17, color="#0f172a"),
         ),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=405,
-        margin=dict(l=12, r=8, t=52, b=105),
-        showlegend=False,
+        height=430,
+        margin=dict(l=12, r=12, t=58, b=78),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=14.5, color="#0f172a")),
     )
-    fig_lower.update_xaxes(tickangle=0, tickfont=dict(size=15.5, color="#0f172a"), linecolor="#cbd5e1")
-    fig_lower.update_yaxes(range=[-26, 26], title="资金进出场幅度", title_font=dict(size=15, color="#334155"), tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash", linecolor="#cbd5e1")
-    st.plotly_chart(fig_lower, use_container_width=True)
+    fig_energy.update_xaxes(
+        tickmode="array",
+        tickvals=list(x_idx[::tick_step]),
+        ticktext=x_labels[::tick_step],
+        tickangle=0,
+        tickfont=dict(size=14, color="#0f172a"),
+        linecolor="#cbd5e1",
+    )
+    fig_energy.update_yaxes(
+        range=[0, 115],
+        title="五行综合能量 / 实体指数 (0-100)",
+        title_font=dict(size=14.5, color="#334155"),
+        tickfont=dict(size=14.5, color="#0f172a"),
+        gridcolor="#e2e8f0",
+        griddash="dash",
+        linecolor="#cbd5e1",
+    )
+    st.plotly_chart(fig_energy, use_container_width=True)
 
+    # 独立程序 A：期权到期与财报日多空墙矩阵继续独立渲染
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
