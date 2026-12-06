@@ -2372,7 +2372,6 @@ def _real_lunar_day_info(dt_obj: datetime) -> tuple[str, str]:
             return month_str, d_cn
         except Exception:
             pass
-    # 无 lunar_python 时的近似兜底（仍比固定节气日贴近真实农历日）
     days_since_ref = (dt_obj.date() - dt_mod.date(2026, 11, 20)).days
     l_day_num = (days_since_ref % 30) + 1
     cn_tens = ["初", "十", "廿", "三"]
@@ -2666,10 +2665,10 @@ def _build_four_row_bazi_matplotlib_fig(
     scores, prices = [r[0] for r in res], [r[1] for r in res]
     macro_list = [d["macro"] for d in series]
 
-    scale = 1.32
-    fig_w = 19.0 if num_months <= 5 else 25.5
-    fig, ax1 = plt.subplots(figsize=(fig_w, 7.6 * scale), dpi=150)
-    plt.subplots_adjust(left=0.14, right=0.88, bottom=0.41, top=0.78)
+    scale = 1.32 * 1.15
+    fig_w = 19.5 if num_months <= 5 else 26.5
+    fig, ax1 = plt.subplots(figsize=(fig_w, 8.2 * scale), dpi=150)
+    plt.subplots_adjust(left=0.145, right=0.88, bottom=0.45, top=0.74)
 
     x = np.arange(len(series))
 
@@ -2700,13 +2699,12 @@ def _build_four_row_bazi_matplotlib_fig(
     p_idx = [i for i, d in enumerate(series) if d["ym"] == pym]
     c_idx = [i for i, d in enumerate(series) if d["ym"] == cym]
 
-    # 第1层顶部：过去回顾 / 本月坐标 徽章（y=118）
     if p_idx:
         pl = float(p_idx[0]) - 0.45
         pr = (float(p_idx[0] + len(p_idx)) - 0.45) if (p_idx[-1] + 1 < len(series)) else (float(p_idx[-1]) + 0.45)
         ax1.axvspan(pl, pr, color="#e9ecef", alpha=0.65)
         ax1.text(
-            (pl + pr) / 2.0, 118.0, f"◀ 过去回顾 ({pym})",
+            (pl + pr) / 2.0, 123.0, f"◀ 过去回顾 ({pym})",
             ha="center", va="center", fontsize=8.8 * scale, fontweight="bold", clip_on=False,
             bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#adb5bd"),
         )
@@ -2715,68 +2713,72 @@ def _build_four_row_bazi_matplotlib_fig(
         cr = (float(c_idx[-1] + 1) - 0.45) if (c_idx[-1] + 1 < len(series)) else (float(c_idx[-1]) + 0.45)
         ax1.axvspan(cl, cr, color="#fff3b0", alpha=0.88)
         ax1.text(
-            (cl + cr) / 2.0, 118.0, f"★ 本月坐标 ({cym})",
+            (cl + cr) / 2.0, 123.0, f"★ 本月坐标 ({cym})",
             ha="center", va="center", fontsize=9.2 * scale, fontweight="bold", color="#995c00", clip_on=False,
             bbox=dict(boxstyle="round,pad=0.25", fc="#ffe066", ec="#cc7a00"),
         )
 
-    # 走势线
     ax1.plot(x, macro_list, "#ff9999", ls="--", lw=1.8 * scale, marker=".", ms=5.5, alpha=0.8)
     ax1.plot(x, scores, "#d62728", lw=3.2 * scale, marker="o", ms=7.5)
     ax1.plot(x, [d["store"] for d in series], "#2ca02c", lw=3.2 * scale, marker="s", ms=7.5)
 
-    # 第2层顶部：5条图例均匀分布在整幅横宽上，绝对不重叠
-    legend_items = [
+    row1_items = [
         ("line", "#ff9999", "--", "美股大环境基准线"),
         ("line", "#d62728", "-", f"{tk}[属{sel}] × 甲寅本命线"),
         ("line", "#2ca02c", "-", "实体外卖店现金流"),
+    ]
+    row2_items = [
         ("line", "#b30000", ":", f"{tk} 目标价位 ($ USD)"),
         ("patch", "#fff3b0", "#cc7a00", f"本月坐标 ({cym})"),
     ]
-    leg_y = 107.5
-    slot_w = total_span_x / len(legend_items)
-    seg_w = slot_w * 0.14
-    for idx_l, cfg_l in enumerate(legend_items):
-        lx0 = first_left + idx_l * slot_w + slot_w * 0.04
-        if cfg_l[0] == "patch":
-            _, fc_c, ec_c, lbl_t = cfg_l
-            ax1.add_patch(
-                plt.Rectangle(
-                    (lx0, leg_y - 1.6),
-                    seg_w,
-                    3.2,
-                    facecolor=fc_c,
-                    edgecolor=ec_c,
-                    lw=1.1,
+
+    def _draw_legend_row(items_list, y_pos):
+        s_w = total_span_x / len(items_list)
+        g_w = s_w * 0.11
+        for idx_l, cfg_l in enumerate(items_list):
+            lx0 = first_left + idx_l * s_w + s_w * 0.04
+            if cfg_l[0] == "patch":
+                _, fc_c, ec_c, lbl_t = cfg_l
+                ax1.add_patch(
+                    plt.Rectangle(
+                        (lx0, y_pos - 1.5),
+                        g_w,
+                        3.0,
+                        facecolor=fc_c,
+                        edgecolor=ec_c,
+                        lw=1.1,
+                        clip_on=False,
+                    )
+                )
+            else:
+                _, ln_c, ls_c, lbl_t = cfg_l
+                ax1.plot(
+                    [lx0, lx0 + g_w],
+                    [y_pos, y_pos],
+                    color=ln_c,
+                    ls=ls_c,
+                    lw=2.5,
                     clip_on=False,
                 )
-            )
-        else:
-            _, ln_c, ls_c, lbl_t = cfg_l
-            ax1.plot(
-                [lx0, lx0 + seg_w],
-                [leg_y, leg_y],
-                color=ln_c,
-                ls=ls_c,
-                lw=2.4,
+            ax1.text(
+                lx0 + g_w + s_w * 0.025,
+                y_pos,
+                lbl_t,
+                ha="left",
+                va="center",
+                fontsize=7.6 * scale,
+                fontweight="bold",
+                color="#0f172a",
                 clip_on=False,
             )
-        ax1.text(
-            lx0 + seg_w + slot_w * 0.03,
-            leg_y,
-            lbl_t,
-            ha="left",
-            va="center",
-            fontsize=7.6 * scale,
-            fontweight="bold",
-            color="#0f172a",
-            clip_on=False,
-        )
+
+    _draw_legend_row(row1_items, 113.0)
+    _draw_legend_row(row2_items, 105.0)
 
     ax2 = ax1.twinx()
     ax2.set_ylim(cp * (1 - vol), cp * (1 + 1.3 * vol))
-    ax2.set_ylabel(f"{tk} 目标价位 ($ USD)", fontsize=10.5 * scale, fontweight="bold", color="#b30000")
-    ax2.tick_params(axis="y", labelsize=9.0 * scale)
+    ax2.set_ylabel(f"{tk} 目标价位 ($ USD)", fontsize=10.2 * scale, fontweight="bold", color="#b30000")
+    ax2.tick_params(axis="y", labelsize=8.8 * scale)
 
     buy_pts, sell_pts = [], []
     signal_indices: set[int] = set()
@@ -2787,8 +2789,8 @@ def _build_four_row_bazi_matplotlib_fig(
             ax1.scatter(i, sc, color="#0052cc", s=165, zorder=6, marker="^")
             ax1.annotate(
                 f"▲BUY {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, max(6.0, sc - 15.5)),
-                ha="center", fontsize=8.2 * scale, fontweight="bold", color="#0052cc",
+                (i, sc), xytext=(i, max(6.0, sc - 16.0)),
+                ha="center", fontsize=8.0 * scale, fontweight="bold", color="#0052cc",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#e6f0ff", ec="#0052cc"),
             )
         elif sc >= 78 and (i == 0 or sc >= scores[i - 1]) and (i == len(series) - 1 or sc >= scores[i + 1]):
@@ -2797,8 +2799,8 @@ def _build_four_row_bazi_matplotlib_fig(
             ax1.scatter(i, sc, color="#b30000", s=165, zorder=6, marker="v")
             ax1.annotate(
                 f"▼SELL {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, min(97.0, sc + 8.5)),
-                ha="center", fontsize=8.2 * scale, fontweight="bold", color="#b30000",
+                (i, sc), xytext=(i, min(95.0, sc + 8.5)),
+                ha="center", fontsize=8.0 * scale, fontweight="bold", color="#b30000",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#ffe6e6", ec="#b30000"),
             )
 
@@ -2811,53 +2813,52 @@ def _build_four_row_bazi_matplotlib_fig(
             textcoords="offset points",
             xytext=(0, 8),
             ha="center",
-            fontsize=8.2 * scale,
+            fontsize=8.0 * scale,
             fontweight="bold",
             color="#b91c1c",
         )
 
-    # 第1横（新历）：星期日日期精确对齐该星期日坐标点
     ax1.set_xticks(x)
-    ax1.set_xticklabels([str(d["sd"]) for d in series], ha="center", fontsize=9.8 * scale, fontweight="bold")
-    ax1.tick_params(axis="y", labelsize=9.0 * scale)
+    ax1.set_xticklabels([str(d["sd"]) for d in series], ha="center", fontsize=9.4 * scale, fontweight="bold")
+    ax1.tick_params(axis="y", labelsize=8.8 * scale)
 
-    # 左侧 5 横标题（上2横新历，下3横真实农历/五行/定性）
     row_y_positions = [
-        (-0.055, "1·星期日▶", "#475569"),
-        (-0.125, "2·新历年月▶", "#0f766e"),
-        (-0.195, "3·真实农历▶", "#0052cc"),
-        (-0.265, "4·五行组合▶", "#800080"),
-        (-0.335, "5·操作定性▶", "#b30000"),
+        (-0.058, "1·星期日▶", "#475569"),
+        (-0.132, "2·新历年月▶", "#0f766e"),
+        (-0.206, "3·真实农历▶", "#0052cc"),
+        (-0.280, "4·五行组合▶", "#800080"),
+        (-0.354, "5·操作定性▶", "#b30000"),
     ]
     for yp, lt, col in row_y_positions:
         ax1.text(
             first_left - 0.35, yp, lt,
             transform=ax1.get_xaxis_transform(),
             ha="right", va="center",
-            fontsize=9.4 * scale, fontweight="bold", color=col,
+            fontsize=9.0 * scale, fontweight="bold", color=col,
         )
 
     for b_idx, (s_idx, e_idx, _, r2_val, r3_val, r4_val, r5_val) in enumerate(blocks):
         lb, rb = _block_bounds(b_idx, s_idx, e_idx)
         cx = (lb + rb) / 2.0
+        r4_compact = r4_val.replace("-", "·")
 
         ax1.axvline(lb, color="#334155", lw=1.5, alpha=0.88)
-        ax1.plot([lb, lb], [0, -0.37], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+        ax1.plot([lb, lb], [0, -0.392], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
         if b_idx == len(blocks) - 1:
             ax1.axvline(rb, color="#334155", lw=1.5, alpha=0.88)
-            ax1.plot([rb, rb], [0, -0.37], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+            ax1.plot([rb, rb], [0, -0.392], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
 
-        ax1.text(cx, -0.125, r2_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.8 * scale, fontweight="bold", color="#0f766e")
-        ax1.text(cx, -0.195, r3_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.2 * scale, fontweight="bold", color="#003366")
-        ax1.text(cx, -0.265, r4_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.2 * scale, fontweight="bold", color="#5900b3")
-        ax1.text(cx, -0.335, r5_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.4 * scale, fontweight="bold", color="#990000")
+        ax1.text(cx, -0.132, r2_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.2 * scale, fontweight="bold", color="#0f766e")
+        ax1.text(cx, -0.206, r3_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=8.5 * scale, fontweight="bold", color="#003366")
+        ax1.text(cx, -0.280, r4_compact, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=8.4 * scale, fontweight="bold", color="#5900b3")
+        ax1.text(cx, -0.354, r5_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * scale, fontweight="bold", color="#990000")
 
-    for yl in [-0.090, -0.160, -0.230, -0.300, -0.370]:
+    for yl in [-0.095, -0.169, -0.243, -0.317, -0.392]:
         ax1.plot([first_left, last_right], [yl, yl], transform=ax1.get_xaxis_transform(), color="#adb5bd", lw=0.9, clip_on=False)
 
     ax1.set_xlim(first_left - 0.25, last_right + 0.25)
-    ax1.set_ylim(0, 123)
-    ax1.set_title(f"【五横历法推演版】{tk}（现价 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基准月：{cym}", fontsize=13.0 * scale, fontweight="bold", pad=26)
+    ax1.set_ylim(0, 130)
+    ax1.set_title(f"【五横历法推演版】{tk}（现价 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基准月：{cym}", fontsize=12.4 * scale, fontweight="bold", pad=34)
     ax1.grid(True, axis="y", ls="--", alpha=0.45)
 
     ref_idx = c_idx[0] if c_idx else (len(series) // 2)
@@ -2952,6 +2953,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
             cm = 1
             cy += 1
 
+    s15 = 1.15
     fig_12m = go.Figure()
     fig_12m.add_trace(go.Scatter(
         x=x_idx,
@@ -2959,7 +2961,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         mode="lines+markers",
         name="假期与季节性节奏指数",
         line=dict(color="#0284c7", width=2.4, dash="dash"),
-        marker=dict(size=7, color="#0284c7"),
+        marker=dict(size=7.5, color="#0284c7"),
     ))
     fig_12m.add_trace(go.Scatter(
         x=x_idx,
@@ -2968,9 +2970,9 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         name=f"{symbol} 12个月周期综合能量",
         text=[f"{v:.0f}" for v in cycle_scores],
         textposition="top center",
-        textfont=dict(size=13, color="#0f172a"),
+        textfont=dict(size=round(13 * s15, 1), color="#0f172a"),
         line=dict(color="#7c3aed", width=3.0),
-        marker=dict(size=8, color="#7c3aed", line=dict(color="#ffffff", width=1.2)),
+        marker=dict(size=8.5, color="#7c3aed", line=dict(color="#ffffff", width=1.2)),
         hovertemplate=[
             f"<b>{cycle_12m_rows[k][0]}</b><br>"
             f"{cycle_12m_rows[k][1]} · {cycle_12m_rows[k][2]}<br>"
@@ -2994,9 +2996,9 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         ))
 
     band_defs = [
-        (-0.22, -0.14, 0, "#f1f5f9", "#0f172a", True),
-        (-0.30, -0.22, 1, "#ffffff", "#1e293b", False),
-        (-0.38, -0.30, 2, "#f8fafc", "#334155", False),
+        (-0.24, -0.15, 0, "#f1f5f9", "#0f172a", True),
+        (-0.33, -0.24, 1, "#ffffff", "#1e293b", False),
+        (-0.42, -0.33, 2, "#f8fafc", "#334155", False),
     ]
 
     for y0_p, y1_p, field_idx, fill_c, txt_c, is_bold in band_defs:
@@ -3029,14 +3031,14 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
                 showarrow=False,
                 xanchor="center",
                 yanchor="middle",
-                font=dict(size=10.5, color=txt_c),
+                font=dict(size=round(10.5 * s15, 1), color=txt_c),
             ))
 
     start_lbl, end_lbl = cycle_12m_rows[ordered_keys[0]][0], cycle_12m_rows[ordered_keys[-1]][0]
     fig_12m.update_layout(
         title=dict(
             text=f"【12个月周期与假期季节性走势】— {symbol}（{start_lbl} → {end_lbl} 自动滚动）",
-            font=dict(size=16, color="#0f172a"),
+            font=dict(size=round(16 * s15, 1), color="#0f172a"),
             y=0.96,
             x=0.01,
             xanchor="left",
@@ -3045,8 +3047,8 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=450,
-        margin=dict(l=12, r=12, t=84, b=145),
+        height=495,
+        margin=dict(l=12, r=12, t=90, b=175),
         shapes=shapes_list,
         annotations=annotations_list,
         legend=dict(
@@ -3055,7 +3057,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
             y=1.01,
             xanchor="left",
             x=0.0,
-            font=dict(size=13.5, color="#0f172a"),
+            font=dict(size=round(13.5 * s15, 1), color="#0f172a"),
         ),
     )
     fig_12m.update_xaxes(
@@ -3068,8 +3070,8 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
     fig_12m.update_yaxes(
         range=[0, 112],
         title="12M 周期指数 (0-100)",
-        title_font=dict(size=14, color="#334155"),
-        tickfont=dict(size=14, color="#0f172a"),
+        title_font=dict(size=round(14 * s15, 1), color="#334155"),
+        tickfont=dict(size=round(14 * s15, 1), color="#0f172a"),
         gridcolor="#e2e8f0",
         griddash="dash",
     )
