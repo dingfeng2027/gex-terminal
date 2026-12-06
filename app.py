@@ -2334,7 +2334,7 @@ def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     )
 
 
-# ==================== 独立程序 B：四横日历星期天推演 + 12 个月周期/假期季节性图表 ====================
+# ==================== 独立程序 B：四横/五横日历星期天推演 + 12 个月周期/假期季节性图表 ====================
 
 STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
@@ -2342,33 +2342,53 @@ STEM_EL = {"甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土",
 BR_EL = {"子": "水", "丑": "土", "寅": "木", "卯": "木", "辰": "土", "巳": "火", "午": "火", "未": "土", "申": "金", "酉": "金", "戌": "土", "亥": "水"}
 
 MONTH_CFG = {
-    1: ("丑", 11, 48, 72, "土水/土", "歲末蓄水，逐步回溫"),
-    2: ("寅", 0, 68, 74, "木火/木", "立春歸位，新局啟動"),
-    3: ("卯", 1, 75, 70, "木水/木火", "木火通明，春季反彈"),
-    4: ("辰", 2, 70, 76, "土木/土水", "財庫震盪，波段高拋"),
-    5: ("巳", 3, 80, 74, "火木/火", "防合約是非，逢高減碼"),
-    6: ("午", 4, 84, 64, "火/火土", "盛夏衝頂，獲利了結"),
-    7: ("未", 5, 66, 50, "土火/土", "火土過燥，降倉避險"),
-    8: ("申", 6, 46, 48, "金土/金", "秋金暗動，波動加劇"),
-    9: ("酉", 7, 24, 65, "金土/金水", "洗盤低谷，黃金坑抄底"),
-    10: ("戌", 8, 82, 86, "土金/土火", "財庫爆發，月底防晦火"),
-    11: ("亥", 9, 52, 94, "水木/水", "貴人月，實業波段收官"),
-    12: ("子", 10, 18, 66, "金水/水", "破月防禦，極限低吸"),
+    1: ("丑", 11, 48, 72, "土水/土", "岁末蓄水，逐步回温"),
+    2: ("寅", 0, 68, 74, "木火/木", "立春归位，新局启动"),
+    3: ("卯", 1, 75, 70, "木水/木火", "木火通明，春季反弹"),
+    4: ("辰", 2, 70, 76, "土木/土水", "财库震荡，波段高抛"),
+    5: ("巳", 3, 80, 74, "火木/火", "防合约是非，逢高减码"),
+    6: ("午", 4, 84, 64, "火/火土", "盛夏冲顶，获利了结"),
+    7: ("未", 5, 66, 50, "土火/土", "火土过燥，降仓避险"),
+    8: ("申", 6, 46, 48, "金土/金", "秋金暗动，波动加剧"),
+    9: ("酉", 7, 24, 65, "金土/金水", "洗盘低谷，黄金坑抄底"),
+    10: ("戌", 8, 82, 86, "土金/土火", "财库爆发，月底防晦火"),
+    11: ("亥", 9, 52, 94, "水木/水", "贵人月，实业波段收官"),
+    12: ("子", 10, 18, 66, "金水/水", "破月防御，极限低吸"),
+}
+
+# 按公历月份对应的实际节气交接起止区间（月/日 - 月/日）
+SOLAR_TERM_INTERVALS = {
+    1: "01/05-02/03",
+    2: "02/04-03/05",
+    3: "03/06-04/04",
+    4: "04/05-05/05",
+    5: "05/06-06/05",
+    6: "06/06-07/06",
+    7: "07/07-08/06",
+    8: "08/07-09/07",
+    9: "09/08-10/07",
+    10: "10/08-11/06",
+    11: "11/07-12/06",
+    12: "12/07-01/04",
 }
 
 GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
 OVERCOMES = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
 
 
-def _year_ganzhi(year: int, month: int) -> tuple[str, str]:
-    gz_year = year - 1 if month == 1 else year
+def _effective_ganzhi_year(dt_obj: datetime) -> int:
+    """按每年 2 月 4 日立春为界确定干支历年份"""
+    lichun = datetime(dt_obj.year, 2, 4)
+    return dt_obj.year - 1 if dt_obj < lichun else dt_obj.year
+
+
+def _year_ganzhi(gz_year: int) -> tuple[str, str]:
     offset = gz_year - 1984
     return STEMS[offset % 10], BRANCHES[offset % 12]
 
 
-def _month_ganzhi(year: int, month: int) -> tuple[str, str]:
-    gz_year = year - 1 if month == 1 else year
-    y_gan, _ = _year_ganzhi(gz_year, 6)
+def _month_ganzhi(gz_year: int, month: int) -> tuple[str, str]:
+    y_gan, _ = _year_ganzhi(gz_year)
     start_gan_idx = ((STEMS.index(y_gan) % 5) * 2 + 2) % 10
     step = 11 if month == 1 else (month - 2)
     m_gan = STEMS[(start_gan_idx + step) % 10]
@@ -2386,20 +2406,13 @@ def _date_to_day_ganzhi(dt_obj: datetime) -> tuple[str, str]:
     return STEMS[diff % 10], BRANCHES[diff % 12]
 
 
-def _effective_ganzhi_year(dt_obj: datetime) -> int:
-    """以每年 2 月 4 日立春为界确定干支历年份"""
-    lichun = datetime(dt_obj.year, 2, 4)
-    return dt_obj.year - 1 if dt_obj < lichun else dt_obj.year
-
-
 def get_dynamic_week_meta(dt_obj: datetime, w_idx: int, span: int, stock_elem: str = "火"):
-    """按每个星期日的真实日期动态推算流年年柱、流月干支与五行合冲"""
+    """新历与农历/节气历分离：按立春分界推算干支年与当月节气起止区间"""
     gz_y = _effective_ganzhi_year(dt_obj)
-    y_stem, y_br = _year_ganzhi(gz_y, dt_obj.month)
+    y_stem, y_br = _year_ganzhi(gz_y)
     m_stem, m_br = _month_ganzhi(gz_y, dt_obj.month)
 
     year_gz = f"{y_stem}{y_br}"
-    month_gz = f"{m_stem}{m_br}"
     el_pair = f"{STEM_EL[m_stem]}{BR_EL[m_br]}"
     year_el = f"{STEM_EL[y_stem]}{BR_EL[y_br]}"
 
@@ -2430,17 +2443,25 @@ def get_dynamic_week_meta(dt_obj: datetime, w_idx: int, span: int, stock_elem: s
     taboo_el = next(k for k, v in OVERCOMES.items() if v == stock_elem)
 
     if taboo_el in month_els and "相冲" in rel:
-        action_txt = f"{year_gz}年·防冲忌{taboo_el}控仓"
+        action_txt = f"防冲忌{taboo_el}控仓"
     elif stock_elem in month_els or favored_el in month_els:
-        action_txt = f"{year_gz}年·順{stock_elem}/{favored_el}順勢"
+        action_txt = f"顺{stock_elem}/{favored_el}顺势"
     elif "相冲" in rel or "相害" in rel:
-        action_txt = f"{year_gz}年·{rel}震盪觀察"
+        action_txt = f"{rel}震荡观察"
     else:
-        action_txt = f"{year_gz}年·平穩波段應對"
+        action_txt = "平稳波段应对"
 
-    r2 = f"{dt_obj.month:02d}/{dt_obj.year}·{year_gz}年 {month_gz}月"
-    r3 = f"{el_pair}·{rel}"
-    return el_pair, macro_val, store_val, r2, r3, action_txt
+    # 第2横：纯新历年月
+    r2_solar = f"{dt_obj.month:02d}/{dt_obj.year}"
+    # 第3横：按当月实际节气交接日区间 + 干支年
+    term_range = SOLAR_TERM_INTERVALS.get(dt_obj.month, "")
+    r3_term_year = f"{term_range}·{year_gz}年" if term_range else f"{year_gz}年"
+    # 第4横：五行组合与年/月五行
+    r4_wuxing = f"{el_pair}-年{year_el}-月{el_pair}"
+    # 第5横：操作定性
+    r5_action = action_txt
+
+    return el_pair, macro_val, store_val, r2_solar, r3_term_year, r4_wuxing, r5_action
 
 
 def build_series(sy, sm, num_months=6, stock_elem="火"):
@@ -2451,7 +2472,7 @@ def build_series(sy, sm, num_months=6, stock_elem="火"):
         nw = len(suns)
         for idx, sd in enumerate(suns):
             dt_sun = datetime(cy, cm, sd)
-            el, mac, sto, r2, r3, r4 = get_dynamic_week_meta(dt_sun, idx + 1, nw, stock_elem=stock_elem)
+            el, mac, sto, r2, r3, r4, r5 = get_dynamic_week_meta(dt_sun, idx + 1, nw, stock_elem=stock_elem)
             series.append({
                 "ym": ym,
                 "m": cm,
@@ -2465,6 +2486,7 @@ def build_series(sy, sm, num_months=6, stock_elem="火"):
                 "r2": r2,
                 "r3": r3,
                 "r4": r4,
+                "r5": r5,
             })
         cm = 1 if cm == 12 else cm + 1
         if cm == 1:
@@ -2551,8 +2573,9 @@ def step1_resolve_individual_stock_fundamentals(
         b_dt, b_label = _parse_birthday_str(b_str, clean_sym)
 
     d_gan, d_zhi = _date_to_day_ganzhi(b_dt)
-    b_y_gan, b_y_zhi = _year_ganzhi(b_dt.year, b_dt.month)
-    b_m_gan, b_m_zhi = _month_ganzhi(b_dt.year, b_dt.month)
+    gz_b_year = _effective_ganzhi_year(b_dt)
+    b_y_gan, b_y_zhi = _year_ganzhi(gz_b_year)
+    b_m_gan, b_m_zhi = _month_ganzhi(gz_b_year, b_dt.month)
 
     day_gan_el = STEM_EL[d_gan]
     stock_el, el_src = _resolve_stock_element_v2(clean_sym, day_gan_el)
@@ -2617,27 +2640,26 @@ def _build_four_row_bazi_matplotlib_fig(
     scores, prices = [r[0] for r in res], [r[1] for r in res]
     macro_list = [d["macro"] for d in series]
 
-    # 整体放大（在原基础上再加大，重点放大底部中文字与画布留白）
+    # 整体放大 + 5 横底部留白 + 上方双层图例/徽章留白
     scale = 1.32
-    fig_w = 18 if num_months <= 5 else 24.5
-    fig, ax1 = plt.subplots(figsize=(fig_w, 6.6 * scale), dpi=150)
-    plt.subplots_adjust(left=0.145, right=0.88, bottom=0.36, top=0.86)
+    fig_w = 18.5 if num_months <= 5 else 25.0
+    fig, ax1 = plt.subplots(figsize=(fig_w, 7.3 * scale), dpi=150)
+    plt.subplots_adjust(left=0.14, right=0.88, bottom=0.41, top=0.82)
 
     x = np.arange(len(series))
 
-    # 收集每月起止索引与月份键 (ym)
-    blocks: list[tuple[int, int, str, str, str, str]] = []
+    # 收集每月起止索引与5横所需字段：r2(新历年月), r3(节气交接区间·干支年), r4(五行组合), r5(操作定性)
+    blocks: list[tuple[int, int, str, str, str, str, str]] = []
     cur_start = 0
     for i, d in enumerate(series):
         if i > 0 and d["is_start"]:
             prev_d = series[cur_start]
-            blocks.append((cur_start, i - 1, prev_d["ym"], prev_d["r2"], prev_d["r3"], prev_d["r4"]))
+            blocks.append((cur_start, i - 1, prev_d["ym"], prev_d["r2"], prev_d["r3"], prev_d["r4"], prev_d["r5"]))
             cur_start = i
     if series:
         last_d = series[cur_start]
-        blocks.append((cur_start, len(series) - 1, last_d["ym"], last_d["r2"], last_d["r3"], last_d["r4"]))
+        blocks.append((cur_start, len(series) - 1, last_d["ym"], last_d["r2"], last_d["r3"], last_d["r4"], last_d["r5"]))
 
-    # 边界线位置：月首偏左(-0.38)、月末偏右(+0.38)，相邻月份交界只画1条线
     def _block_bounds(b_idx: int, s_idx: int, e_idx: int) -> tuple[float, float]:
         left_b = float(s_idx) - 0.38
         if b_idx < len(blocks) - 1:
@@ -2650,13 +2672,14 @@ def _build_four_row_bazi_matplotlib_fig(
     p_idx = [i for i, d in enumerate(series) if d["ym"] == pym]
     c_idx = [i for i, d in enumerate(series) if d["ym"] == cym]
 
+    # 上层徽章：过去回顾 / 本月坐标（放在 y=115.5）
     if p_idx:
         pl = float(p_idx[0]) - 0.38
         pr = (float(p_idx[0] + len(p_idx)) - 0.38) if (p_idx[-1] + 1 < len(series)) else (float(p_idx[-1]) + 0.38)
         ax1.axvspan(pl, pr, color="#e9ecef", alpha=0.65)
         ax1.text(
-            (pl + pr) / 2.0, 111, f"◀ 過去回顧 ({pym})",
-            ha="center", va="center", fontsize=9.5 * scale, fontweight="bold",
+            (pl + pr) / 2.0, 115.5, f"◀ 过去回顾 ({pym})",
+            ha="center", va="center", fontsize=9.5 * scale, fontweight="bold", clip_on=False,
             bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#adb5bd"),
         )
     if c_idx:
@@ -2664,8 +2687,8 @@ def _build_four_row_bazi_matplotlib_fig(
         cr = (float(c_idx[-1] + 1) - 0.38) if (c_idx[-1] + 1 < len(series)) else (float(c_idx[-1]) + 0.38)
         ax1.axvspan(cl, cr, color="#fff3b0", alpha=0.88)
         ax1.text(
-            (cl + cr) / 2.0, 111, f"★ 本月座標 ({cym})",
-            ha="center", va="center", fontsize=10 * scale, fontweight="bold", color="#995c00",
+            (cl + cr) / 2.0, 115.5, f"★ 本月坐标 ({cym})",
+            ha="center", va="center", fontsize=10 * scale, fontweight="bold", color="#995c00", clip_on=False,
             bbox=dict(boxstyle="round,pad=0.25", fc="#ffe066", ec="#cc7a00"),
         )
 
@@ -2676,7 +2699,7 @@ def _build_four_row_bazi_matplotlib_fig(
     ax1.plot(x, scores, "#d62728", lw=3.2 * scale, marker="o", ms=7.5)
     ax1.plot(x, [d["store"] for d in series], "#2ca02c", lw=3.2 * scale, marker="s", ms=7.5)
 
-    # 把 6 项图例拆成 3 组，分别放在 2 月、3 月、4 月上方（每组 2 条）
+    # 下层图例带（y=106.5，独立成行，不遮挡走势线，3组各2条错开分布）
     legend_groups = [
         (
             "-02",
@@ -2704,25 +2727,25 @@ def _build_four_row_bazi_matplotlib_fig(
     for m_suffix, items in legend_groups:
         matched = [
             (b_i, s_i, e_i)
-            for b_i, (s_i, e_i, ym_s, _, _, _) in enumerate(blocks)
+            for b_i, (s_i, e_i, ym_s, _, _, _, _) in enumerate(blocks)
             if ym_s.endswith(m_suffix)
         ]
         if not matched:
             continue
         b_i, s_i, e_i = matched[0]
         lb, rb = _block_bounds(b_i, s_i, e_i)
-        mid_x = (lb + rb) / 2.0
+        span_w = max(1.0, rb - lb)
+        py_pos = 106.5
         for sub_idx, item_cfg in enumerate(items):
-            offset_x = -0.55 if sub_idx == 0 else 0.55
-            px = mid_x + offset_x
-            py_pos = 111.0
+            # 把每组2条图例分别放在该月块左右半区，避免挤在一起
+            px = lb + span_w * (0.04 if sub_idx == 0 else 0.52)
             if item_cfg[0] == "patch":
                 _, fc_c, ec_c, lbl_t = item_cfg
                 ax1.add_patch(
                     plt.Rectangle(
-                        (px - 0.42, py_pos - 1.5),
-                        0.25,
-                        3.0,
+                        (px, py_pos - 1.4),
+                        0.22,
+                        2.8,
                         facecolor=fc_c,
                         edgecolor=ec_c,
                         lw=1.2,
@@ -2732,7 +2755,7 @@ def _build_four_row_bazi_matplotlib_fig(
             else:
                 _, ln_c, ls_c, lbl_t = item_cfg
                 ax1.plot(
-                    [px - 0.44, px - 0.16],
+                    [px, px + 0.24],
                     [py_pos, py_pos],
                     color=ln_c,
                     ls=ls_c,
@@ -2740,12 +2763,12 @@ def _build_four_row_bazi_matplotlib_fig(
                     clip_on=False,
                 )
             ax1.text(
-                px - 0.10,
+                px + 0.30,
                 py_pos,
                 lbl_t,
                 ha="left",
                 va="center",
-                fontsize=8.6 * scale,
+                fontsize=8.3 * scale,
                 fontweight="bold",
                 color="#0f172a",
                 clip_on=False,
@@ -2753,7 +2776,7 @@ def _build_four_row_bazi_matplotlib_fig(
 
     ax2 = ax1.twinx()
     ax2.set_ylim(cp * (1 - vol), cp * (1 + 1.3 * vol))
-    ax2.set_ylabel(f"{tk} 目標價位 ($ USD)", fontsize=11 * scale, fontweight="bold", color="#b30000")
+    ax2.set_ylabel(f"{tk} 目标价位 ($ USD)", fontsize=11 * scale, fontweight="bold", color="#b30000")
     ax2.tick_params(axis="y", labelsize=9.5 * scale)
 
     buy_pts, sell_pts = [], []
@@ -2765,7 +2788,7 @@ def _build_four_row_bazi_matplotlib_fig(
             ax1.scatter(i, sc, color="#0052cc", s=165, zorder=6, marker="^")
             ax1.annotate(
                 f"▲BUY {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, max(6.0, sc - 16.5)),
+                (i, sc), xytext=(i, max(6.0, sc - 15.5)),
                 ha="center", fontsize=8.5 * scale, fontweight="bold", color="#0052cc",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#e6f0ff", ec="#0052cc"),
             )
@@ -2775,7 +2798,7 @@ def _build_four_row_bazi_matplotlib_fig(
             ax1.scatter(i, sc, color="#b30000", s=165, zorder=6, marker="v")
             ax1.annotate(
                 f"▼SELL {d['m']}/{d['sd']}\n${pr}",
-                (i, sc), xytext=(i, min(102.0, sc + 9.5)),
+                (i, sc), xytext=(i, min(97.0, sc + 8.5)),
                 ha="center", fontsize=8.5 * scale, fontweight="bold", color="#b30000",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#ffe6e6", ec="#b30000"),
             )
@@ -2795,48 +2818,56 @@ def _build_four_row_bazi_matplotlib_fig(
             color="#b91c1c",
         )
 
-    # 日期标志往左移，靠近左侧分隔线
-    ax1.set_xticks(x - 0.18)
+    # 第1横（新历）：星期日日期往左移，靠近左侧分隔线
+    ax1.set_xticks(x - 0.20)
     ax1.set_xticklabels([str(d["sd"]) for d in series], ha="right", fontsize=10 * scale, fontweight="bold")
     ax1.tick_params(axis="y", labelsize=9.5 * scale)
 
-    # 左侧四横标题（再放大中文字号）
-    for yp, lt, col in [
-        (-0.06, "週日日期▶", "#6c757d"),
-        (-0.135, "流月干支▶", "#0052cc"),
-        (-0.21, "五行合沖▶", "#800080"),
-        (-0.285, "操作定性▶", "#b30000"),
-    ]:
-        ax1.text(-0.62, yp, lt, transform=ax1.get_xaxis_transform(), ha="right", va="center", fontsize=9.6 * scale, fontweight="bold", color=col)
+    # 左侧 5 横标题（上2横纯新历，下3横节气/五行/定性）
+    row_y_positions = [
+        (-0.055, "1·星期日▶", "#475569"),
+        (-0.125, "2·新历年月▶", "#0f766e"),
+        (-0.195, "3·节气干支▶", "#0052cc"),
+        (-0.265, "4·五行组合▶", "#800080"),
+        (-0.335, "5·操作定性▶", "#b30000"),
+    ]
+    for yp, lt, col in row_y_positions:
+        ax1.text(
+            -0.62, yp, lt,
+            transform=ax1.get_xaxis_transform(),
+            ha="right", va="center",
+            fontsize=9.8 * scale, fontweight="bold", color=col,
+        )
 
     first_left = (float(blocks[0][0]) - 0.38) if blocks else -0.38
     last_right = (float(blocks[-1][1]) + 0.38) if blocks else (len(series) - 0.62)
 
-    # 每月之间只保留1条分隔线（左边界画线，最后一个块补右边界线）
-    for b_idx, (s_idx, e_idx, _, r2, r3, r4) in enumerate(blocks):
+    # 相邻月份之间只保留1条分隔线，并向下延伸贯穿全部5横
+    for b_idx, (s_idx, e_idx, _, r2_val, r3_val, r4_val, r5_val) in enumerate(blocks):
         lb, rb = _block_bounds(b_idx, s_idx, e_idx)
         cx = (lb + rb) / 2.0
 
         ax1.axvline(lb, color="#334155", lw=1.5, alpha=0.88)
-        ax1.plot([lb, lb], [0, -0.325], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+        ax1.plot([lb, lb], [0, -0.37], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
         if b_idx == len(blocks) - 1:
             ax1.axvline(rb, color="#334155", lw=1.5, alpha=0.88)
-            ax1.plot([rb, rb], [0, -0.325], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
+            ax1.plot([rb, rb], [0, -0.37], transform=ax1.get_xaxis_transform(), color="#334155", lw=1.5, clip_on=False)
 
-        ax1.text(cx, -0.135, r2, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.8 * scale, fontweight="bold", color="#003366")
-        ax1.text(cx, -0.21, r3, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.4 * scale, fontweight="bold", color="#5900b3")
-        ax1.text(cx, -0.285, r4, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.4 * scale, fontweight="bold", color="#990000")
+        ax1.text(cx, -0.125, r2_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=10.2 * scale, fontweight="bold", color="#0f766e")
+        ax1.text(cx, -0.195, r3_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.8 * scale, fontweight="bold", color="#003366")
+        ax1.text(cx, -0.265, r4_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.6 * scale, fontweight="bold", color="#5900b3")
+        ax1.text(cx, -0.335, r5_val, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=9.8 * scale, fontweight="bold", color="#990000")
 
-    for yl in [-0.098, -0.173, -0.248, -0.325]:
-        ax1.plot([first_left, last_right], [yl, yl], transform=ax1.get_xaxis_transform(), color="#adb5bd", lw=0.85, clip_on=False)
+    for yl in [-0.090, -0.160, -0.230, -0.300, -0.370]:
+        ax1.plot([first_left, last_right], [yl, yl], transform=ax1.get_xaxis_transform(), color="#adb5bd", lw=0.9, clip_on=False)
 
     ax1.set_xlim(first_left - 0.25, last_right + 0.25)
-    ax1.set_ylim(0, 118)
-    ax1.set_title(f"【四橫日曆推演版】{tk}（現價 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基準月：{cym}", fontsize=13.5 * scale, fontweight="bold", pad=18)
+    ax1.set_ylim(0, 121)
+    ax1.set_title(f"【五横历法推演版】{tk}（现价 ${cp:.2f} / 波幅 ±{vol*100:.1f}%）| 基准月：{cym}", fontsize=13.5 * scale, fontweight="bold", pad=22)
     ax1.grid(True, axis="y", ls="--", alpha=0.45)
 
     ref_idx = c_idx[0] if c_idx else (len(series) // 2)
-    ref_item = series[ref_idx] if series else {"ym": cym, "sd": 1, "r4": "觀察"}
+    ref_item = series[ref_idx] if series else {"ym": cym, "sd": 1, "r5": "观察"}
     ref_sc = scores[ref_idx] if scores else 50.0
     ref_pr = prices[ref_idx] if prices else cp
     ext_txt = ""
@@ -2846,11 +2877,11 @@ def _build_four_row_bazi_matplotlib_fig(
         ext_txt += f"｜▼SELL: {', '.join(sell_pts[:3])}"
 
     trend_info = {
-        "badge": f"🧭 [四橫日曆推演] {tk}[屬{sel}] · {ref_item['r4']}",
+        "badge": f"🧭 [五横历法推演] {tk}[属{sel}] · {ref_item['r5']}",
         "color": "#4ade80" if ref_sc >= 60 else ("#f87171" if ref_sc <= 35 else "#facc15"),
         "bg": "#0b281c" if ref_sc >= 60 else ("#2a0d14" if ref_sc <= 35 else "#28210a"),
         "border": "#22c55e" if ref_sc >= 60 else ("#ef4444" if ref_sc <= 35 else "#eab308"),
-        "detail": f"基准月 {cym} 週日 {ref_item['m']}/{ref_item['sd']} 能量 {ref_sc:.1f}（推演價 ${ref_pr:.2f}）{ext_txt}。",
+        "detail": f"基准月 {cym} 星期日 {ref_item['m']}/{ref_item['sd']} 能量 {ref_sc:.1f}（推演价 ${ref_pr:.2f}）{ext_txt}。",
     }
     return fig, trend_info
 
@@ -2898,7 +2929,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
 
         hol_txt, flow_txt, base_season = month_season_cfg[mo_i]
         gz_y = _effective_ganzhi_year(datetime(yr_i, mo_i, 15))
-        y_stem, y_br = _year_ganzhi(gz_y, mo_i)
+        y_stem, y_br = _year_ganzhi(gz_y)
         m_stem, m_br = _month_ganzhi(gz_y, mo_i)
         month_label = f"{mo_i:02d}/{yr_i}({y_stem}{y_br}·{m_stem}{m_br})"
         cycle_12m_rows[key_ym] = (month_label, hol_txt, flow_txt)
@@ -3012,16 +3043,27 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
     fig_12m.update_layout(
         title=dict(
             text=f"【12个月周期与假期季节性走势】— {symbol}（{start_lbl} → {end_lbl} 自动滚动）",
-            font=dict(size=16.5, color="#0f172a"),
+            font=dict(size=16, color="#0f172a"),
+            y=0.96,
+            x=0.01,
+            xanchor="left",
+            yanchor="top",
         ),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=430,
-        margin=dict(l=12, r=12, t=54, b=145),
+        height=450,
+        margin=dict(l=12, r=12, t=84, b=145),
         shapes=shapes_list,
         annotations=annotations_list,
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=14, color="#0f172a")),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="left",
+            x=0.0,
+            font=dict(size=13.5, color="#0f172a"),
+        ),
     )
     fig_12m.update_xaxes(
         tickmode="array",
@@ -3099,10 +3141,10 @@ def render_12m_cycle_block_above_options(
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
-        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 四横日历星期天推演 ({natal['namespace']}) · 显示 {num_months} 个月</div>"
+        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 五横历法星期天推演 ({natal['namespace']}) · 显示 {num_months} 个月</div>"
         f"<div style='font-size:17px; line-height:1.4; color:#cbd5e1;'>"
         f"① 个股五行建档: <b>{natal['birthday_mode']} · 日柱 {natal['ganzhi']} · {natal['wuxing_positioning']}</b><br>"
-        f"② 1974甲寅本命引擎: <b>大盘×0.45 + 五行×0.35 + 本命喜用神×0.20</b> | 現價 <b>${spot_price:.2f}</b> / 自動年化波幅 <b>±{auto_vol*100:.1f}%</b>"
+        f"② 1974甲寅本命引擎: <b>大盘×0.45 + 五行×0.35 + 本命喜用神×0.20</b> | 现价 <b>${spot_price:.2f}</b> / 自动年化波幅 <b>±{auto_vol*100:.1f}%</b>"
         f"</div>",
         unsafe_allow_html=True,
     )
