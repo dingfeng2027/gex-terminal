@@ -2351,7 +2351,7 @@ def build_custom_option_matrix_html(symbol, spot) -> tuple[str, int]:
     )
 
 
-# ==================== 独立程序 B：双历法精准对齐个股推演（已修改 1 & 4；保留 2 & 3） + 12 个月周期/假期季节性图表 ====================
+# ==================== 独立程序 B：双历法精准对齐个股推演 + 12 个月周期/假期季节性图表 ====================
 
 STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
@@ -2417,7 +2417,6 @@ def get_rel(el_str: str, sel: str) -> str:
 
 
 def get_lunar(dt: dt_mod.date, sel: str) -> dict[str, Any]:
-    """第4点修改：去掉写死的“寅”系冲合标签，改用当前流月干支/月支通用定性"""
     y, m, d = dt.year, dt.month, dt.day
     ti, by = 11, y - 1
     for i, (tm, td, _, _, _) in enumerate(TERMS):
@@ -2642,7 +2641,7 @@ def _build_dual_calendar_aligned_fig(
     nm: int = 6,
     refresh_nonce: int = 0,
 ) -> tuple[plt.Figure | None, dict[str, str], pd.DataFrame]:
-    """第1点修改：调高 ytop 与 ylim 上限预留空间，避免顶部框挡住曲线/标签；第4点修改：冲合标签改用流月通用定性"""
+    """仅修改：1) 中间价格格子压缩约12.5%并微调底部留白/图高；2) 图表内中文字体放大约25%（保留层级感）"""
     _ensure_matplotlib_cjk_font()
 
     y, m = map(int, bym.split("-"))
@@ -2695,8 +2694,9 @@ def _build_dual_calendar_aligned_fig(
         })
     df_csv = pd.DataFrame(rows)
 
-    fig, ax = plt.subplots(figsize=(18 if nm <= 6 else 24, 9.8), dpi=150)
-    plt.subplots_adjust(bottom=0.35, top=0.88)
+    font_scale = 1.25
+    fig, ax = plt.subplots(figsize=(18 if nm <= 6 else 24, 10.2), dpi=150)
+    plt.subplots_adjust(bottom=0.39, top=0.88)
     xmin, xmax = mdates.date2num(bounds[0]["st"]), mdates.date2num(bounds[-1]["nst"])
     ax.set_xlim(xmin, xmax)
 
@@ -2732,20 +2732,22 @@ def _build_dual_calendar_aligned_fig(
             xytext=(0, 8),
             textcoords="offset points",
             ha="center",
-            fontsize=8.5,
+            fontsize=8.5 * font_scale,
             fontweight="bold",
             color="#1864ab" if f_v else "#b30000",
         )
 
     ax.set_xticks(suns)
-    ax.set_xticklabels([str(d.day) for d in suns], fontsize=9.5, fontweight="bold", color="#212529")
+    ax.set_xticklabels([str(d.day) for d in suns], fontsize=9.5 * font_scale, fontweight="bold", color="#212529")
+    ax.tick_params(axis="y", labelsize=9.5 * font_scale)
 
     p_min, p_max = min(prices), max(prices)
     p_span = max(p_max - p_min, p_max * 0.05)
-    ax.set_ylim(p_min - p_span * 0.12, p_max + p_span * 0.36)
-    ax.set_ylabel(f"{tk} 股价 ($ USD)", fontsize=11, fontweight="bold")
+    # 中间价格格子压缩约 12.5%（减少约 0.125 * p_span 的纵向展开幅度）
+    ax.set_ylim(p_min - p_span * 0.105, p_max + p_span * 0.315)
+    ax.set_ylabel(f"{tk} 股价 ($ USD)", fontsize=11 * font_scale, fontweight="bold")
 
-    ytop = p_max + p_span * 0.25
+    ytop = p_max + p_span * 0.22
     for b in bounds:
         cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
         ld = get_lunar(b["mid"], sel)
@@ -2756,14 +2758,14 @@ def _build_dual_calendar_aligned_fig(
             f"{ld['tag']}\n{ld['r3']}",
             ha="center",
             va="center",
-            fontsize=8.8,
+            fontsize=8.8 * font_scale,
             fontweight="bold",
             color=tc,
             bbox=dict(boxstyle="round,pad=0.28", fc=fc, ec=ec, lw=1.5),
         )
         ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, -0.36], transform=ax.get_xaxis_transform(), color="#212529", lw=1.6, clip_on=False)
-        ax.text(cx, -0.105, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8, fontweight="bold", color="#1864ab")
-        ax.text(cx, -0.175, ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2, fontweight="bold", color="#5f3dc4")
+        ax.text(cx, -0.105, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight="bold", color="#1864ab")
+        ax.text(cx, -0.175, ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * font_scale, fontweight="bold", color="#5f3dc4")
         ax.text(
             cx,
             -0.255,
@@ -2771,12 +2773,12 @@ def _build_dual_calendar_aligned_fig(
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="center",
-            fontsize=8.5,
+            fontsize=8.5 * font_scale,
             fontweight="bold",
             color="#ffffff" if ld["al"] else "#2b8a3e",
             bbox=dict(boxstyle="round,pad=0.22", fc="#c92a2a" if ld["al"] else "#ebfbee", ec="none"),
         )
-        ax.text(cx, -0.330, ld["r5"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2, fontweight="bold", color="#343a40")
+        ax.text(cx, -0.330, ld["r5"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * font_scale, fontweight="bold", color="#343a40")
 
     ax.plot([xmax, xmax], [0, -0.36], transform=ax.get_xaxis_transform(), color="#212529", lw=1.6, clip_on=False)
     for yp, txt, col in [
@@ -2786,12 +2788,12 @@ def _build_dual_calendar_aligned_fig(
         (-0.255, "4·突出重点▶", "#c92a2a"),
         (-0.330, "5·流月时效▶", "#2b8a3e"),
     ]:
-        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=8.5, fontweight="bold", color=col)
+        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=8.5 * font_scale, fontweight="bold", color=col)
     for yl in [-0.075, -0.140, -0.210, -0.298, -0.360]:
         ax.plot([xmin, xmax], [yl, yl], transform=ax.get_xaxis_transform(), color="#1864ab" if yl == -0.140 else "#adb5bd", lw=1.5 if yl == -0.140 else 0.8, clip_on=False)
 
     ax.grid(True, axis="y", ls="--", alpha=0.45)
-    ax.legend(loc="lower left", fontsize=9.5)
+    ax.legend(loc="lower left", fontsize=9.5 * font_scale)
 
     cur_li = get_lunar(today, sel)
     trend_info = {
