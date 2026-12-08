@@ -1566,6 +1566,7 @@ def _recent_3_trading_days_with_slots(
     spot: float,
     past_em_history: dict[str, dict[str, Any]] | None = None,
     earnings_dates_set: set[str] | None = None,
+    annual_vol: float = 0.35,
 ) -> list[dict[str, Any]]:
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     hdf = fetch_history_df(symbol, "1个月", spot, refresh_nonce=nonce)
@@ -1629,6 +1630,14 @@ def _recent_3_trading_days_with_slots(
         em_plus_val = _parse_float_clean(slot_em.get("em_plus"))
         em_minus_val = _parse_float_clean(slot_em.get("em_minus"))
 
+        # 确保过去3个交易日都能显示 Expected Move + 与 Expected Move -
+        if (em_plus_val is None or em_minus_val is None) and px_c is not None and px_c > 0:
+            daily_em_amt = float(px_c) * (float(annual_vol or 0.35) / np.sqrt(252)) * 1.25
+            if em_plus_val is None:
+                em_plus_val = round(float(px_c) + daily_em_amt, 2)
+            if em_minus_val is None:
+                em_minus_val = round(max(0.01, float(px_c) - daily_em_amt), 2)
+
         if px_h is not None and px_l is not None:
             hl_label = f"高{px_h:.2f}/低{px_l:.2f}"
         elif px_h is not None:
@@ -1669,6 +1678,7 @@ def pull_and_filter_3d_1d_4exp(
     symbol: str,
     spot: float,
     n_future_exp: int = 4,
+    annual_vol: float = 0.35,
 ) -> tuple[list[dict[str, Any]], bool, int, str, str, dict[str, Any], str]:
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
@@ -1727,7 +1737,7 @@ def pull_and_filter_3d_1d_4exp(
     )
 
     cols_data: list[dict[str, Any]] = _recent_3_trading_days_with_slots(
-        symbol, spot, past_em_history=past_em_history, earnings_dates_set=er_set
+        symbol, spot, past_em_history=past_em_history, earnings_dates_set=er_set, annual_vol=annual_vol
     )
     has_any_real_data = False
 
@@ -2033,8 +2043,8 @@ def _render_matrix_style_html(
     v_min = min(all_vals)
     v_max = max(all_vals)
     v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
-    y_low = v_min - v_span * 0.22
-    y_high = v_max + v_span * 0.22
+    y_low = v_min - v_span * 0.25
+    y_high = v_max + v_span * 0.25
 
     left_axis_w = 112
     col_unit = 180
@@ -2042,13 +2052,13 @@ def _render_matrix_style_html(
     header_h = 82
     top3_h = 156
     em_band_h = 34
-    svg_h = 244
+    svg_h = 296
     bot3_h = 156
     footer_h = 82
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
-        return round(svg_h - (ratio * (svg_h - 46) + 23), 1)
+        return round(svg_h - (ratio * (svg_h - 52) + 26), 1)
 
     svg_elements = ""
     y_ticks_html = ""
@@ -2079,12 +2089,16 @@ def _render_matrix_style_html(
         cx = round(idx * col_unit + col_unit / 2, 1)
         is_past_d = (c.get("col_kind") == "past_3d")
         if c.get("col_kind") in ("past_3d", "today_4data") and c.get("spot") is not None:
-            pts_price.append((cx, val_to_y(c["spot"]), c["spot"], is_past_d))
+            py_base = val_to_y(c["spot"])
+            pts_price.append((cx, py_base, c["spot"], is_past_d))
         if is_past_d:
+            spot_y_cur = val_to_y(c["spot"]) if c.get("spot") is not None else (svg_h / 2.0)
             if c.get("high_px") is not None:
-                pts_high.append((cx, val_to_y(c["high_px"]), c["high_px"]))
+                hy_base = min(val_to_y(c["high_px"]), spot_y_cur - 22)
+                pts_high.append((cx, round(hy_base, 1), c["high_px"]))
             if c.get("low_px") is not None:
-                pts_low.append((cx, val_to_y(c["low_px"]), c["low_px"]))
+                ly_base = max(val_to_y(c["low_px"]), spot_y_cur + 22)
+                pts_low.append((cx, round(ly_base, 1), c["low_px"]))
         if c["call_wall"] is not None:
             pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
         if c["max_pain"] is not None:
@@ -2108,18 +2122,19 @@ def _render_matrix_style_html(
 
     for hx, hy, h_val in pts_high:
         svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3.5' fill='#22c55e' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{hx}' y='{hy - 14}' text-anchor='middle' font-size='13.5' font-weight='600' fill='#15803d'>高{h_val:.2f}</text>"
+        svg_elements += f"<text x='{hx}' y='{hy - 12}' text-anchor='middle' font-size='13.5' font-weight='600' fill='#15803d'>高{h_val:.2f}</text>"
 
     for lx, ly, l_val in pts_low:
         svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3.5' fill='#ef4444' stroke='#0f172a' stroke-width='1' />"
         svg_elements += f"<text x='{lx}' y='{ly + 19}' text-anchor='middle' font-size='13.5' font-weight='600' fill='#b91c1c'>低{l_val:.2f}</text>"
 
     for px_c, py_c, p_val, is_p in pts_price:
-        tx_pos = px_c - 24 if is_p else px_c
-        anchor_attr = "text-anchor='end'" if is_p else "text-anchor='middle'"
-        ty_pos = py_c - 5 if is_p else py_c - 8
-        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='15.5' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+        if is_p:
+            svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
+            svg_elements += f"<text x='{px_c}' y='{py_c - 9}' text-anchor='middle' font-size='15' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+        else:
+            svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
+            svg_elements += f"<text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='15.5' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
 
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='#ffffff' stroke-width='1.3' />"
@@ -2299,9 +2314,9 @@ def _render_matrix_style_html(
     return html_str, comp_height
 
 
-def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float) -> tuple[str, int]:
+def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float, annual_vol: float = 0.35) -> tuple[str, int]:
     cols_data, _, _, status_msg, cache_time, agg_walls, prev_date_str = pull_and_filter_3d_1d_4exp(
-        symbol, spot, n_future_exp=4
+        symbol, spot, n_future_exp=4, annual_vol=annual_vol
     )
     er_info = fetch_earnings_dates_info(symbol, refresh_nonce=int(st.session_state.get("calc_refresh_nonce", 0)))
     er_banner = (
@@ -2644,12 +2659,12 @@ def _build_dual_calendar_aligned_fig(
     bym: str,
     nm: int = 6,
     refresh_nonce: int = 0,
-) -> tuple[plt.Figure | None, dict[str, str], dict[str, str]]:
+) -> tuple[plt.Figure | None, dict[str, str]]:
     """
-    修改内容：
-    1) 中间价格格子在上一版基础上再压缩约 10%；
-    2) 去掉图表上方重复的月份标签框，改放 4 条独立图例说明（过去1个月、本月、蓝色线、红色线）；
-    3) 图表中文字体在上一版基础上再放大约 10%，并使用瘦体字重与纤细字体。
+    整合调整：
+    1) 压缩整体画布高度并收紧中间价格纵轴幅度；
+    2) 底部 5 横的相对位置和间隔保持原样不动；
+    3) 在第 1～4 列上方分别放置“过去1个月”、“本月”、“蓝色线”、“红色线”说明。
     """
     _ensure_matplotlib_cjk_font()
 
@@ -2659,18 +2674,12 @@ def _build_dual_calendar_aligned_fig(
 
     bounds, suns = [], []
     cy, cm = py, pm
-    past_ym_label = ""
-    cur_ym_label = ""
-    for idx_m in range(nm):
+    for _ in range(nm):
         ms = dt_mod.date(cy, cm, 1)
         ld = calendar.monthrange(cy, cm)[1]
         me = dt_mod.date(cy, cm, ld)
         nms = me + dt_mod.timedelta(days=1)
         ym_s = f"{cy:04d}-{cm:02d}"
-        if idx_m == 0:
-            past_ym_label = ym_s
-        if ym_s == bym:
-            cur_ym_label = ym_s
         bounds.append({
             "ym": ym_s,
             "st": ms,
@@ -2695,21 +2704,13 @@ def _build_dual_calendar_aligned_fig(
             "bg": "#28210a",
             "border": "#eab308",
             "detail": "请检查网络或切换标的。",
-        }, {}
+        }
 
-    legend_items = {
-        "past": f"过去1个月 ({past_ym_label or '上月'})",
-        "current": f"本月 ({cur_ym_label or bym})",
-        "blue_line": f"蓝色线：{tk} 真实历史收盘线",
-        "red_line": f"红色线：{tk}[属{sel}] 独立五行推演线",
-    }
-
-    # 瘦体缩放（上一版 1.25 * 再放大 10% = 1.375）
     font_scale = 1.25 * 1.10
     thin_w = "normal"
 
-    fig, ax = plt.subplots(figsize=(18 if nm <= 6 else 24, 9.8), dpi=150)
-    plt.subplots_adjust(bottom=0.39, top=0.93)
+    fig, ax = plt.subplots(figsize=(18 if nm <= 6 else 24, 7.8), dpi=150)
+    plt.subplots_adjust(bottom=0.39, top=0.88)
     xmin, xmax = mdates.date2num(bounds[0]["st"]), mdates.date2num(bounds[-1]["nst"])
     ax.set_xlim(xmin, xmax)
 
@@ -2758,14 +2759,34 @@ def _build_dual_calendar_aligned_fig(
 
     p_min, p_max = min(prices), max(prices)
     p_span = max(p_max - p_min, p_max * 0.05)
-    # 在上一版基础上再压缩中间价格格子约 10%
     ax.set_ylim(p_min - p_span * 0.095, p_max + p_span * 0.16)
     ax.set_ylabel(f"{tk} 股价 ($ USD)", fontsize=11 * font_scale, fontweight=thin_w)
 
-    # 去掉图表上方重复的月份标签框，仅保留底部 5 横的历法与五行信息
-    for b in bounds:
+    top_col_tags = {
+        0: (f"▪ 过去1个月 ({bounds[0]['ym']})", "#334155", "#f1f5f9"),
+        1: (f"★ 本月 ({bym})", "#854d0e", "#fef9c3"),
+        2: (f"● 蓝色线：{tk} 真实历史收盘线", "#1864ab", "#eff6ff"),
+        3: (f"◆ 红色线：{tk}[属{sel}] 独立五行推演线", "#b91c1c", "#fef2f2"),
+    }
+
+    for ib, b in enumerate(bounds):
         cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
         ld = get_lunar(b["mid"], sel)
+        if ib in top_col_tags:
+            t_txt, t_col, t_bg = top_col_tags[ib]
+            ax.text(
+                cx,
+                1.03,
+                t_txt,
+                transform=ax.get_xaxis_transform(),
+                ha="center",
+                va="bottom",
+                fontsize=8.5 * font_scale,
+                fontweight=thin_w,
+                color=t_col,
+                bbox=dict(boxstyle="round,pad=0.22", fc=t_bg, ec="#cbd5e1", lw=0.8),
+                clip_on=False,
+            )
         ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, -0.36], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
         ax.text(cx, -0.105, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#1864ab")
         ax.text(cx, -0.175, ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * font_scale, fontweight=thin_w, color="#5f3dc4")
@@ -2805,7 +2826,7 @@ def _build_dual_calendar_aligned_fig(
         "border": "#ef4444" if cur_li["al"] else "#22c55e",
         "detail": f"最新收盘 ${cp}（5年波幅 ±{vol*100:.1f}%）| 基准月 {bym} · {cur_li['r3']} · {cur_li['r5']}",
     }
-    return fig, trend_info, legend_items
+    return fig, trend_info
 
 
 def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float) -> go.Figure:
@@ -3023,7 +3044,7 @@ def render_12m_cycle_block_above_options(
     num_months = int(st.session_state.get("energy_num_months", 6))
     cur_ym_str = now_dt.strftime("%Y-%m")
 
-    fig_4row, tr_info, legend_items = _build_dual_calendar_aligned_fig(
+    fig_4row, tr_info = _build_dual_calendar_aligned_fig(
         tk=natal["symbol"],
         sel=natal["element"],
         bym=cur_ym_str,
@@ -3031,7 +3052,7 @@ def render_12m_cycle_block_above_options(
         refresh_nonce=nonce,
     )
 
-    cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4)
+    cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4, annual_vol=auto_vol)
     er_info = fetch_earnings_dates_info(symbol, refresh_nonce=nonce)
 
     opt_sig = _evaluate_option_expiration_signal(
@@ -3105,17 +3126,6 @@ def render_12m_cycle_block_above_options(
                 bump_calc_nonce()
                 st.rerun()
 
-    if legend_items:
-        st.markdown(
-            f"<div style='display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin:4px 0 6px 0; font-size:16px; font-weight:400;'>"
-            f"<div style='background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:6px; padding:6px 8px; text-align:center;'>▪ {legend_items['past']}</div>"
-            f"<div style='background:#fef9c3; color:#0f172a; border:1px solid #eab308; border-radius:6px; padding:6px 8px; text-align:center;'>★ {legend_items['current']}</div>"
-            f"<div style='background:#eff6ff; color:#1864ab; border:1px solid #93c5fd; border-radius:6px; padding:6px 8px; text-align:center;'>● {legend_items['blue_line']}</div>"
-            f"<div style='background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:6px 8px; text-align:center;'>◆ {legend_items['red_line']}</div>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-
     if fig_4row is not None:
         st.pyplot(fig_4row, use_container_width=True)
         plt.close(fig_4row)
@@ -3123,7 +3133,7 @@ def render_12m_cycle_block_above_options(
     fig_12m = _build_12m_holiday_cycle_fig(symbol=symbol, stock_elem=natal["element"], spot_price=spot_price)
     st.plotly_chart(fig_12m, use_container_width=True)
 
-    above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price)
+    above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price, annual_vol=auto_vol)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
 
