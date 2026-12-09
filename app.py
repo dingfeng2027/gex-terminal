@@ -2661,6 +2661,9 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
                     "土": {"土": 0.12, "火": 0.18, "金": 0.06, "木": -0.20, "水": -0.08},
                 }
                 prices, flags, sp = [], [], cp
+                cum_momentum = 0.0
+                max_band = vol * 1.15
+                anchor_p = cp
                 for dt_s in suns:
                     li = get_lunar(dt_s, sel)
                     if dt_s <= today:
@@ -2669,13 +2672,19 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
                         prices.append(rp)
                         flags.append(True)
                         sp = rp
+                        anchor_p = rp
+                        cum_momentum = 0.0
                     else:
                         wr = float(smap.get(dt_s.month, 0.005)) / 4.0
                         branch_el = li["els"][1]
                         elem_edge = float(dir_rules[sel][branch_el]) * float(vol)
                         if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
                             elem_edge -= 0.18 * float(vol)
-                        sp = round(float(sp) * (1.0 + wr * 0.3 + elem_edge), 2)
+                        reversion_pull = -0.085 * cum_momentum
+                        weekly_delta = (wr * 0.3 + elem_edge) + reversion_pull
+                        cum_momentum += weekly_delta
+                        bounded_pct = max_band * np.tanh(cum_momentum / max_band)
+                        sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
                         prices.append(sp)
                         flags.append(False)
                 return prices, flags, cp, vol
@@ -2693,17 +2702,26 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
         "土": {"土": 0.12, "火": 0.18, "金": 0.06, "木": -0.20, "水": -0.08},
     }
     prices, flags, sp = [], [], cp
+    cum_momentum = 0.0
+    max_band = vol * 1.15
+    anchor_p = cp
     for dt_s in suns:
         li = get_lunar(dt_s, sel)
         if dt_s <= today:
             prices.append(round(cp, 2))
             flags.append(True)
+            anchor_p = round(cp, 2)
+            cum_momentum = 0.0
         else:
             branch_el = li["els"][1]
             elem_edge = float(dir_rules[sel][branch_el]) * vol
             if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
                 elem_edge -= 0.18 * vol
-            sp = round(sp * (1.0 + 0.0015 + elem_edge), 2)
+            reversion_pull = -0.085 * cum_momentum
+            weekly_delta = (0.0015 + elem_edge) + reversion_pull
+            cum_momentum += weekly_delta
+            bounded_pct = max_band * np.tanh(cum_momentum / max_band)
+            sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
             prices.append(sp)
             flags.append(False)
     return prices, flags, cp, vol
@@ -3048,8 +3066,8 @@ def _build_dual_calendar_aligned_figs(
         }
 
     p_min, p_max = min(prices), max(prices)
-    p_span = max(p_max - p_min, p_max * 0.05)
-    y_bounds = (p_min - p_span * 0.095, p_max + p_span * 0.16)
+    p_span = max(p_max - p_min, p_max * 0.06)
+    y_bounds = (p_min - p_span * 0.14, p_max + p_span * 0.22)
 
     split_at = min(6, len(bounds))
     chunks = [(0, bounds[:split_at], True)]
