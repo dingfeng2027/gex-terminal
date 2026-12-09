@@ -222,6 +222,32 @@ PRESET_STOCK_BIRTHDAYS = {
     "EQQQ.L": "2002-12-03",
 }
 
+# 按用户确认的逐月模板配置（第4行格局、第5行干支节气、第6行操作节奏）
+MONTH_6ROW_SPEC = {
+    11: ("土-水/水-木=压月", "立冬水起-水月克火", "冬水克制火系科技股", True, 58, 90),
+    12: ("水-水-土=破月", "天克地冲-极限防御", "等待极限低点进场", True, 18, 66),
+    1:  ("土-水/土-火=金月", "辛丑蓄水-逐步回稳", "资金回流砸盘抽底", False, 48, 72),
+    2:  ("木-火/木=旺月", "丁未立春-新局启动", "适合制定年度布局", False, 68, 74),
+    3:  ("木-水/木-火=旺月", "癸卯助旺-木生火旺", "春季气聚科技股升", False, 75, 70),
+    4:  ("土-木/土-水=刑月", "甲辰财库-高抛低吸", "财报季节高低震荡", False, 70, 76),
+    5:  ("火-木/火=害月", "乙巳相害-是非波段", "火旺带动科技冲高", True, 80, 74),
+    6:  ("火-火/土=合月", "丙午盛火-顶峰了结", "六合化土获利了结", False, 84, 64),
+    7:  ("土-火/土=火土过燥", "丁未燥土-降仓避险", "双土燥热现金出场", True, 66, 50),
+    8:  ("金-土/金=冲月", "戊申冲动-洗盘前奏", "秋季洗盘前奏波动", True, 46, 48),
+    9:  ("金-土/金水=金旺克木", "己酉金旺-洗盘低谷", "假期回流洗盘抽底", False, 24, 65),
+    10: ("土-金/土-火=刑月", "庚戌开库-财库打开", "中旬出场下旬封手", False, 82, 86),
+}
+
+MONTH_CFG = {
+    mo: ("丑" if mo == 1 else ("寅" if mo == 2 else ("卯" if mo == 3 else ("辰" if mo == 4 else ("巳" if mo == 5 else ("午" if mo == 6 else ("未" if mo == 7 else ("申" if mo == 8 else ("酉" if mo == 9 else ("戌" if mo == 10 else ("亥" if mo == 11 else "子"))))))))))),
+         (mo + 10) % 12,
+         MONTH_6ROW_SPEC[mo][4],
+         MONTH_6ROW_SPEC[mo][5],
+         MONTH_6ROW_SPEC[mo][0],
+         f"{MONTH_6ROW_SPEC[mo][1]} · {MONTH_6ROW_SPEC[mo][2]}")
+    for mo in range(1, 13)
+}
+
 MASTER_CALENDAR = [
     ("2026-11", 1, "11/26-立冬水起\n(实业口碑爆发)", "土水", 58, 90),
     ("2026-11", 2, "", "水木", 48, 94),
@@ -277,21 +303,6 @@ MASTER_CALENDAR = [
     ("2027-11", 4, "", "水", 66, 90),
 ]
 
-MONTH_CFG = {
-    1: ("丑", 11, 48, 72, "土水/土", "岁末蓄水，逐步回温"),
-    2: ("寅", 0, 68, 74, "木火/木", "立春归位，新局启动"),
-    3: ("卯", 1, 75, 70, "木水/木火", "木火通明，春季反弹"),
-    4: ("辰", 2, 70, 76, "土木/土水", "财库震荡，波段高抛"),
-    5: ("巳", 3, 80, 74, "火木/火", "防合约是非，逢高减码"),
-    6: ("午", 4, 84, 64, "火/火土", "盛夏冲顶，获利了结"),
-    7: ("未", 5, 66, 50, "土火/土", "火土过燥，降仓避险"),
-    8: ("申", 6, 46, 48, "金土/金", "秋金暗动，波动加剧"),
-    9: ("酉", 7, 24, 65, "金土/金水", "洗盘低谷，黄金坑抄底"),
-    10: ("戌", 8, 82, 86, "土金/土火", "财库爆发，月底防晦火"),
-    11: ("亥", 9, 52, 94, "水木/水", "贵人月，实业波段收官"),
-    12: ("子", 10, 18, 66, "金水/水", "破月防御，极限低吸"),
-}
-
 BIRTHDAY_CACHE_FILE = Path("company_birthdays_cache.json")
 OI_SNAPSHOT_FILE = Path("oi_daily_snapshots.json")
 EARNINGS_CACHE_FILE = Path("earnings_dates_cache.json")
@@ -340,7 +351,7 @@ if "stock_custom_elements" not in st.session_state:
     st.session_state["stock_custom_elements"] = {}
 
 if "energy_num_months" not in st.session_state:
-    st.session_state["energy_num_months"] = 6
+    st.session_state["energy_num_months"] = 12
 
 if "calc_refresh_nonce" not in st.session_state:
     st.session_state["calc_refresh_nonce"] = 0
@@ -1630,7 +1641,6 @@ def _recent_3_trading_days_with_slots(
         em_plus_val = _parse_float_clean(slot_em.get("em_plus"))
         em_minus_val = _parse_float_clean(slot_em.get("em_minus"))
 
-        # 确保过去3个交易日都能显示 Expected Move + 与 Expected Move -
         if (em_plus_val is None or em_minus_val is None) and px_c is not None and px_c > 0:
             daily_em_amt = float(px_c) * (float(annual_vol or 0.35) / np.sqrt(252)) * 1.25
             if em_plus_val is None:
@@ -2435,40 +2445,62 @@ def get_rel(el_str: str, sel: str) -> str:
     return f"个股[属{sel}]:{sel}克{me}求财"
 
 
+def _month_6row_detail(month_num: int, sel: str) -> dict[str, Any]:
+    """
+    按既定 11月～次年10月 格式生成底部第 4 / 5 / 6 行（支持未来月份持续推演）：
+    - 第 4 行（r4）：月令格局（如 土-水/水-木=压月）
+    - 第 5 行（r5）：干支节气（如 立冬水起-水月克火 / 庚戌开库-财库打开）
+    - 第 6 行（r6）：操作节奏（如 冬水克制火系科技股 / 中旬出场下旬封手）
+    """
+    mo = int(month_num)
+    r4_base, r5_base, r6_base, al_flag, _, _ = MONTH_6ROW_SPEC.get(
+        mo,
+        ("土-火/土=顺势月", "节气交接-顺势波段", "分批挂单稳健应对", False),
+    )
+
+    if sel == "火":
+        return {
+            "r4": r4_base,
+            "r5": r5_base,
+            "r6": r6_base,
+            "al": al_flag,
+        }
+
+    gz_y = _effective_ganzhi_year(datetime(2027 if mo <= 11 else 2026, mo, 15))
+    m_gan, m_zhi = _month_ganzhi(gz_y, mo)
+    els = f"{STEM_EL[m_gan]}{BR_EL[m_zhi]}"
+    srel = get_rel(els, sel)
+    r6_sel = r6_base.replace("火系科技股", f"{sel}系标的").replace("科技股", f"{sel}系标的")
+    return {
+        "r4": f"{r4_base} · {srel}",
+        "r5": f"{m_gan}{m_zhi}月-{r5_base.split('-', 1)[-1]}",
+        "r6": r6_sel,
+        "al": al_flag,
+    }
+
+
 def get_lunar(dt: dt_mod.date, sel: str) -> dict[str, Any]:
     y, m, d = dt.year, dt.month, dt.day
     ti, by = 11, y - 1
     for i, (tm, td, _, _, _) in enumerate(TERMS):
         if (m, d) >= (tm, td):
             ti, by = i, (y if m >= 2 else y - 1)
-    tm, td, tn, br, off = TERMS[ti]
+    tm, td, tn, br, _ = TERMS[ti]
     ntm, ntd, _, _, _ = TERMS[(ti + 1) % 12]
     edt = dt_mod.date(y + 1 if ti == 11 else y, ntm, ntd) - dt_mod.timedelta(days=1)
-    stc = STEMS[(((by - 4) % 10 % 5) * 2 + 2 + off) % 10]
+    stc = STEMS[(((by - 4) % 10 % 5) * 2 + 2 + TERMS[ti][4]) % 10]
     gz = f"{stc}{br}月"
-    els = f"{STEM_EL[stc]}{BR_EL[br]}"
-    srel = get_rel(els, sel)
-    al = False
-
-    if stc == "庚" and br in ("申", "子"):
-        tag, act, al = f"⚠️{gz}庚金冲旺", f"{tm:02d}/{td:02d}起冲·{edt.month:02d}/{edt.day:02d}结束", True
-    elif br in ("申", "子"):
-        tag, act, al = f"⚡{gz}金水动荡", f"{tm:02d}/{td:02d}交节·{edt.month:02d}/{edt.day:02d}收尾", True
-    elif br in ("巳", "亥"):
-        tag, act, al = f"🔄{gz}气机交接", f"{tm:02d}/{td:02d}交节·波段留意", True
-    elif br in ("午", "戌"):
-        tag, act = f"🔥{gz}火土聚势", f"{gz}当令·顺势波段"
-    else:
-        tag, act = f"🛡️{gz}平稳", f"{tm:02d}/{td:02d}交节·稳健应对"
+    detail_6 = _month_6row_detail(m, sel)
 
     return {
         "gz": gz,
-        "els": els,
+        "els": f"{STEM_EL[stc]}{BR_EL[br]}",
         "r3": f"{gz}[{tm:02d}/{td:02d}{tn}~{edt.month:02d}/{edt.day:02d}]",
-        "r4": f"{tag}\n({srel})",
-        "tag": tag,
-        "r5": act,
-        "al": al,
+        "r4": detail_6["r4"],
+        "r5": detail_6["r5"],
+        "r6": detail_6["r6"],
+        "tag": detail_6["r5"],
+        "al": detail_6["al"],
     }
 
 
@@ -2657,14 +2689,14 @@ def _build_dual_calendar_aligned_fig(
     tk: str,
     sel: str,
     bym: str,
-    nm: int = 6,
+    nm: int = 12,
     refresh_nonce: int = 0,
 ) -> tuple[plt.Figure | None, dict[str, str]]:
     """
-    整合调整：
-    1) 压缩整体画布高度并收紧中间价格纵轴幅度；
-    2) 底部 5 横的相对位置和间隔保持原样不动；
-    3) 在第 1～4 列上方分别放置“过去1个月”、“本月”、“蓝色线”、“红色线”说明。
+    双历法精准对齐推演图：
+    1) 4 条信息放在前 4 列顶部对应位置；
+    2) 第 1～3 行保持不变，第 4～6 行拆分为 6 横并按确认格式逐月推演（支持超过 6 个月及未来月份滚动）；
+    3) 加大底部 6 横格子与字号，确保完整显示不被裁切。
     """
     _ensure_matplotlib_cjk_font()
 
@@ -2706,11 +2738,12 @@ def _build_dual_calendar_aligned_fig(
             "detail": "请检查网络或切换标的。",
         }
 
-    font_scale = 1.25 * 1.10
+    font_scale = 1.25 * 1.15
     thin_w = "normal"
 
-    fig, ax = plt.subplots(figsize=(18 if nm <= 6 else 24, 7.8), dpi=150)
-    plt.subplots_adjust(bottom=0.39, top=0.88)
+    fig_w = 18 if nm <= 6 else (24 if nm <= 9 else 30)
+    fig, ax = plt.subplots(figsize=(fig_w, 9.6), dpi=150)
+    plt.subplots_adjust(bottom=0.47, top=0.87, left=0.14, right=0.98)
     xmin, xmax = mdates.date2num(bounds[0]["st"]), mdates.date2num(bounds[-1]["nst"])
     ax.set_xlim(xmin, xmax)
 
@@ -2752,8 +2785,8 @@ def _build_dual_calendar_aligned_fig(
         )
 
     ax.set_xticks(suns)
-    ax.set_xticklabels([str(d.day) for d in suns], fontsize=9.5 * font_scale, fontweight=thin_w, color="#212529")
-    ax.tick_params(axis="y", labelsize=9.5 * font_scale)
+    ax.set_xticklabels([str(d.day) for d in suns], fontsize=9.8 * font_scale, fontweight=thin_w, color="#212529")
+    ax.tick_params(axis="y", labelsize=9.8 * font_scale)
     for lbl_y in ax.get_yticklabels():
         lbl_y.set_fontweight(thin_w)
 
@@ -2769,6 +2802,16 @@ def _build_dual_calendar_aligned_fig(
         3: (f"◆ 红色线：{tk}[属{sel}] 独立五行推演线", "#b91c1c", "#fef2f2"),
     }
 
+    row_y = {
+        "r1": -0.045,
+        "r2": -0.105,
+        "r3": -0.175,
+        "r4": -0.245,
+        "r5": -0.320,
+        "r6": -0.395,
+    }
+    bottom_edge_y = -0.435
+
     for ib, b in enumerate(bounds):
         cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
         ld = get_lunar(b["mid"], sel)
@@ -2781,50 +2824,73 @@ def _build_dual_calendar_aligned_fig(
                 transform=ax.get_xaxis_transform(),
                 ha="center",
                 va="bottom",
-                fontsize=8.5 * font_scale,
+                fontsize=8.8 * font_scale,
                 fontweight=thin_w,
                 color=t_col,
-                bbox=dict(boxstyle="round,pad=0.22", fc=t_bg, ec="#cbd5e1", lw=0.8),
+                bbox=dict(boxstyle="round,pad=0.25", fc=t_bg, ec="#cbd5e1", lw=0.8),
                 clip_on=False,
             )
-        ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, -0.36], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
-        ax.text(cx, -0.105, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#1864ab")
-        ax.text(cx, -0.175, ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * font_scale, fontweight=thin_w, color="#5f3dc4")
+        ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, bottom_edge_y], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
+        ax.text(cx, row_y["r2"], b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=9.0 * font_scale, fontweight=thin_w, color="#1864ab")
+        ax.text(cx, row_y["r3"], ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#5f3dc4")
         ax.text(
             cx,
-            -0.255,
+            row_y["r4"],
             ld["r4"],
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="center",
-            fontsize=8.5 * font_scale,
+            fontsize=9.0 * font_scale,
+            fontweight=thin_w,
+            color="#ffffff" if ld["al"] else "#1e293b",
+            bbox=dict(boxstyle="round,pad=0.26", fc="#c92a2a" if ld["al"] else "#e0f2fe", ec="none"),
+        )
+        ax.text(
+            cx,
+            row_y["r5"],
+            ld["r5"],
+            transform=ax.get_xaxis_transform(),
+            ha="center",
+            va="center",
+            fontsize=9.0 * font_scale,
             fontweight=thin_w,
             color="#ffffff" if ld["al"] else "#2b8a3e",
-            bbox=dict(boxstyle="round,pad=0.22", fc="#c92a2a" if ld["al"] else "#ebfbee", ec="none"),
+            bbox=dict(boxstyle="round,pad=0.26", fc="#c92a2a" if ld["al"] else "#ebfbee", ec="none"),
         )
-        ax.text(cx, -0.330, ld["r5"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * font_scale, fontweight=thin_w, color="#343a40")
+        ax.text(
+            cx,
+            row_y["r6"],
+            ld["r6"],
+            transform=ax.get_xaxis_transform(),
+            ha="center",
+            va="center",
+            fontsize=8.9 * font_scale,
+            fontweight=thin_w,
+            color="#343a40",
+        )
 
-    ax.plot([xmax, xmax], [0, -0.36], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
+    ax.plot([xmax, xmax], [0, bottom_edge_y], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
     for yp, txt, col in [
-        (-0.045, "1·新历周日▶", "#212529"),
-        (-0.105, "2·新历起讫▶", "#1864ab"),
-        (-0.175, "3·农历起讫▶", "#6741d9"),
-        (-0.255, "4·突出重点▶", "#c92a2a"),
-        (-0.330, "5·流月时效▶", "#2b8a3e"),
+        (row_y["r1"], "1·新历周日▶", "#212529"),
+        (row_y["r2"], "2·新历起讫▶", "#1864ab"),
+        (row_y["r3"], "3·农历起讫▶", "#6741d9"),
+        (row_y["r4"], "4·月令格局▶", "#0369a1"),
+        (row_y["r5"], "5·干支节气▶", "#c92a2a"),
+        (row_y["r6"], "6·操作节奏▶", "#2b8a3e"),
     ]:
-        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=8.5 * font_scale, fontweight=thin_w, color=col)
-    for yl in [-0.075, -0.140, -0.210, -0.298, -0.360]:
+        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=9.0 * font_scale, fontweight=thin_w, color=col)
+    for yl in [-0.075, -0.140, -0.210, -0.282, -0.358, bottom_edge_y]:
         ax.plot([xmin, xmax], [yl, yl], transform=ax.get_xaxis_transform(), color="#1864ab" if yl == -0.140 else "#adb5bd", lw=1.4 if yl == -0.140 else 0.8, clip_on=False)
 
     ax.grid(True, axis="y", ls="--", alpha=0.45)
 
     cur_li = get_lunar(today, sel)
     trend_info = {
-        "badge": f"🧭 [双历法精准对齐] {tk}[属{sel}] · {cur_li['tag']}",
+        "badge": f"🧭 [双历法精准对齐] {tk}[属{sel}] · {cur_li['r5']}",
         "color": "#f87171" if cur_li["al"] else "#4ade80",
         "bg": "#2a0d14" if cur_li["al"] else "#0b281c",
         "border": "#ef4444" if cur_li["al"] else "#22c55e",
-        "detail": f"最新收盘 ${cp}（5年波幅 ±{vol*100:.1f}%）| 基准月 {bym} · {cur_li['r3']} · {cur_li['r5']}",
+        "detail": f"最新收盘 ${cp}（5年波幅 ±{vol*100:.1f}%）| 基准月 {bym} · {cur_li['r4']} · {cur_li['r6']}",
     }
     return fig, trend_info
 
@@ -3041,7 +3107,7 @@ def render_12m_cycle_block_above_options(
     auto_vol = float(m_safe.get("annual_vol", 0.35) or 0.35)
 
     natal = step1_resolve_individual_stock_fundamentals(symbol, ref_dt=now_dt)
-    num_months = int(st.session_state.get("energy_num_months", 6))
+    num_months = int(st.session_state.get("energy_num_months", 12))
     cur_ym_str = now_dt.strftime("%Y-%m")
 
     fig_4row, tr_info = _build_dual_calendar_aligned_fig(
@@ -3094,9 +3160,9 @@ def render_12m_cycle_block_above_options(
     with top_h2:
         with st.expander("🗓️ 调节月数 · 校准出生日/五行", expanded=False):
             new_months = st.slider(
-                "推演月数（默认6个月）",
+                "推演月数（默认12个月）",
                 min_value=2,
-                max_value=13,
+                max_value=14,
                 value=num_months,
                 step=1,
                 key=f"mo_sld_{symbol}",
@@ -3119,7 +3185,7 @@ def render_12m_cycle_block_above_options(
                 bump_calc_nonce()
                 st.rerun()
             if b_c2.button("恢复默认", key=f"bday_auto_btn_{symbol}", use_container_width=True):
-                st.session_state["energy_num_months"] = 6
+                st.session_state["energy_num_months"] = 12
                 st.session_state["stock_custom_elements"].pop(symbol, None)
                 auto_find_company_birthday(symbol, force_lookup=True)
                 reset_ticker_isolated_store(symbol)
