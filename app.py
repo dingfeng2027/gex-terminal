@@ -2516,6 +2516,37 @@ TERMS = [
 
 GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
 OVERCOMES = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
+SIX_HARMONY_PAIRS = {
+    frozenset({"子", "丑"}), frozenset({"寅", "亥"}), frozenset({"卯", "戌"}),
+    frozenset({"辰", "酉"}), frozenset({"巳", "申"}), frozenset({"午", "未"}),
+}
+SIX_CLASH_PAIRS = {
+    frozenset({"子", "午"}), frozenset({"丑", "未"}), frozenset({"寅", "申"}),
+    frozenset({"卯", "酉"}), frozenset({"辰", "戌"}), frozenset({"巳", "亥"}),
+}
+
+
+def _branch_interaction_edge(natal_branches: tuple[str, ...], month_branch: str, vol: float) -> float:
+    """计算个股本命年/月/日地支与流月地支的合冲生克差异"""
+    if not natal_branches or month_branch not in BR_EL:
+        return 0.0
+    m_el = BR_EL[month_branch]
+    score = 0.0
+    for idx_b, nb in enumerate(natal_branches):
+        if nb not in BR_EL:
+            continue
+        w = 1.0 if idx_b == 2 else 0.55  # 日支权重最高，年/月支次之
+        pair = frozenset({nb, month_branch})
+        if pair in SIX_HARMONY_PAIRS:
+            score += 0.14 * w
+        elif pair in SIX_CLASH_PAIRS:
+            score -= 0.16 * w
+        n_el = BR_EL[nb]
+        if GENERATES.get(m_el) == n_el:
+            score += 0.07 * w
+        elif OVERCOMES.get(m_el) == n_el:
+            score -= 0.08 * w
+    return float(np.clip(score, -0.22, 0.22)) * float(vol)
 
 
 def _term_dt_exact(year: int, tm: int, td: int, hm: tuple[int, int] = (12, 0)) -> datetime:
@@ -2630,6 +2661,7 @@ def get_lunar(dt: dt_mod.date, sel: str) -> dict[str, Any]:
     return {
         "gz": gz,
         "els": f"{STEM_EL[stc]}{BR_EL[br]}",
+        "branch": br,
         "r3": f"{gz}[{tm:02d}/{td:02d}{tn}~{edt.month:02d}/{edt.day:02d}]",
         "r4": detail_6["r4"],
         "r5": detail_6["r5"],
@@ -2640,26 +2672,41 @@ def get_lunar(dt: dt_mod.date, sel: str) -> dict[str, Any]:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.date, refresh_nonce: int = 0):
+def get_series(
+    tk: str,
+    sel: str,
+    suns: tuple[dt_mod.date, ...],
+    today: dt_mod.date,
+    refresh_nonce: int = 0,
+    natal_branches: tuple[str, ...] = (),
+    rsi_val: float = 50.0,
+):
     _ = refresh_nonce
+    dir_rules = {
+        "火": {"火": 0.14, "土": 0.08, "木": 0.18, "金": -0.10, "水": -0.22},
+        "水": {"水": 0.14, "金": 0.18, "木": 0.06, "土": -0.16, "火": -0.12},
+        "金": {"金": 0.12, "土": 0.18, "水": 0.05, "火": -0.20, "木": -0.08},
+        "木": {"木": 0.14, "水": 0.18, "火": 0.06, "金": -0.22, "土": -0.08},
+        "土": {"土": 0.12, "火": 0.18, "金": 0.06, "木": -0.20, "水": -0.08},
+    }
+    rsi_bias = float(np.clip((50.0 - float(rsi_val)) / 500.0, -0.04, 0.04))
+
     if HAS_YF:
         try:
             hist = yf.Ticker(tk).history(period="5y")["Close"]
             if hist is not None and not hist.empty:
                 hist.index = hist.index.tz_localize(None)
                 cp = round(float(hist.iloc[-1]), 2)
-                mret = hist.resample("ME").last().pct_change().dropna()
-                smap = mret.groupby(mret.index.month).mean().to_dict()
+                m_end = hist.resample("ME").last().pct_change().dropna()
+                smap = m_end.groupby(m_end.index.month).mean().to_dict()
+                win_rate_map = m_end.groupby(m_end.index.month).apply(
+                    lambda s: float((s > 0).mean() - 0.5) * 0.035
+                ).to_dict()
+
                 vol = round(float(np.log(hist / hist.shift(1)).dropna().tail(252).std() * np.sqrt(252)), 4)
                 if not np.isfinite(vol) or vol <= 0:
                     vol = 0.35
-                dir_rules = {
-                    "火": {"火": 0.14, "土": 0.08, "木": 0.18, "金": -0.10, "水": -0.22},
-                    "水": {"水": 0.14, "金": 0.18, "木": 0.06, "土": -0.16, "火": -0.12},
-                    "金": {"金": 0.12, "土": 0.18, "水": 0.05, "火": -0.20, "木": -0.08},
-                    "木": {"木": 0.14, "水": 0.18, "火": 0.06, "金": -0.22, "土": -0.08},
-                    "土": {"土": 0.12, "火": 0.18, "金": 0.06, "木": -0.20, "水": -0.08},
-                }
+
                 prices, flags, sp = [], [], cp
                 cum_momentum = 0.0
                 max_band = vol * 1.15
@@ -2676,13 +2723,17 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
                         cum_momentum = 0.0
                     else:
                         wr = float(smap.get(dt_s.month, 0.005)) / 4.0
+                        win_edge = float(win_rate_map.get(dt_s.month, 0.0)) / 4.0
                         branch_el = li["els"][1]
                         elem_edge = float(dir_rules[sel][branch_el]) * float(vol)
+                        natal_edge = _branch_interaction_edge(natal_branches, li.get("branch", ""), float(vol))
                         if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
                             elem_edge -= 0.18 * float(vol)
+
                         reversion_pull = -0.085 * cum_momentum
-                        weekly_delta = (wr * 0.3 + elem_edge) + reversion_pull
+                        weekly_delta = (wr * 0.85 + win_edge + elem_edge + natal_edge + rsi_bias) + reversion_pull
                         cum_momentum += weekly_delta
+
                         bounded_pct = max_band * np.tanh(cum_momentum / max_band)
                         sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
                         prices.append(sp)
@@ -2694,13 +2745,6 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
     fb = FALLBACK_DATA.get(tk, {"price": 150.0})
     cp = float(fb.get("price", 150.0))
     vol = 0.35
-    dir_rules = {
-        "火": {"火": 0.14, "土": 0.08, "木": 0.18, "金": -0.10, "水": -0.22},
-        "水": {"水": 0.14, "金": 0.18, "木": 0.06, "土": -0.16, "火": -0.12},
-        "金": {"金": 0.12, "土": 0.18, "水": 0.05, "火": -0.20, "木": -0.08},
-        "木": {"木": 0.14, "水": 0.18, "火": 0.06, "金": -0.22, "土": -0.08},
-        "土": {"土": 0.12, "火": 0.18, "金": 0.06, "木": -0.20, "水": -0.08},
-    }
     prices, flags, sp = [], [], cp
     cum_momentum = 0.0
     max_band = vol * 1.15
@@ -2715,10 +2759,11 @@ def get_series(tk: str, sel: str, suns: tuple[dt_mod.date, ...], today: dt_mod.d
         else:
             branch_el = li["els"][1]
             elem_edge = float(dir_rules[sel][branch_el]) * vol
+            natal_edge = _branch_interaction_edge(natal_branches, li.get("branch", ""), vol)
             if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
                 elem_edge -= 0.18 * vol
             reversion_pull = -0.085 * cum_momentum
-            weekly_delta = (0.0015 + elem_edge) + reversion_pull
+            weekly_delta = (0.002 + elem_edge + natal_edge + rsi_bias) + reversion_pull
             cum_momentum += weekly_delta
             bounded_pct = max_band * np.tanh(cum_momentum / max_band)
             sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
@@ -2820,6 +2865,7 @@ def step1_resolve_individual_stock_fundamentals(
         "birthday_source": b_src,
         "birth_year_ganzhi": f"{b_y_gan}{b_y_zhi}",
         "birth_month_ganzhi": f"{b_m_gan}{b_m_zhi}",
+        "natal_branches": (b_y_zhi, b_m_zhi, d_zhi),
         "gan": d_gan,
         "zhi": d_zhi,
         "ganzhi": f"{d_gan}{d_zhi}",
@@ -3023,6 +3069,8 @@ def _build_dual_calendar_aligned_figs(
     bym: str,
     nm: int = 12,
     refresh_nonce: int = 0,
+    natal_branches: tuple[str, ...] = (),
+    rsi_val: float = 50.0,
 ) -> tuple[list[plt.Figure], dict[str, str]]:
     _ensure_matplotlib_cjk_font()
 
@@ -3055,7 +3103,15 @@ def _build_dual_calendar_aligned_figs(
         if cm == 1:
             cy += 1
 
-    prices, flags, cp, vol = get_series(tk, sel, tuple(suns), today, refresh_nonce=refresh_nonce)
+    prices, flags, cp, vol = get_series(
+        tk,
+        sel,
+        tuple(suns),
+        today,
+        refresh_nonce=refresh_nonce,
+        natal_branches=natal_branches,
+        rsi_val=rsi_val,
+    )
     if prices is None or not suns:
         return [], {
             "badge": f"⚠️ [双历法推演] {tk}[属{sel}] 暂未取得行情数据",
@@ -3312,6 +3368,7 @@ def render_12m_cycle_block_above_options(
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     m_safe = m_data or {}
     auto_vol = float(m_safe.get("annual_vol", 0.35) or 0.35)
+    rsi_val = float(m_safe.get("rsi", 50.0) or 50.0)
 
     natal = step1_resolve_individual_stock_fundamentals(symbol, ref_dt=now_dt)
     num_months = int(st.session_state.get("energy_num_months", 12))
@@ -3323,6 +3380,8 @@ def render_12m_cycle_block_above_options(
         bym=cur_ym_str,
         nm=num_months,
         refresh_nonce=nonce,
+        natal_branches=natal.get("natal_branches", ()),
+        rsi_val=rsi_val,
     )
 
     cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(symbol, spot_price, n_future_exp=4, annual_vol=auto_vol)
@@ -3358,8 +3417,8 @@ def render_12m_cycle_block_above_options(
     top_h1.markdown(
         f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 双历法精准对齐推演 ({natal['namespace']}) · 显示 {num_months} 个月（上下双图各6个月）</div>"
         f"<div style='font-size:17px; line-height:1.4; color:#cbd5e1; font-weight:400;'>"
-        f"① 个股五行建档: <span style='font-weight:500;'>{natal['birthday_mode']} · 日柱 {natal['ganzhi']} · {natal['wuxing_positioning']}</span><br>"
-        f"② 独立五行推演引擎: <span style='font-weight:500;'>5年历史季节与波幅 + 个股五行生克方向</span> | 现价 <span style='font-weight:600;'>${spot_price:.2f}</span> / 自动年化波幅 <span style='font-weight:600;'>±{auto_vol*100:.1f}%</span>"
+        f"① 个股五行建档: <span style='font-weight:500;'>{natal['birthday_mode']} · 年月日柱 {natal['birth_year_ganzhi']}/{natal['birth_month_ganzhi']}/{natal['ganzhi']} · {natal['wuxing_positioning']}</span><br>"
+        f"② 独立五行推演引擎: <span style='font-weight:500;'>5年季节与胜率 + 本命合冲生克 + RSI({rsi_val:.1f})修正</span> | 现价 <span style='font-weight:600;'>${spot_price:.2f}</span> / 自动年化波幅 <span style='font-weight:600;'>±{auto_vol*100:.1f}%</span>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -3835,36 +3894,39 @@ elif st.session_state.page == "Options Intelligence":
                 scored = sorted(
                     band_strikes,
                     key=lambda k: int(cf.loc[k].get("openInterest", 0)) + int(pf.loc[k].get("openInterest", 0)),
-                    reverse=True
-                )
-                strikes = sorted(scored[:45])
+                    reverse=True,
+                )[:45]
+                strikes = sorted(scored)
             else:
                 strikes = band_strikes
 
-        s_rows = []
-        for k in strikes:
-            cr = cf.loc[k]
-            pr = pf.loc[k]
-            s_rows.append({
-                "CALL OI": f"{int(cr.get('openInterest', 0)):,}",
-                "CALL 权利金": f"${float(cr.get('lastPrice', 0.0)):.2f}",
-                "STRIKE 行权价": f"${float(k):.2f}",
-                "PUT 权利金": f"${float(pr.get('lastPrice', 0.0)):.2f}",
-                "PUT OI": f"{int(pr.get('openInterest', 0)):,}"
-            })
-        if s_rows:
-            dfs = pd.DataFrame(s_rows)
-            st.markdown("""
-            <style>
-                table.table-dark-ui { width: 100%; background-color: #ffffff !important; color: #0f172a !important; border-collapse: collapse; font-family: sans-serif; border-radius: 6px; overflow: hidden; }
-                table.table-dark-ui th { background-color: #f1f5f9 !important; color: #0f172a !important; font-weight: 700; padding: 11px 14px; border-bottom: 2px solid #2563eb; text-align: center; font-size: 21px; }
-                table.table-dark-ui td { background-color: #ffffff !important; color: #0f172a !important; padding: 10px 14px; border-bottom: 1px solid #cbd5e1; font-size: 21px; font-weight: 600; text-align: center; }
-                table.table-dark-ui tr:hover td { background-color: #f8fafc !important; }
-            </style>
-            """, unsafe_allow_html=True)
-            st.markdown(dfs.to_html(index=False, classes="table-dark-ui"), unsafe_allow_html=True)
+        if strikes:
+            drows = []
+            for k in strikes:
+                c_oi = int(cf.loc[k].get("openInterest", 0))
+                p_oi = int(pf.loc[k].get("openInterest", 0))
+                c_lp = float(cf.loc[k].get("lastPrice", 0.0))
+                p_lp = float(pf.loc[k].get("lastPrice", 0.0))
+                c_vol_k = int(cf.loc[k].get("volume", 0))
+                p_vol_k = int(pf.loc[k].get("volume", 0))
+                drows.append({
+                    "Call OI": c_oi,
+                    "Call Vol": c_vol_k,
+                    "Call Last": c_lp,
+                    "Strike": k,
+                    "Put Last": p_lp,
+                    "Put Vol": p_vol_k,
+                    "Put OI": p_oi,
+                })
+            df_t = pd.DataFrame(drows)
+            st.dataframe(
+                df_t.style.format({"Call Last": "{:.2f}", "Put Last": "{:.2f}", "Strike": "{:.2f}", "Call OI": "{:,}", "Put OI": "{:,}", "Call Vol": "{:,}", "Put Vol": "{:,}"}),
+                use_container_width=True,
+                height=520,
+                hide_index=True,
+            )
         else:
-            st.info("期权库当前未返回匹配行权价明细，未使用预设模拟价格。")
+            st.info("该到期日暂无有效行权价明细。")
     else:
-        st.info("当前暂未返回真实期权链数据（未启用任何预设模拟价格）。")
+        st.info(f"当前 {sym} 暂未获取到实时期权链行权价明细，点击上方 MANUAL REFRESH 或稍后自动同步。")
     st.markdown("</div>", unsafe_allow_html=True)
