@@ -222,7 +222,6 @@ PRESET_STOCK_BIRTHDAYS = {
     "EQQQ.L": "2002-12-03",
 }
 
-# 按用户确认的逐月模板配置（第4行格局、第5行干支节气、第6行操作节奏）
 MONTH_6ROW_SPEC = {
     11: ("土-水/水-木=压月", "立冬水起-水月克火", "冬水克制火系科技股", True, 58, 90),
     12: ("水-水-土=破月", "天克地冲-极限防御", "等待极限低点进场", True, 18, 66),
@@ -1594,6 +1593,24 @@ def _fmt_exp_diff_badge(diff_val: int | None) -> str:
     return "<span style='color:#475569; font-weight:600; font-size:15px;'>(+0)</span>"
 
 
+def _parse_stored_3tuple_list(raw_list: Any) -> list[tuple[float, int, int | None]]:
+    if not isinstance(raw_list, list):
+        return []
+    parsed: list[tuple[float, int, int | None]] = []
+    for item in raw_list:
+        if isinstance(item, (list, tuple)) and len(item) >= 2:
+            k_v = _parse_float_clean(item[0])
+            oi_raw = _parse_float_clean(item[1])
+            if k_v is not None and oi_raw is not None:
+                d_v: int | None = None
+                if len(item) >= 3 and item[2] is not None:
+                    d_num = _parse_float_clean(item[2])
+                    if d_num is not None:
+                        d_v = int(d_num)
+                parsed.append((float(k_v), int(oi_raw), d_v))
+    return parsed
+
+
 def _recent_3_trading_days_with_slots(
     symbol: str,
     spot: float,
@@ -1657,6 +1674,12 @@ def _recent_3_trading_days_with_slots(
         cw_val = _parse_float_clean(eod_rec.get("call_wall"))
         pw_val = _parse_float_clean(eod_rec.get("put_wall"))
         mp_val = _parse_float_clean(eod_rec.get("max_pain"))
+        c_top_hist = _parse_stored_3tuple_list(eod_rec.get("c_top"))
+        p_bot_hist = _parse_stored_3tuple_list(eod_rec.get("p_bot"))
+
+        has_past_wall_data = bool(
+            (cw_val is not None) or (pw_val is not None) or c_top_hist or p_bot_hist
+        )
 
         day_em_rec = em_hist.get(d_key, {}) if isinstance(em_hist.get(d_key), dict) else {}
         slot_em = day_em_rec.get(d_key, {}) if isinstance(day_em_rec.get(d_key), dict) else {}
@@ -1685,15 +1708,16 @@ def _recent_3_trading_days_with_slots(
             "date": dt_p,
             "date_str": dt_p.strftime("%d/%m"),
             "exp_label": f"前3日·{wd_cn}" + (" · 📊财报" if is_er else ""),
-            "call_wall_px_label": hl_label,
-            "put_wall_px_label": f"PW {pw_val:g}" if pw_val is not None else "—",
+            "call_wall_px_label": f"CW {cw_val:g}" if cw_val is not None else "CW —",
+            "put_wall_px_label": f"PW {pw_val:g}" if pw_val is not None else "PW —",
+            "hist_hl_label": hl_label,
             "is_nearest": False,
             "is_today": False,
             "is_earnings": is_er,
             "delta": (dt_p.date() - today_date).days,
-            "has_chain": False,
-            "c_top": [],
-            "p_bot": [],
+            "has_chain": has_past_wall_data,
+            "c_top": c_top_hist,
+            "p_bot": p_bot_hist,
             "call_wall": cw_val,
             "max_pain": mp_val,
             "spot": px_c,
@@ -1804,6 +1828,8 @@ def pull_and_filter_3d_1d_4exp(
             "call_wall": t_cw,
             "put_wall": t_pw,
             "max_pain": t_mp,
+            "c_top": [[float(x[0]), int(x[1]), x[2]] for x in t_c_top_diff],
+            "p_bot": [[float(x[0]), int(x[1]), x[2]] for x in t_p_bot_diff],
         }
         _save_oi_snapshots(snaps)
     else:
@@ -2357,9 +2383,9 @@ def build_above_expiration_3d_1d_4exp_html(symbol: str, spot: float, annual_vol:
         else f"📊 {symbol} 财报日：暂无公开日历（ETF或未披露）"
     )
     info_note = (
-        f"前3列：过去3个交易日；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
+        f"前3列：过去3个交易日（有快照则显示CW/PW，无则留空）；第4列：今天（黄色高亮）；后4列：未来4期权到期日（前日对比:{prev_date_str}）"
         if prev_date_str
-        else "前3列：过去3个交易日；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
+        else "前3列：过去3个交易日（有快照则显示CW/PW，无则留空）；第4列：今天（黄色高亮）；后4列：未来4期权到期日"
     )
     return _render_matrix_style_html(
         symbol=symbol,
@@ -2468,12 +2494,6 @@ def get_rel(el_str: str, sel: str) -> str:
 
 
 def _month_6row_detail(month_num: int, sel: str) -> dict[str, Any]:
-    """
-    按既定 11月～次年10月 格式生成底部第 4 / 5 / 6 行（支持未来月份持续推演）：
-    - 第 4 行（r4）：月令格局（如 土-水/水-木=压月）
-    - 第 5 行（r5）：干支节气（如 立冬水起-水月克火 / 庚戌开库-财库打开）
-    - 第 6 行（r6）：操作节奏（如 冬水克制火系科技股 / 中旬出场下旬封手）
-    """
     mo = int(month_num)
     r4_base, r5_base, r6_base, al_flag, _, _ = MONTH_6ROW_SPEC.get(
         mo,
@@ -2719,7 +2739,6 @@ def _render_single_dual_calendar_panel(
     y_bounds: tuple[float, float],
     show_top_tags: bool,
 ) -> plt.Figure | None:
-    """按固定格式渲染单个 6 个月面板（第 1 栏过去 1 个月，第 2 栏本月，后续依次顺延）"""
     if not panel_bounds:
         return None
 
@@ -2894,11 +2913,6 @@ def _build_dual_calendar_aligned_figs(
     nm: int = 12,
     refresh_nonce: int = 0,
 ) -> tuple[list[plt.Figure], dict[str, str]]:
-    """
-    拆分为上下两张图（每张 6 个月，总计 12 个月）：
-    - 第 1 栏固定为过去 1 个月，第 2 栏固定为本月，后续月份依次顺延；
-    - 上半图为前 6 个月，下半图为后 6 个月。
-    """
     _ensure_matplotlib_cjk_font()
 
     y, m = map(int, bym.split("-"))
