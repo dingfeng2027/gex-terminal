@@ -2707,94 +2707,74 @@ def step1_resolve_individual_stock_fundamentals(
     return profile
 
 
-def _build_dual_calendar_aligned_fig(
+def _render_single_dual_calendar_panel(
     tk: str,
     sel: str,
     bym: str,
-    nm: int = 12,
-    refresh_nonce: int = 0,
-) -> tuple[plt.Figure | None, dict[str, str]]:
-    """
-    双历法精准对齐推演图：
-    1) 4 条信息放在前 4 列顶部对应位置；
-    2) 第 1～3 行保持不变，第 4～6 行拆分为 6 横并按确认格式逐月推演（支持超过 6 个月及未来月份滚动）；
-    3) 加大底部 6 横格子与字号，确保完整显示不被裁切。
-    """
-    _ensure_matplotlib_cjk_font()
+    panel_bounds: list[dict[str, Any]],
+    panel_start_idx: int,
+    all_suns: list[dt_mod.date],
+    all_prices: list[float],
+    all_flags: list[bool],
+    y_bounds: tuple[float, float],
+    show_top_tags: bool,
+) -> plt.Figure | None:
+    """按固定格式渲染单个 6 个月面板（第 1 栏过去 1 个月，第 2 栏本月，后续依次顺延）"""
+    if not panel_bounds:
+        return None
 
-    y, m = map(int, bym.split("-"))
-    py, pm = (y, m - 1) if m > 1 else (y - 1, 12)
-    today = dt_mod.date.today()
+    p_start_dt = panel_bounds[0]["st"]
+    p_end_dt = panel_bounds[-1]["nst"]
 
-    bounds, suns = [], []
-    cy, cm = py, pm
-    for _ in range(nm):
-        ms = dt_mod.date(cy, cm, 1)
-        ld = calendar.monthrange(cy, cm)[1]
-        me = dt_mod.date(cy, cm, ld)
-        nms = me + dt_mod.timedelta(days=1)
-        ym_s = f"{cy:04d}-{cm:02d}"
-        bounds.append({
-            "ym": ym_s,
-            "st": ms,
-            "nst": nms,
-            "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{cm:02d}/{ld:02d})",
-            "mid": dt_mod.date(cy, cm, 15),
-        })
-        cur = ms
-        while cur <= me:
-            if cur.weekday() == 6:
-                suns.append(cur)
-            cur += dt_mod.timedelta(days=1)
-        cm = 1 if cm == 12 else cm + 1
-        if cm == 1:
-            cy += 1
+    sub_items = [
+        (d_s, p_v, f_v)
+        for d_s, p_v, f_v in zip(all_suns, all_prices, all_flags)
+        if p_start_dt <= d_s < p_end_dt
+    ]
+    if not sub_items:
+        return None
 
-    prices, flags, cp, vol = get_series(tk, sel, tuple(suns), today, refresh_nonce=refresh_nonce)
-    if prices is None or not suns:
-        return None, {
-            "badge": f"⚠️ [双历法推演] {tk}[属{sel}] 暂未取得行情数据",
-            "color": "#facc15",
-            "bg": "#28210a",
-            "border": "#eab308",
-            "detail": "请检查网络或切换标的。",
-        }
+    sub_suns = [x[0] for x in sub_items]
+    sub_prices = [x[1] for x in sub_items]
+    sub_flags = [x[2] for x in sub_items]
 
     font_scale = 1.25 * 1.15
     thin_w = "normal"
 
-    fig_w = 18 if nm <= 6 else (24 if nm <= 9 else 30)
-    fig, ax = plt.subplots(figsize=(fig_w, 9.6), dpi=150)
-    plt.subplots_adjust(bottom=0.47, top=0.87, left=0.14, right=0.98)
-    xmin, xmax = mdates.date2num(bounds[0]["st"]), mdates.date2num(bounds[-1]["nst"])
+    fig, ax = plt.subplots(figsize=(20, 9.6), dpi=150)
+    top_pad = 0.87 if show_top_tags else 0.92
+    plt.subplots_adjust(bottom=0.47, top=top_pad, left=0.14, right=0.98)
+
+    xmin, xmax = mdates.date2num(p_start_dt), mdates.date2num(p_end_dt)
     ax.set_xlim(xmin, xmax)
 
-    for ib, b in enumerate(bounds):
-        if ib == 0:
+    for loc_i, b in enumerate(panel_bounds):
+        glob_i = panel_start_idx + loc_i
+        if glob_i == 0:
             ax.axvspan(b["st"], b["nst"], color="#e9ecef", alpha=0.65)
         elif b["ym"] == bym:
             ax.axvspan(b["st"], b["nst"], color="#fff3b0", alpha=0.88)
         ax.axvline(b["st"], color="#212529", lw=1.5, alpha=0.85, zorder=4)
-    ax.axvline(bounds[-1]["nst"], color="#212529", lw=1.5, alpha=0.85, zorder=4)
+    ax.axvline(p_end_dt, color="#212529", lw=1.5, alpha=0.85, zorder=4)
 
-    cd = bounds[0]["st"]
-    while cd < bounds[-1]["nst"]:
+    cd = p_start_dt
+    while cd < p_end_dt:
         for tm, td, _, _, _ in TERMS:
             if (cd.month, cd.day) == (tm, td):
                 ax.axvline(cd, color="#e03131", ls="--", lw=1.2, alpha=0.8, zorder=3)
         cd += dt_mod.timedelta(days=1)
 
-    acts = [suns[i] for i, f in enumerate(flags) if f]
-    actp = [prices[i] for i, f in enumerate(flags) if f]
-    futs = ([acts[-1]] if acts else []) + [suns[i] for i, f in enumerate(flags) if not f]
-    futp = [prices[suns.index(d)] for d in futs]
+    acts = [sub_suns[i] for i, f in enumerate(sub_flags) if f]
+    actp = [sub_prices[i] for i, f in enumerate(sub_flags) if f]
+    futs = ([acts[-1]] if acts else []) + [sub_suns[i] for i, f in enumerate(sub_flags) if not f]
+    futp = [sub_prices[sub_suns.index(d)] for d in futs]
 
     if acts:
         ax.plot(acts, actp, color="#1864ab", lw=2.8, marker="o", ms=7.0, zorder=5)
     if len(futs) > 1:
         ax.plot(futs, futp, color="#d62728", lw=2.6, ls="--", marker="D", ms=6.0, zorder=5)
 
-    for dt_s, p_v, f_v in zip(suns, prices, flags):
+    for dt_s, p_v, f_v in zip(sub_suns, sub_prices, sub_flags):
         ax.annotate(
             f"${p_v}",
             (dt_s, p_v),
@@ -2806,19 +2786,17 @@ def _build_dual_calendar_aligned_fig(
             color="#1864ab" if f_v else "#b30000",
         )
 
-    ax.set_xticks(suns)
-    ax.set_xticklabels([str(d.day) for d in suns], fontsize=9.8 * font_scale, fontweight=thin_w, color="#212529")
+    ax.set_xticks(sub_suns)
+    ax.set_xticklabels([str(d.day) for d in sub_suns], fontsize=9.8 * font_scale, fontweight=thin_w, color="#212529")
     ax.tick_params(axis="y", labelsize=9.8 * font_scale)
     for lbl_y in ax.get_yticklabels():
         lbl_y.set_fontweight(thin_w)
 
-    p_min, p_max = min(prices), max(prices)
-    p_span = max(p_max - p_min, p_max * 0.05)
-    ax.set_ylim(p_min - p_span * 0.095, p_max + p_span * 0.16)
+    ax.set_ylim(y_bounds[0], y_bounds[1])
     ax.set_ylabel(f"{tk} 股价 ($ USD)", fontsize=11 * font_scale, fontweight=thin_w)
 
     top_col_tags = {
-        0: (f"▪ 过去1个月 ({bounds[0]['ym']})", "#334155", "#f1f5f9"),
+        0: (f"▪ 过去1个月 ({panel_bounds[0]['ym']})", "#334155", "#f1f5f9"),
         1: (f"★ 本月 ({bym})", "#854d0e", "#fef9c3"),
         2: (f"● 蓝色线：{tk} 真实历史收盘线", "#1864ab", "#eff6ff"),
         3: (f"◆ 红色线：{tk}[属{sel}] 独立五行推演线", "#b91c1c", "#fef2f2"),
@@ -2834,11 +2812,12 @@ def _build_dual_calendar_aligned_fig(
     }
     bottom_edge_y = -0.435
 
-    for ib, b in enumerate(bounds):
+    for loc_i, b in enumerate(panel_bounds):
+        glob_i = panel_start_idx + loc_i
         cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
         ld = get_lunar(b["mid"], sel)
-        if ib in top_col_tags:
-            t_txt, t_col, t_bg = top_col_tags[ib]
+        if show_top_tags and glob_i in top_col_tags:
+            t_txt, t_col, t_bg = top_col_tags[glob_i]
             ax.text(
                 cx,
                 1.03,
@@ -2905,6 +2884,87 @@ def _build_dual_calendar_aligned_fig(
         ax.plot([xmin, xmax], [yl, yl], transform=ax.get_xaxis_transform(), color="#1864ab" if yl == -0.140 else "#adb5bd", lw=1.4 if yl == -0.140 else 0.8, clip_on=False)
 
     ax.grid(True, axis="y", ls="--", alpha=0.45)
+    return fig
+
+
+def _build_dual_calendar_aligned_figs(
+    tk: str,
+    sel: str,
+    bym: str,
+    nm: int = 12,
+    refresh_nonce: int = 0,
+) -> tuple[list[plt.Figure], dict[str, str]]:
+    """
+    拆分为上下两张图（每张 6 个月，总计 12 个月）：
+    - 第 1 栏固定为过去 1 个月，第 2 栏固定为本月，后续月份依次顺延；
+    - 上半图为前 6 个月，下半图为后 6 个月。
+    """
+    _ensure_matplotlib_cjk_font()
+
+    y, m = map(int, bym.split("-"))
+    py, pm = (y, m - 1) if m > 1 else (y - 1, 12)
+    today = dt_mod.date.today()
+
+    total_m = max(1, int(nm))
+    bounds, suns = [], []
+    cy, cm = py, pm
+    for _ in range(total_m):
+        ms = dt_mod.date(cy, cm, 1)
+        ld = calendar.monthrange(cy, cm)[1]
+        me = dt_mod.date(cy, cm, ld)
+        nms = me + dt_mod.timedelta(days=1)
+        ym_s = f"{cy:04d}-{cm:02d}"
+        bounds.append({
+            "ym": ym_s,
+            "st": ms,
+            "nst": nms,
+            "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{cm:02d}/{ld:02d})",
+            "mid": dt_mod.date(cy, cm, 15),
+        })
+        cur = ms
+        while cur <= me:
+            if cur.weekday() == 6:
+                suns.append(cur)
+            cur += dt_mod.timedelta(days=1)
+        cm = 1 if cm == 12 else cm + 1
+        if cm == 1:
+            cy += 1
+
+    prices, flags, cp, vol = get_series(tk, sel, tuple(suns), today, refresh_nonce=refresh_nonce)
+    if prices is None or not suns:
+        return [], {
+            "badge": f"⚠️ [双历法推演] {tk}[属{sel}] 暂未取得行情数据",
+            "color": "#facc15",
+            "bg": "#28210a",
+            "border": "#eab308",
+            "detail": "请检查网络或切换标的。",
+        }
+
+    p_min, p_max = min(prices), max(prices)
+    p_span = max(p_max - p_min, p_max * 0.05)
+    y_bounds = (p_min - p_span * 0.095, p_max + p_span * 0.16)
+
+    split_at = min(6, len(bounds))
+    chunks = [(0, bounds[:split_at], True)]
+    if len(bounds) > split_at:
+        chunks.append((split_at, bounds[split_at:], False))
+
+    figs: list[plt.Figure] = []
+    for start_idx, b_chunk, show_tags in chunks:
+        f_one = _render_single_dual_calendar_panel(
+            tk=tk,
+            sel=sel,
+            bym=bym,
+            panel_bounds=b_chunk,
+            panel_start_idx=start_idx,
+            all_suns=suns,
+            all_prices=prices,
+            all_flags=flags,
+            y_bounds=y_bounds,
+            show_top_tags=show_tags,
+        )
+        if f_one is not None:
+            figs.append(f_one)
 
     cur_li = get_lunar(today, sel)
     trend_info = {
@@ -2914,7 +2974,7 @@ def _build_dual_calendar_aligned_fig(
         "border": "#ef4444" if cur_li["al"] else "#22c55e",
         "detail": f"最新收盘 ${cp}（5年波幅 ±{vol*100:.1f}%）| 基准月 {bym} · {cur_li['r4']} · {cur_li['r6']}",
     }
-    return fig, trend_info
+    return figs, trend_info
 
 
 def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float) -> go.Figure:
@@ -3132,7 +3192,7 @@ def render_12m_cycle_block_above_options(
     num_months = int(st.session_state.get("energy_num_months", 12))
     cur_ym_str = now_dt.strftime("%Y-%m")
 
-    fig_4row, tr_info = _build_dual_calendar_aligned_fig(
+    figs_4row, tr_info = _build_dual_calendar_aligned_figs(
         tk=natal["symbol"],
         sel=natal["element"],
         bym=cur_ym_str,
@@ -3171,7 +3231,7 @@ def render_12m_cycle_block_above_options(
 
     top_h1, top_h2 = st.columns([4.2, 2.2])
     top_h1.markdown(
-        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 双历法精准对齐推演 ({natal['namespace']}) · 显示 {num_months} 个月</div>"
+        f"<div class='card-header' style='margin-bottom:3px;'>🧭 {symbol} 双历法精准对齐推演 ({natal['namespace']}) · 显示 {num_months} 个月（上下双图各6个月）</div>"
         f"<div style='font-size:17px; line-height:1.4; color:#cbd5e1; font-weight:400;'>"
         f"① 个股五行建档: <span style='font-weight:500;'>{natal['birthday_mode']} · 日柱 {natal['ganzhi']} · {natal['wuxing_positioning']}</span><br>"
         f"② 独立五行推演引擎: <span style='font-weight:500;'>5年历史季节与波幅 + 个股五行生克方向</span> | 现价 <span style='font-weight:600;'>${spot_price:.2f}</span> / 自动年化波幅 <span style='font-weight:600;'>±{auto_vol*100:.1f}%</span>"
@@ -3214,9 +3274,9 @@ def render_12m_cycle_block_above_options(
                 bump_calc_nonce()
                 st.rerun()
 
-    if fig_4row is not None:
-        st.pyplot(fig_4row, use_container_width=True)
-        plt.close(fig_4row)
+    for f_panel in figs_4row:
+        st.pyplot(f_panel, use_container_width=True)
+        plt.close(f_panel)
 
     fig_12m = _build_12m_holiday_cycle_fig(symbol=symbol, stock_elem=natal["element"], spot_price=spot_price)
     st.plotly_chart(fig_12m, use_container_width=True)
