@@ -239,12 +239,34 @@ MONTH_6ROW_SPEC = {
 }
 
 MONTH_CFG = {
-    mo: ("丑" if mo == 1 else ("寅" if mo == 2 else ("卯" if mo == 3 else ("辰" if mo == 4 else ("巳" if mo == 5 else ("午" if mo == 6 else ("未" if mo == 7 else ("申" if mo == 8 else ("酉" if mo == 9 else ("戌" if mo == 10 else ("亥" if mo == 11 else "子"))))))))))),
-         (mo + 10) % 12,
-         MONTH_6ROW_SPEC[mo][4],
-         MONTH_6ROW_SPEC[mo][5],
-         MONTH_6ROW_SPEC[mo][0],
-         f"{MONTH_6ROW_SPEC[mo][1]} · {MONTH_6ROW_SPEC[mo][2]}")
+    mo: (
+        "丑" if mo == 1 else (
+            "寅" if mo == 2 else (
+                "卯" if mo == 3 else (
+                    "辰" if mo == 4 else (
+                        "巳" if mo == 5 else (
+                            "午" if mo == 6 else (
+                                "未" if mo == 7 else (
+                                    "申" if mo == 8 else (
+                                        "酉" if mo == 9 else (
+                                            "戌" if mo == 10 else (
+                                                "亥" if mo == 11 else "子"
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ),
+        (mo + 10) % 12,
+        MONTH_6ROW_SPEC[mo][4],
+        MONTH_6ROW_SPEC[mo][5],
+        MONTH_6ROW_SPEC[mo][0],
+        f"{MONTH_6ROW_SPEC[mo][1]} · {MONTH_6ROW_SPEC[mo][2]}",
+    )
     for mo in range(1, 13)
 }
 
@@ -2455,7 +2477,7 @@ def _month_6row_detail(month_num: int, sel: str) -> dict[str, Any]:
     mo = int(month_num)
     r4_base, r5_base, r6_base, al_flag, _, _ = MONTH_6ROW_SPEC.get(
         mo,
-        ("土-火/土=顺势月", "节气交接-顺势波段", "分批挂单稳健应对", False),
+        ("土-火/土=顺势月", "节气交接-顺势波段", "分批挂单稳健应对", False, 50, 70),
     )
 
     if sel == "火":
