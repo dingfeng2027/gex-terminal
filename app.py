@@ -3926,7 +3926,7 @@ def render_native_market_watch():
         st.rerun()
 
 
-# ==================== PAGE 2: STOCK ANALYSIS (已按图2格式恢复) ====================
+# ==================== PAGE 2: STOCK ANALYSIS (严格仅保留图2格式内容) ====================
 @st.fragment(run_every=180)
 def render_native_stock_analysis():
     sym = st.session_state.selected_ticker
@@ -3937,7 +3937,6 @@ def render_native_stock_analysis():
     chg = round(spot_price - prev_price, 2)
     pct = round((chg / prev_price) * 100, 2) if prev_price else 0.0
 
-    # 顶部时间周期按钮栏 + 多空墙开关[span_1](start_span)[span_1](end_span)
     periods = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
     p_cols = st.columns([1, 1, 1, 1, 1, 1, 1, 1.4])
     for idx_p, p_lbl in enumerate(periods):
@@ -3952,7 +3951,6 @@ def render_native_stock_analysis():
         key="t2_walls_tgl",
     )
 
-    # 获取期权多空墙参考线（Call Wall / Put Wall）[span_2](start_span)[span_2](end_span)
     call_wall_val = None
     put_wall_val = None
     try:
@@ -3969,11 +3967,11 @@ def render_native_stock_analysis():
 
     hdf = fetch_history_df(sym, st.session_state.get("chart_period", "6个月"), spot_price, refresh_nonce=nonce)
 
-    # 左图（浅色白底蓝色折线 + Call/Put Wall 虚线圆点标签 + 右侧现价标签） + 右侧百分比阶梯表[span_3](start_span)[span_3](end_span)
     c_chart, c_ladder = st.columns([3.8, 1.35])
 
     with c_chart:
         fig_t2 = go.Figure()
+        x_dt = pd.Series(dtype="datetime64[ns]")
         if hdf is not None and not hdf.empty and "Date" in hdf.columns and "Close" in hdf.columns:
             x_dt = pd.to_datetime(hdf["Date"])
             y_cl = pd.to_numeric(hdf["Close"], errors="coerce")
@@ -3996,6 +3994,7 @@ def render_native_stock_analysis():
                 y_candidates.extend([float(c_num.min()), float(c_num.max())])
 
         if st.session_state.get("show_walls", True):
+            anchor_x = x_dt.iloc[int(len(x_dt) * 0.52)] if len(x_dt) > 0 else datetime.today()
             if call_wall_val is not None:
                 y_candidates.append(call_wall_val)
                 fig_t2.add_hline(
@@ -4005,7 +4004,7 @@ def render_native_stock_analysis():
                     line_dash="dash",
                 )
                 fig_t2.add_trace(go.Scatter(
-                    x=[x_dt.iloc[int(len(x_dt) * 0.52)]] if (hdf is not None and not hdf.empty and len(x_dt) > 0) else [datetime.today()],
+                    x=[anchor_x],
                     y=[call_wall_val],
                     mode="markers+text",
                     text=[f"CALL Wall (多源真实期权墙): ${call_wall_val:.2f}"],
@@ -4025,7 +4024,7 @@ def render_native_stock_analysis():
                     line_dash="dash",
                 )
                 fig_t2.add_trace(go.Scatter(
-                    x=[x_dt.iloc[int(len(x_dt) * 0.52)]] if (hdf is not None and not hdf.empty and len(x_dt) > 0) else [datetime.today()],
+                    x=[anchor_x],
                     y=[put_wall_val],
                     mode="markers+text",
                     text=[f"PUT Wall (多源真实期权墙): ${put_wall_val:.2f}"],
@@ -4107,7 +4106,6 @@ def render_native_stock_analysis():
             unsafe_allow_html=True,
         )
 
-    # 底部 6 个指标卡片（Current Price / 52W High / 52W Low / Market Cap / P/E / EPS / RSI (14)）[span_4](start_span)[span_4](end_span)
     pe_str = f"{float(m['pe']):.1f}" if m.get("pe") is not None else "N/A"
     eps_str = f"{float(m.get('eps') or 5.0):.1f}"
     mcap_str = str(m.get("mcap") or "N/A")
@@ -4148,163 +4146,157 @@ def render_native_stock_analysis():
         unsafe_allow_html=True,
     )
 
-    _, cdf_opt, pdf_opt = fetch_real_option_chain_for_date(sym, spot=spot_price)
-    render_12m_cycle_block_above_options(
-        symbol=sym,
-        m_data=m,
-        cdf=cdf_opt,
-        pdf=pdf_opt,
-        spot_price=spot_price,
-        prev_spot=prev_price,
-    )
-
     if st.button("< BACK TO MARKET WATCH", use_container_width=True):
         st.session_state.page = "Market Watch"
         st.rerun()
 
 
-# ==================== PAGE 3: OPTIONS INTELLIGENCE ====================
+# ==================== PAGE 3: OPTIONS INTELLIGENCE (完整还原期权分析、多空墙矩阵与推演图) ====================
 @st.fragment(run_every=180)
 def render_native_options_intelligence():
-    c1, c2, c3, c4 = st.columns([2.2, 2.2, 2.2, 1.4])
-    c1.markdown("### Options Intelligence")
+    sym = st.session_state.selected_ticker
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    spot = float(m["price"])
 
-    cur_sym = st.session_state.selected_ticker
-    ticker_list = st.session_state.tickers if cur_sym in st.session_state.tickers else ([cur_sym] + st.session_state.tickers)
-    idx_sel = ticker_list.index(cur_sym) if cur_sym in ticker_list else 0
-    picked = c2.selectbox("选择股票", ticker_list, index=idx_sel, key="opt_sym_select")
-    if picked != cur_sym:
-        select_ticker_with_natal_first(picked, target_page="Options Intelligence")
+    t1, t2, t3 = st.columns([2.2, 2.2, 1.4])
+    t1.markdown("### Options Intelligence")
+    t2.markdown("<div style='font-size:23px; font-weight:600; color:#93c5fd; padding-top:6px;'>Ticker: " + sym + " | Spot: $" + f"{spot:.2f}</div>", unsafe_allow_html=True)
+    if t3.button("< BACK TO MARKET WATCH", use_container_width=True):
+        st.session_state.page = "Market Watch"
         st.rerun()
 
-    exp_dates, _, _ = fetch_real_option_chain_for_date(picked)
-    if exp_dates:
-        exp_labels = [datetime.fromtimestamp(ts).strftime("%Y-%m-%d") for ts in exp_dates]
-    else:
-        exp_labels = [(datetime.today() + timedelta(days=7 * i)).strftime("%Y-%m-%d") for i in range(1, 6)]
+    exp_list, cdf, pdf = fetch_real_option_chain_for_date(sym, None, spot)
 
-    sel_exp_str = c3.selectbox("到期日", exp_labels, key="opt_exp_select")
-    target_ts = None
-    if exp_dates:
-        for ts in exp_dates:
-            if datetime.fromtimestamp(ts).strftime("%Y-%m-%d") == sel_exp_str:
-                target_ts = ts
-                break
+    if not exp_list:
+        st.warning(f"暂未获取到 {sym} 的期权到期日列表（若为非美股/ETF或盘外未返回，下方仍可查看双历法周期推演与远期期权矩阵）。")
+        render_12m_cycle_block_above_options(symbol=sym, m_data=m, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=float(m.get("prev") or spot))
+        custom_html, custom_h = build_custom_option_matrix_html(sym, spot)
+        st.components.v1.html(custom_html, height=custom_h, scrolling=False)
+        return
 
-    st.session_state.show_all_strikes = c4.toggle("全部行权价", value=st.session_state.show_all_strikes)
+    exp_labels = [datetime.fromtimestamp(ts).strftime("%Y-%m-%d") for ts in exp_list]
+    sel_exp_idx = st.selectbox("Expiration Date", options=list(range(len(exp_labels))), format_func=lambda i: exp_labels[i], index=0)
+    sel_ts = exp_list[sel_exp_idx]
 
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    m = fetch_stock_metrics(picked, live=st.session_state.use_live_api, refresh_nonce=nonce)
-    spot = m["price"]
-    _, cdf, pdf = fetch_real_option_chain_for_date(picked, target_ts, spot=spot)
+    if sel_exp_idx > 0:
+        _, cdf, pdf = fetch_real_option_chain_for_date(sym, sel_ts, spot)
 
     if not _is_valid_chain_pair(cdf, pdf):
-        _, fallback_by_day, _, _, _ = _collect_multi_source_options(picked)
-        for _, rec_d in fallback_by_day.items():
-            if _is_valid_chain_pair(rec_d.get("cdf"), rec_d.get("pdf")):
-                cdf, pdf = rec_d["cdf"], rec_d["pdf"]
-                break
-
-    if not _is_valid_chain_pair(cdf, pdf):
-        st.warning(f"⚠️ 暂未获取到 {picked} 的有效真实期权链数据（可能为非美股标的或盘后接口暂时无返回），请切换美股标的或点击刷新。")
-        if st.button("< BACK TO MARKET WATCH", use_container_width=True):
-            st.session_state.page = "Market Watch"
-            st.rerun()
+        st.warning(f"暂未获取到 {sym} 在 {exp_labels[sel_exp_idx]} 到期日的有效 Calls / Puts 期权链。")
+        render_12m_cycle_block_above_options(symbol=sym, m_data=m, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=float(m.get("prev") or spot))
+        custom_html, custom_h = build_custom_option_matrix_html(sym, spot)
+        st.components.v1.html(custom_html, height=custom_h, scrolling=False)
         return
 
     c_oi = safe_col_sum(cdf, "openInterest")
     p_oi = safe_col_sum(pdf, "openInterest")
     c_vol = safe_col_sum(cdf, "volume")
     p_vol = safe_col_sum(pdf, "volume")
-    pcr = round(p_oi / c_oi, 2) if c_oi > 0 else 1.0
+    total_oi = c_oi + p_oi
+    pc_ratio = round(p_oi / c_oi, 2) if c_oi > 0 else 1.0
 
-    _, call_wall, _, put_wall = extract_top3_walls(cdf, pdf, spot, delta_days=7)
-    call_wall = call_wall if call_wall is not None else round(spot * 1.05, 1)
-    put_wall = put_wall if put_wall is not None else round(spot * 0.95, 1)
+    c_idx = cdf["openInterest"].idxmax() if "openInterest" in cdf.columns and not cdf["openInterest"].isna().all() else 0
+    p_idx = pdf["openInterest"].idxmax() if "openInterest" in pdf.columns and not pdf["openInterest"].isna().all() else 0
+    call_wall = float(cdf.loc[c_idx, "strike"]) if len(cdf) > 0 else round(spot * 1.05, 1)
+    put_wall = float(pdf.loc[p_idx, "strike"]) if len(pdf) > 0 else round(spot * 0.95, 1)
 
-    c_map = {float(r["strike"]): int(_parse_float_clean(r.get("openInterest")) or 0) for _, r in cdf.iterrows()}
-    p_map = {float(r["strike"]): int(_parse_float_clean(r.get("openInterest")) or 0) for _, r in pdf.iterrows()}
-    all_strikes_full = sorted(set(c_map.keys()) | set(p_map.keys()))
+    strikes = sorted(list(set(cdf["strike"].dropna()).union(set(pdf["strike"].dropna()))))
+    min_pain = strikes[len(strikes) // 2] if strikes else spot
+    min_diff = float("inf")
+    for k in strikes:
+        c_loss = sum(max(0.0, k - s) * oi for s, oi in zip(cdf["strike"], cdf["openInterest"].fillna(0)))
+        p_loss = sum(max(0.0, s - k) * oi for s, oi in zip(pdf["strike"], pdf["openInterest"].fillna(0)))
+        if (c_loss + p_loss) < min_diff:
+            min_diff = c_loss + p_loss
+            min_pain = k
 
-    min_pain = float("inf")
-    max_pain = round((spot * 0.55 + call_wall * 0.25 + put_wall * 0.20), 2)
-    for k_test in all_strikes_full:
-        pain = sum(max(0.0, k_test - k_c) * oi_c for k_c, oi_c in c_map.items()) + sum(
-            max(0.0, k_p - k_test) * oi_p for k_p, oi_p in p_map.items()
-        )
-        if pain < min_pain:
-            min_pain = pain
-            max_pain = float(k_test)
-
-    em_plus_v, em_minus_v = _compute_expected_move_bounds(cdf, pdf, spot)
-    if em_plus_v is not None and em_minus_v is not None:
-        exp_move = round((em_plus_v - em_minus_v) / 2.0, 2)
-    else:
-        exp_move = round(spot * float(m.get("annual_vol", 0.35)) * 0.08, 2)
+    gex_val = round((c_oi - p_oi) * spot * 0.01 / 1e6, 2)
 
     m1, m2, m3, m4, m5, m6 = st.columns(6)
-    m1.markdown("<div class='metric-box'><div class='metric-label'>SPOT PRICE</div><div class='metric-val' style='color:#facc15;'>$" + f"{spot:.2f}" + "</div></div>", unsafe_allow_html=True)
-    m2.markdown("<div class='metric-box'><div class='metric-label'>CALL WALL</div><div class='metric-val' style='color:#4ade80;'>$" + f"{call_wall:g}" + "</div></div>", unsafe_allow_html=True)
-    m3.markdown("<div class='metric-box'><div class='metric-label'>PUT WALL</div><div class='metric-val' style='color:#f87171;'>$" + f"{put_wall:g}" + "</div></div>", unsafe_allow_html=True)
-    m4.markdown("<div class='metric-box'><div class='metric-label'>MAX PAIN</div><div class='metric-val' style='color:#38bdf8;'>$" + f"{max_pain:g}" + "</div></div>", unsafe_allow_html=True)
-    m5.markdown("<div class='metric-box'><div class='metric-label'>PUT/CALL OI</div><div class='metric-val'>" + f"{pcr:.2f}" + "</div></div>", unsafe_allow_html=True)
-    m6.markdown("<div class='metric-box'><div class='metric-label'>EXPECTED MOVE</div><div class='metric-val' style='color:#c084fc;'>±$" + f"{exp_move:.2f}" + "</div></div>", unsafe_allow_html=True)
+    m1.markdown("<div class='metric-box'><div class='metric-label'>Total OI</div><div class='metric-val'>" + f"{total_oi:,}" + "</div></div>", unsafe_allow_html=True)
+    m2.markdown("<div class='metric-box'><div class='metric-label'>P/C Ratio</div><div class='metric-val' style='color:#facc15;'>" + f"{pc_ratio:.2f}" + "</div></div>", unsafe_allow_html=True)
+    m3.markdown("<div class='metric-box'><div class='metric-label'>Call Wall</div><div class='metric-val' style='color:#4ade80;'>" + f"${call_wall:.1f}" + "</div></div>", unsafe_allow_html=True)
+    m4.markdown("<div class='metric-box'><div class='metric-label'>Put Wall</div><div class='metric-val' style='color:#f87171;'>" + f"${put_wall:.1f}" + "</div></div>", unsafe_allow_html=True)
+    m5.markdown("<div class='metric-box'><div class='metric-label'>Max Pain</div><div class='metric-val' style='color:#c084fc;'>" + f"${min_pain:.1f}" + "</div></div>", unsafe_allow_html=True)
+    m6.markdown("<div class='metric-box'><div class='metric-label'>Net GEX</div><div class='metric-val' style='color:#38bdf8;'>" + f"{gex_val:+.2f}M" + "</div></div>", unsafe_allow_html=True)
 
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    render_12m_cycle_block_above_options(symbol=sym, m_data=m, cdf=cdf, pdf=pdf, spot_price=spot, prev_spot=float(m.get("prev") or spot))
 
-    if st.session_state.show_all_strikes:
-        strikes = all_strikes_full
-    else:
-        near_strikes = [k for k in all_strikes_full if spot * 0.85 <= k <= spot * 1.15]
-        strikes = near_strikes if len(near_strikes) >= 5 else all_strikes_full[:25]
+    custom_html, custom_h = build_custom_option_matrix_html(sym, spot)
+    st.components.v1.html(custom_html, height=custom_h, scrolling=False)
 
-    c_oi_arr = [c_map.get(k, 0) for k in strikes]
-    p_oi_arr = [p_map.get(k, 0) for k in strikes]
+    ch1, ch2 = st.columns([2.2, 1.3])
 
-    fig_opt = go.Figure()
-    fig_opt.add_trace(go.Bar(x=strikes, y=c_oi_arr, name="Call OI", marker_color="#16a34a"))
-    fig_opt.add_trace(go.Bar(x=strikes, y=p_oi_arr, name="Put OI", marker_color="#dc2626"))
-    fig_opt.add_vline(x=spot, line_color="#facc15", line_width=2.5, annotation_text="Spot $" + f"{spot:.2f}", annotation_font_color="#facc15")
-    fig_opt.add_vline(x=call_wall, line_color="#4ade80", line_dash="dash", annotation_text="Call Wall $" + f"{call_wall:g}", annotation_font_color="#4ade80")
-    fig_opt.add_vline(x=put_wall, line_color="#f87171", line_dash="dash", annotation_text="Put Wall $" + f"{put_wall:g}", annotation_font_color="#f87171")
-    fig_opt.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="rgba(6,20,48,0.88)",
-        plot_bgcolor="rgba(4,13,33,0.92)",
-        font=dict(color="#fff", size=14),
-        barmode="group",
-        height=400,
-        margin=dict(l=10, r=10, t=30, b=10),
-        legend=dict(orientation="h", y=1.08),
-    )
-    st.plotly_chart(fig_opt, use_container_width=True)
+    with ch1:
+        near_strikes = [s for s in strikes if spot * 0.80 <= s <= spot * 1.20]
+        if not near_strikes:
+            near_strikes = strikes[:30]
+        c_map = cdf.set_index("strike")["openInterest"].to_dict() if "openInterest" in cdf.columns else {}
+        p_map = pdf.set_index("strike")["openInterest"].to_dict() if "openInterest" in pdf.columns else {}
+        c_oi_vals = [int(c_map.get(s, 0) or 0) for s in near_strikes]
+        p_oi_vals = [int(p_map.get(s, 0) or 0) for s in near_strikes]
 
-    st.markdown("<div class='module-container'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>📋 OPTIONS CHAIN DATA & GEX SUMMARY (" + picked + " · " + sel_exp_str + ")</div>", unsafe_allow_html=True)
-    st.markdown("<div style='font-size:20px; margin-bottom:8px;'>Call OI: <b>" + f"{c_oi:,}" + "</b> &nbsp;|&nbsp; Put OI: <b>" + f"{p_oi:,}" + "</b> &nbsp;|&nbsp; Call Vol: <b>" + f"{c_vol:,}" + "</b> &nbsp;|&nbsp; Put Vol: <b>" + f"{p_vol:,}" + "</b></div>", unsafe_allow_html=True)
+        fig_oi = go.Figure()
+        fig_oi.add_trace(go.Bar(x=[str(s) for s in near_strikes], y=c_oi_vals, name="Call OI", marker_color="#22c55e"))
+        fig_oi.add_trace(go.Bar(x=[str(s) for s in near_strikes], y=p_oi_vals, name="Put OI", marker_color="#ef4444"))
+        fig_oi.update_layout(
+            barmode="group",
+            paper_bgcolor="#061430",
+            plot_bgcolor="#07193d",
+            font=dict(color="#fff", size=14),
+            height=350,
+            margin=dict(l=10, r=10, t=30, b=30),
+            legend=dict(orientation="h", y=1.12)
+        )
+        st.plotly_chart(fig_oi, use_container_width=True)
 
-    chain_rows = []
-    for k in strikes:
-        co = c_map.get(k, 0)
-        po = p_map.get(k, 0)
-        net_g = round((co - po) * spot * 0.01)
-        chain_rows.append({"Strike": k, "Call OI": co, "Put OI": po, "Total OI": co + po, "Net GEX ($)": net_g})
+    with ch2:
+        st.session_state["show_all_strikes"] = st.toggle(
+            "显示全部行权价",
+            value=st.session_state.get("show_all_strikes", False),
+            key="opt_all_strikes_tgl",
+        )
+        c_lookup = cdf.drop_duplicates(subset=["strike"]).set_index("strike") if not cdf.empty else pd.DataFrame()
+        p_lookup = pdf.drop_duplicates(subset=["strike"]).set_index("strike") if not pdf.empty else pd.DataFrame()
 
-    st.dataframe(pd.DataFrame(chain_rows), use_container_width=True, height=340, hide_index=True)
+        display_strikes = strikes if st.session_state.get("show_all_strikes", False) else [
+            s for s in strikes if spot * 0.85 <= s <= spot * 1.15
+        ]
+        if not display_strikes:
+            display_strikes = strikes
 
-    matrix_html, matrix_h = build_custom_option_matrix_html(picked, spot)
-    st.components.v1.html(matrix_html, height=matrix_h, scrolling=False)
-    st.markdown("</div>", unsafe_allow_html=True)
+        chain_rows = []
+        for s in display_strikes:
+            c_row = c_lookup.loc[s] if (not c_lookup.empty and s in c_lookup.index) else None
+            p_row = p_lookup.loc[s] if (not p_lookup.empty and s in p_lookup.index) else None
 
-    if st.button("< BACK TO MARKET WATCH", use_container_width=True):
-        st.session_state.page = "Market Watch"
-        st.rerun()
+            c_oi_v = int(_parse_float_clean(c_row["openInterest"]) or 0) if c_row is not None and "openInterest" in c_row else 0
+            c_vol_v = int(_parse_float_clean(c_row["volume"]) or 0) if c_row is not None and "volume" in c_row else 0
+            c_px_v = float(_parse_float_clean(c_row["lastPrice"]) or 0.0) if c_row is not None and "lastPrice" in c_row else 0.0
+
+            p_oi_v = int(_parse_float_clean(p_row["openInterest"]) or 0) if p_row is not None and "openInterest" in p_row else 0
+            p_vol_v = int(_parse_float_clean(p_row["volume"]) or 0) if p_row is not None and "volume" in p_row else 0
+            p_px_v = float(_parse_float_clean(p_row["lastPrice"]) or 0.0) if p_row is not None and "lastPrice" in p_row else 0.0
+
+            chain_rows.append({
+                "Strike": float(s),
+                "C Last": round(c_px_v, 2),
+                "C Vol": c_vol_v,
+                "C OI": c_oi_v,
+                "P Last": round(p_px_v, 2),
+                "P Vol": p_vol_v,
+                "P OI": p_oi_v,
+            })
+
+        df_chain = pd.DataFrame(chain_rows)
+        st.dataframe(df_chain, use_container_width=True, height=315, hide_index=True)
 
 
-# ==================== ROUTER ====================
+# ==================== PAGE ROUTER ====================
 if st.session_state.page == "Market Watch":
     render_native_market_watch()
 elif st.session_state.page == "Stock Analysis":
     render_native_stock_analysis()
-else:
+elif st.session_state.page == "Options Intelligence":
     render_native_options_intelligence()
