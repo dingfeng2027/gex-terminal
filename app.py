@@ -2226,10 +2226,10 @@ def _render_matrix_style_html(
         if is_past_d:
             spot_y_cur = val_to_y(c["spot"]) if c.get("spot") is not None else (svg_h / 2.0)
             if c.get("high_px") is not None:
-                hy_base = min(val_to_y(c["high_px"]), spot_y_cur - 22)
+                hy_base = min(val_to_y(c["high_px"]), spot_y_cur - 24)
                 pts_high.append((cx, round(hy_base, 1), c["high_px"]))
             if c.get("low_px") is not None:
-                ly_base = max(val_to_y(c["low_px"]), spot_y_cur + 22)
+                ly_base = max(val_to_y(c["low_px"]), spot_y_cur + 24)
                 pts_low.append((cx, round(ly_base, 1), c["low_px"]))
         if c["call_wall"] is not None:
             pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
@@ -2254,34 +2254,30 @@ def _render_matrix_style_html(
 
     for hx, hy, h_val in pts_high:
         svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3.5' fill='#22c55e' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{hx}' y='{hy - 12}' text-anchor='middle' font-size='13.5' font-weight='600' fill='#15803d'>高{h_val:.2f}</text>"
+        svg_elements += f"<text x='{hx}' y='{hy - 13}' text-anchor='middle' font-size='13' font-weight='600' fill='#15803d'>高{h_val:.2f}</text>"
 
     for lx, ly, l_val in pts_low:
         svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3.5' fill='#ef4444' stroke='#0f172a' stroke-width='1' />"
-        svg_elements += f"<text x='{lx}' y='{ly + 19}' text-anchor='middle' font-size='13.5' font-weight='600' fill='#b91c1c'>低{l_val:.2f}</text>"
+        svg_elements += f"<text x='{lx}' y='{ly + 20}' text-anchor='middle' font-size='13' font-weight='600' fill='#b91c1c'>低{l_val:.2f}</text>"
 
     for px_c, py_c, p_val, is_p in pts_price:
-        if is_p:
-            svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
-            svg_elements += f"<text x='{px_c}' y='{py_c - 9}' text-anchor='middle' font-size='15' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
-        else:
-            svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
-            svg_elements += f"<text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='15.5' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4.5' fill='{DARK_THEME['spot_black']}' stroke='#ffffff' stroke-width='1.3' />"
+        svg_elements += f"<text x='{px_c}' y='{py_c - 10}' text-anchor='middle' font-size='15' font-weight='700' fill='{DARK_THEME['spot_black']}'>{p_val:.2f}</text>"
 
     for cx, cy, val in pts_call:
         svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4.5' fill='{DARK_THEME['call_green']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='17' font-weight='700' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
+        svg_elements += f"<text x='{cx}' y='{cy - 9}' text-anchor='middle' font-size='16.5' font-weight='700' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
 
     for mx, my, mval, is_p in pts_mp:
-        tx_pos = mx + 24 if is_p else mx
+        tx_pos = mx + 28 if is_p else mx
         anchor_attr = "text-anchor='start'" if is_p else "text-anchor='middle'"
-        ty_pos = my - 5 if is_p else my - 8
+        ty_pos = my - 6 if is_p else my - 9
         svg_elements += f"<circle cx='{mx}' cy='{my}' r='4.2' fill='{DARK_THEME['mp_blue']}' stroke='#ffffff' stroke-width='1.2' />"
-        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='15.5' font-weight='600' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+        svg_elements += f"<text x='{tx_pos}' y='{ty_pos}' {anchor_attr} font-size='15' font-weight='600' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
 
     for px, py, pval in pts_put:
         svg_elements += f"<circle cx='{px}' cy='{py}' r='4.5' fill='{DARK_THEME['put_red']}' stroke='#ffffff' stroke-width='1.3' />"
-        svg_elements += f"<text x='{px}' y='{py + 18}' text-anchor='middle' font-size='17' font-weight='700' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
+        svg_elements += f"<text x='{px}' y='{py + 19}' text-anchor='middle' font-size='16.5' font-weight='700' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
 
     cache_tag = f" | 缓存:{cache_time}" if cache_time else ""
     status_badge = f"{status_msg}{cache_tag}"
@@ -2379,7 +2375,7 @@ def _render_matrix_style_html(
 
     total_inner_h = header_h + top3_h + em_band_h + svg_h + em_band_h + bot3_h + footer_h
     svg_top_in_grid = header_h + top3_h + em_band_h
-    comp_height = total_inner_h + 190
+    comp_height = total_inner_h + 195
     grid_cols_template = f"repeat({layout_cols}, minmax(0, 1fr))"
     er_line_html = f"<div style='background:#fff7ed; border:1px solid #fb923c; color:#9a3412; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:15px; font-weight:600;'>{earnings_banner_txt}</div>" if earnings_banner_txt else ""
 
@@ -2401,7 +2397,7 @@ def _render_matrix_style_html(
             </div>
         </div>
         {er_line_html}
-        <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:600; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
+        <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:5px 8px; margin-bottom:6px; font-size:16px; font-weight:600; line-height:1.35; display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px;">
             <span style="color:#0f172a;">🟢 上方有效主力 Call 墙 Top3: {agg_c_str}</span>
             <span style="color:#0f172a;">{info_note}</span>
             <span style="color:#0f172a;">🔴 下方有效主力 Put 墙 Top3: {agg_p_str}</span>
@@ -2986,58 +2982,103 @@ def render_entry_exit_execution_chart(
     exit_end_dt = suns_8w[exit_idx] + timedelta(days=5)
     exit_lunar = get_lunar(suns_8w[exit_idx], natal["element"])
 
-    # 4. 绘制双引擎挂单与止盈执行图（Plotly 交互图 + 左侧/右侧清晰标签）
+    # 4. 绘制双引擎挂单与止盈执行图（时间窗底色 + 独立顶部窗框 + 错位轨迹点标签 + 清晰右侧价位线标签）
     fig_exec = go.Figure()
 
-    # 绿色进场时间窗底色
+    # 绿色进场时间窗底色（不放内置 annotation，改用独立顶部徽章避免重叠）
     fig_exec.add_vrect(
         x0=datetime.combine(entry_start_dt, datetime.min.time()),
         x1=datetime.combine(entry_end_dt, datetime.min.time()),
-        fillcolor="rgba(34, 197, 94, 0.16)",
+        fillcolor="rgba(34, 197, 94, 0.14)",
         line_width=1.2,
         line_dash="dot",
         line_color="#16a34a",
-        annotation_text=f"🟢 最佳进场时间窗<br>{entry_start_dt.strftime('%m/%d')}~{entry_end_dt.strftime('%m/%d')}<br>({entry_lunar['gz']})",
-        annotation_position="top left",
-        annotation_font=dict(size=13.5, color="#15803d"),
     )
 
-    # 红色出场/减仓时间窗底色
+    # 红色出场/减仓时间窗底色（不放内置 annotation，改用独立顶部徽章避免重叠）
     fig_exec.add_vrect(
         x0=datetime.combine(exit_start_dt, datetime.min.time()),
         x1=datetime.combine(exit_end_dt, datetime.min.time()),
-        fillcolor="rgba(239, 68, 68, 0.14)",
+        fillcolor="rgba(239, 68, 68, 0.12)",
         line_width=1.2,
         line_dash="dot",
         line_color="#dc2626",
-        annotation_text=f"🔴 止盈/出场时间窗<br>{exit_start_dt.strftime('%m/%d')}~{exit_end_dt.strftime('%m/%d')}<br>({exit_lunar['gz']})",
-        annotation_position="top right",
-        annotation_font=dict(size=13.5, color="#b91c1c"),
     )
 
-    # 个股五行推演轨迹线
+    # 独立顶部说明徽章（固定在绘图区上方，避免与轨迹点和水平线文字重叠）
+    entry_mid_dt = datetime.combine(entry_start_dt, datetime.min.time()) + (
+        datetime.combine(entry_end_dt, datetime.min.time()) - datetime.combine(entry_start_dt, datetime.min.time())
+    ) / 2
+    exit_mid_dt = datetime.combine(exit_start_dt, datetime.min.time()) + (
+        datetime.combine(exit_end_dt, datetime.min.time()) - datetime.combine(exit_start_dt, datetime.min.time())
+    ) / 2
+
+    fig_exec.add_annotation(
+        x=entry_mid_dt,
+        y=0.97,
+        xref="x",
+        yref="paper",
+        text=f"🟢 进场窗 {entry_start_dt.strftime('%m/%d')}~{entry_end_dt.strftime('%m/%d')} ({entry_lunar['gz']})",
+        showarrow=False,
+        xanchor="center",
+        yanchor="top",
+        font=dict(size=12.5, color="#14532d"),
+        bgcolor="rgba(220, 252, 231, 0.95)",
+        bordercolor="#16a34a",
+        borderwidth=1,
+        borderpad=3,
+    )
+    fig_exec.add_annotation(
+        x=exit_mid_dt,
+        y=0.97,
+        xref="x",
+        yref="paper",
+        text=f"🔴 出场窗 {exit_start_dt.strftime('%m/%d')}~{exit_end_dt.strftime('%m/%d')} ({exit_lunar['gz']})",
+        showarrow=False,
+        xanchor="center",
+        yanchor="top",
+        font=dict(size=12.5, color="#7f1d1d"),
+        bgcolor="rgba(254, 226, 226, 0.95)",
+        bordercolor="#dc2626",
+        borderwidth=1,
+        borderpad=3,
+    )
+
+    # 个股五行推演轨迹线（奇偶点上下微错位，防止相邻价格标签碰头）
     x_dates = [datetime.combine(d, datetime.min.time()) for d in suns_8w]
+    pos_cycle = ["top center", "bottom center"]
+    for idx_pt, (xd_v, yp_v, fl_v) in enumerate(zip(x_dates, prices_8w, flags_8w)):
+        fig_exec.add_trace(go.Scatter(
+            x=[xd_v],
+            y=[yp_v],
+            mode="markers+text",
+            name=f"{symbol}[属{natal['element']}] 五行推演轨迹",
+            showlegend=False,
+            text=[f"${yp_v:.1f}"],
+            textposition=pos_cycle[idx_pt % 2],
+            textfont=dict(size=12, color="#1e293b"),
+            marker=dict(
+                size=8,
+                color=["#0284c7" if fl_v else "#475569"],
+                line=dict(color="#ffffff", width=1.2),
+            ),
+            hovertemplate=f"<b>{xd_v.strftime('%Y-%m-%d')}</b><br>推演参考: <b>${yp_v:.2f}</b><extra></extra>",
+        ))
+
     fig_exec.add_trace(go.Scatter(
         x=x_dates,
         y=prices_8w,
-        mode="lines+markers+text",
+        mode="lines",
         name=f"{symbol}[属{natal['element']}] 五行推演轨迹",
-        text=[f"${p:.1f}" for p in prices_8w],
-        textposition="top center",
-        textfont=dict(size=12.5, color="#334155"),
-        line=dict(color="#64748b", width=2.4, dash="dashdot"),
-        marker=dict(
-            size=8.5,
-            color=["#0284c7" if f else "#475569" for f in flags_8w],
-            line=dict(color="#ffffff", width=1.2),
-        ),
+        line=dict(color="#64748b", width=2.2, dash="dashdot"),
+        hoverinfo="skip",
     ))
 
-    # 在当前日期（如 12/10）的精确时间点从上到下画垂直线，并在精确时间点与真实股价交汇处画圆点标注现价
+    # 在当前日期的精确时间点从上到下画垂直线，并在精确时间点与真实股价交汇处画圆点标注现价
     now_exact_dt = now_dt
     all_y_pts = list(prices_8w) + [tp2_px, tp1_px, spot_price, buy1_px, buy2_px, stop_loss_px]
-    y_lo_exec = min(all_y_pts) * 0.965
-    y_hi_exec = max(all_y_pts) * 1.045
+    y_lo_exec = min(all_y_pts) * 0.96
+    y_hi_exec = max(all_y_pts) * 1.055
 
     fig_exec.add_shape(
         type="line",
@@ -3054,7 +3095,7 @@ def render_entry_exit_execution_chart(
         text=f"▼ {today_d.strftime('%m/%d')}",
         showarrow=False,
         yshift=8,
-        font=dict(size=13, color="#0f172a"),
+        font=dict(size=12.5, color="#0f172a"),
         bgcolor="rgba(254, 240, 138, 0.95)",
         bordercolor="#eab308",
         borderwidth=1,
@@ -3065,10 +3106,10 @@ def render_entry_exit_execution_chart(
         mode="markers+text",
         name=f"现实股价 ({today_d.strftime('%m/%d')}): ${spot_price:.2f}",
         text=[f"现价 ${spot_price:.2f}"],
-        textposition="top right",
-        textfont=dict(size=13.5, color="#0f172a"),
+        textposition="bottom right",
+        textfont=dict(size=13, color="#0f172a"),
         marker=dict(
-            size=12,
+            size=11.5,
             color="#ef4444",
             symbol="circle",
             line=dict(color="#0f172a", width=2),
@@ -3076,46 +3117,46 @@ def render_entry_exit_execution_chart(
         hovertemplate=f"<b>现实股价 ({today_d.strftime('%Y-%m-%d')})</b><br>价格: <b>${spot_price:.2f}</b><extra></extra>",
     ))
 
-    # 绘制 5 条买卖水平价格线 + 止损线
+    # 绘制水平买卖/止盈/止损价格线 + 右侧独立价位说明
     level_specs = [
-        (tp2_px, "#7c3aed", "dash", f"🟣 止盈 2 档 (TP2): ${tp2_px:.2f} (较成交 +${tp2_px - buy1_px:.2f})"),
-        (tp1_px, "#16a34a", "solid", f"🟢 止盈 1 档 (TP1): ${tp1_px:.2f} (成交 +$10.00 起步)"),
-        (spot_price, "#0f172a", "dot", f"⚫ 当前现价 (Spot): ${spot_price:.2f}"),
-        (buy1_px, "#0284c7", "solid", f"🔵 挂单 1 档 (Buy 1): ${buy1_px:.2f} (首批低吸)"),
-        (buy2_px, "#ea580c", "dash", f"🟠 挂单 2 档 (Buy 2): ${buy2_px:.2f} (极限接针)"),
-        (stop_loss_px, "#dc2626", "dot", f"🛑 止损保护 (-10%): ${stop_loss_px:.2f}"),
+        (tp2_px, "#7c3aed", "dash", f"🟣 止盈2档 TP2: ${tp2_px:.2f} (+${tp2_px - buy1_px:.2f})"),
+        (tp1_px, "#16a34a", "solid", f"🟢 止盈1档 TP1: ${tp1_px:.2f} (+$10.00起)"),
+        (spot_price, "#0f172a", "dot", f"⚫ 现价 Spot: ${spot_price:.2f}"),
+        (buy1_px, "#0284c7", "solid", f"🔵 挂单1档 Buy1: ${buy1_px:.2f}"),
+        (buy2_px, "#ea580c", "dash", f"🟠 挂单2档 Buy2: ${buy2_px:.2f}"),
+        (stop_loss_px, "#dc2626", "dot", f"🛑 止损 -10%: ${stop_loss_px:.2f}"),
     ]
 
     for lvl_val, lvl_col, lvl_dash, lvl_txt in level_specs:
         fig_exec.add_hline(
             y=lvl_val,
             line_color=lvl_col,
-            line_width=2.1 if lvl_dash == "solid" else 1.7,
+            line_width=2.0 if lvl_dash == "solid" else 1.6,
             line_dash=lvl_dash,
             annotation_text=f" {lvl_txt} ",
             annotation_position="right",
-            annotation_font=dict(size=14, color=lvl_col),
-            annotation_bgcolor="rgba(255,255,255,0.92)",
+            annotation_font=dict(size=13, color=lvl_col),
+            annotation_bgcolor="rgba(255,255,255,0.94)",
         )
 
     fig_exec.update_layout(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=430,
-        margin=dict(l=12, r=320, t=42, b=28),
+        height=440,
+        margin=dict(l=12, r=350, t=46, b=30),
         showlegend=False,
         xaxis=dict(
             tickformat="%m/%d",
             dtick=7 * 24 * 3600 * 1000,
             gridcolor="#e2e8f0",
-            tickfont=dict(size=14, color="#0f172a"),
+            tickfont=dict(size=13.5, color="#0f172a"),
         ),
         yaxis=dict(
             range=[y_lo_exec, y_hi_exec],
             title=f"{symbol} 挂单与止盈价 ($ USD)",
-            title_font=dict(size=14.5, color="#0f172a"),
-            tickfont=dict(size=14, color="#0f172a"),
+            title_font=dict(size=14, color="#0f172a"),
+            tickfont=dict(size=13.5, color="#0f172a"),
             gridcolor="#e2e8f0",
             griddash="dash",
         ),
@@ -3201,9 +3242,9 @@ def _render_single_dual_calendar_panel(
     font_scale = 1.25 * 1.15
     thin_w = "normal"
 
-    fig, ax = plt.subplots(figsize=(20, 9.6), dpi=150)
-    top_pad = 0.87 if show_top_tags else 0.92
-    plt.subplots_adjust(bottom=0.47, top=top_pad, left=0.14, right=0.98)
+    fig, ax = plt.subplots(figsize=(20, 9.8), dpi=150)
+    top_pad = 0.86 if show_top_tags else 0.92
+    plt.subplots_adjust(bottom=0.48, top=top_pad, left=0.14, right=0.98)
 
     xmin, xmax = mdates.date2num(p_start_dt), mdates.date2num(p_end_dt)
     ax.set_xlim(xmin, xmax)
@@ -3234,14 +3275,15 @@ def _render_single_dual_calendar_panel(
     if len(futs) > 1:
         ax.plot(futs, futp, color="#d62728", lw=2.6, ls="--", marker="D", ms=6.0, zorder=5)
 
-    for dt_s, p_v, f_v in zip(sub_suns, sub_prices, sub_flags):
+    for idx_pt, (dt_s, p_v, f_v) in enumerate(zip(sub_suns, sub_prices, sub_flags)):
+        y_off = 9 if idx_pt % 2 == 0 else -16
         ax.annotate(
             f"${p_v}",
             (dt_s, p_v),
-            xytext=(0, 8),
+            xytext=(0, y_off),
             textcoords="offset points",
             ha="center",
-            fontsize=8.5 * font_scale,
+            fontsize=8.3 * font_scale,
             fontweight=thin_w,
             color="#1864ab" if f_v else "#b30000",
         )
@@ -3285,15 +3327,15 @@ def _render_single_dual_calendar_panel(
                 transform=ax.get_xaxis_transform(),
                 ha="center",
                 va="bottom",
-                fontsize=8.8 * font_scale,
+                fontsize=8.6 * font_scale,
                 fontweight=thin_w,
                 color=t_col,
                 bbox=dict(boxstyle="round,pad=0.25", fc=t_bg, ec="#cbd5e1", lw=0.8),
                 clip_on=False,
             )
         ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, bottom_edge_y], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
-        ax.text(cx, row_y["r2"], b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=9.0 * font_scale, fontweight=thin_w, color="#1864ab")
-        ax.text(cx, row_y["r3"], ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#5f3dc4")
+        ax.text(cx, row_y["r2"], b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#1864ab")
+        ax.text(cx, row_y["r3"], ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.6 * font_scale, fontweight=thin_w, color="#5f3dc4")
         ax.text(
             cx,
             row_y["r4"],
@@ -3301,7 +3343,7 @@ def _render_single_dual_calendar_panel(
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="center",
-            fontsize=9.0 * font_scale,
+            fontsize=8.8 * font_scale,
             fontweight=thin_w,
             color="#ffffff" if ld["al"] else "#1e293b",
             bbox=dict(boxstyle="round,pad=0.26", fc="#c92a2a" if ld["al"] else "#e0f2fe", ec="none"),
@@ -3313,7 +3355,7 @@ def _render_single_dual_calendar_panel(
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="center",
-            fontsize=9.0 * font_scale,
+            fontsize=8.8 * font_scale,
             fontweight=thin_w,
             color="#ffffff" if ld["al"] else "#2b8a3e",
             bbox=dict(boxstyle="round,pad=0.26", fc="#c92a2a" if ld["al"] else "#ebfbee", ec="none"),
@@ -3325,7 +3367,7 @@ def _render_single_dual_calendar_panel(
             transform=ax.get_xaxis_transform(),
             ha="center",
             va="center",
-            fontsize=8.9 * font_scale,
+            fontsize=8.7 * font_scale,
             fontweight=thin_w,
             color="#343a40",
         )
@@ -3339,7 +3381,7 @@ def _render_single_dual_calendar_panel(
         (row_y["r5"], "5·干支节气▶", "#c92a2a"),
         (row_y["r6"], "6·操作节奏▶", "#2b8a3e"),
     ]:
-        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=9.0 * font_scale, fontweight=thin_w, color=col)
+        ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color=col)
     for yl in [-0.075, -0.140, -0.210, -0.282, -0.358, bottom_edge_y]:
         ax.plot([xmin, xmax], [yl, yl], transform=ax.get_xaxis_transform(), color="#1864ab" if yl == -0.140 else "#adb5bd", lw=1.4 if yl == -0.140 else 0.8, clip_on=False)
 
@@ -3407,7 +3449,7 @@ def _build_dual_calendar_aligned_figs(
 
     p_min, p_max = min(prices), max(prices)
     p_span = max(p_max - p_min, p_max * 0.06)
-    y_bounds = (p_min - p_span * 0.14, p_max + p_span * 0.22)
+    y_bounds = (p_min - p_span * 0.16, p_max + p_span * 0.24)
 
     split_at = min(6, len(bounds))
     chunks = [(0, bounds[:split_at], True)]
@@ -3592,7 +3634,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
                 showarrow=False,
                 xanchor="center",
                 yanchor="middle",
-                font=dict(size=round(10.5 * s15, 1), color=txt_c),
+                font=dict(size=round(10.0 * s15, 1), color=txt_c),
             ))
 
     start_lbl, end_lbl = cycle_12m_rows[ordered_keys[0]][0], cycle_12m_rows[ordered_keys[-1]][0]
@@ -3608,8 +3650,8 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a"),
-        height=495,
-        margin=dict(l=12, r=12, t=90, b=175),
+        height=505,
+        margin=dict(l=12, r=12, t=92, b=180),
         shapes=shapes_list,
         annotations=annotations_list,
         legend=dict(
@@ -3629,7 +3671,7 @@ def _build_12m_holiday_cycle_fig(symbol: str, stock_elem: str, spot_price: float
         linecolor="#cbd5e1",
     )
     fig_12m.update_yaxes(
-        range=[0, 112],
+        range=[0, 114],
         title="12M 周期指数 (0-100)",
         title_font=dict(size=round(14 * s15, 1), color="#334155"),
         tickfont=dict(size=round(14 * s15, 1), color="#0f172a"),
@@ -3902,244 +3944,149 @@ def render_native_market_watch():
     if b1.button("OPEN COMPANY ANALYSIS (" + st.session_state.selected_ticker + ") >", use_container_width=True):
         select_ticker_with_natal_first(st.session_state.selected_ticker, target_page="Stock Analysis")
         st.rerun()
-    del_sym = b2.selectbox("移除", ["选择要删除的代码..."] + st.session_state.tickers, label_visibility="collapsed")
-    if del_sym != "选择要删除的代码...":
-        st.session_state.tickers.remove(del_sym)
-        sync_watchlist_to_url()
+    b2.markdown("<div style='background:#061430; border:1px solid #2563eb; border-radius:6px; padding:7px 10px; font-size:20px; font-weight:500; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;'>" + str(len(st.session_state.tickers)) + " 标的 | <span style='color:#4ade80;'>▲" + str(gainers) + "</span> | <span style='color:#f87171;'>▼" + str(losers) + "</span></div>", unsafe_allow_html=True)
+    if b3.button("OPEN OPTIONS INTELLIGENCE >", use_container_width=True):
+        select_ticker_with_natal_first(st.session_state.selected_ticker, target_page="Options Intelligence")
         st.rerun()
-    b3.markdown("<div style='text-align:right; color:#93c5fd; font-size:21px; padding-top:8px;'>点击表格行直接进入该股票详情 | 股票池: " + str(len(st.session_state.tickers)) + " | 上涨: " + str(gainers) + " | 下跌: " + str(losers) + "</div>", unsafe_allow_html=True)
 
 
 # ==================== PAGE 2: STOCK ANALYSIS ====================
-def render_stock_analysis():
-    h1, h2 = st.columns([4, 1.5])
-    h1.markdown("### Company Price Action & Technical Breakdown")
-    sel = h2.selectbox(
-        "选择股票",
-        st.session_state.tickers,
-        index=st.session_state.tickers.index(st.session_state.selected_ticker) if st.session_state.selected_ticker in st.session_state.tickers else 0,
-        label_visibility="collapsed"
-    )
-    if sel != st.session_state.selected_ticker:
-        select_ticker_with_natal_first(sel)
+@st.fragment(run_every=180)
+def render_native_stock_analysis():
+    sym = st.session_state.selected_ticker
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce)
+
+    c1, c2, c3, c4 = st.columns([1.4, 2.2, 1.4, 1.4])
+    if c1.button("< Market Watch", use_container_width=True):
+        st.session_state.page = "Market Watch"
+        st.rerun()
+    picked = c2.selectbox("Select Ticker", st.session_state.tickers, index=st.session_state.tickers.index(sym) if sym in st.session_state.tickers else 0, label_visibility="collapsed")
+    if picked != sym:
+        select_ticker_with_natal_first(picked)
+        st.rerun()
+    if c3.button("REFRESH DATA", use_container_width=True):
+        st.cache_data.clear()
+        reset_ticker_isolated_store(sym)
+        bump_calc_nonce()
+        st.rerun()
+    if c4.button("OPTIONS CHAIN >", use_container_width=True):
+        select_ticker_with_natal_first(sym, target_page="Options Intelligence")
         st.rerun()
 
-    step1_resolve_individual_stock_fundamentals(sel)
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    m = fetch_stock_metrics(sel, live=st.session_state.use_live_api, refresh_nonce=nonce)
-    er_info = fetch_earnings_dates_info(sel, refresh_nonce=nonce)
-    er_str = f"{er_info['next_date']} (剩{er_info['days_until']}天)" if er_info.get("next_date") else "暂无排期"
-    chg = m["price"] - m["prev"]
-    pct = (chg / m["prev"]) * 100 if m["prev"] else 0
+    chg = round(m["price"] - m["prev"], 2)
+    pct = round((chg / m["prev"]) * 100, 2) if m["prev"] else 0.0
+    sign_str = "+" if chg >= 0 else ""
+    color_chg = "#4ade80" if chg >= 0 else "#f87171"
+    er_badge_str = f" | 📊 财报: {er_info['next_date']} ({er_info['days_until']}天)" if er_info.get("next_date") else ""
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>" + m['name'] + " (" + sel + ") [" + m.get('src', '') + "] | 下次财报: <span style='color:#fb923c;'>" + er_str + "</span> | CURRENT: $" + f"{m['price']:.2f}" + " (" + f"{chg:+.2f}" + " / " + f"{pct:+.2f}%" + ")</div>", unsafe_allow_html=True)
+    st.markdown("<div style='display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:6px;'><div style='font-size:28px; font-weight:600;'>" + m["name"] + " (" + sym + ") <span style='color:#93c5fd; font-size:19px; font-weight:500;'>" + m.get("mcap", "100B") + " | PE " + (str(m["pe"]) if m["pe"] else "N/A") + er_badge_str + "</span></div><div style='font-size:32px; font-weight:600;'>$" + f"{m['price']:.2f}" + " <span style='color:" + color_chg + "; font-size:22px; font-weight:500;'>" + sign_str + f"{chg:.2f} ({sign_str}{pct:.2f}%)" + "</span></div></div>", unsafe_allow_html=True)
 
-    c1, c2, c3, c4, c5, c6, c7, c8 = st.columns(8)
-    c1.markdown("<div class='metric-box'><div class='metric-label'>CURRENT</div><div class='metric-val'>$" + f"{m['price']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c2.markdown("<div class='metric-box'><div class='metric-label'>MA20</div><div class='metric-val'>$" + f"{m['ma20']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c3.markdown("<div class='metric-box'><div class='metric-label'>MA50</div><div class='metric-val'>$" + f"{m['ma50']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c4.markdown("<div class='metric-box'><div class='metric-label'>MA200</div><div class='metric-val'>$" + f"{m['ma200']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c5.markdown("<div class='metric-box'><div class='metric-label'>RECENT HIGH</div><div class='metric-val'>$" + f"{m['recent_high']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c6.markdown("<div class='metric-box'><div class='metric-label'>RECENT LOW</div><div class='metric-val'>$" + f"{m['recent_low']:.2f}" + "</div></div>", unsafe_allow_html=True)
-    c7.markdown("<div class='metric-box'><div class='metric-label'>RSI (14)</div><div class='metric-val'>" + f"{m['rsi']:.1f}" + "</div></div>", unsafe_allow_html=True)
-    c8.markdown("<div class='metric-box'><div class='metric-label'>P/E RATIO</div><div class='metric-val'>" + (f"{m['pe']:.1f}" if m['pe'] else "None") + "</div></div>", unsafe_allow_html=True)
+    m_cols = st.columns(6)
+    kpi_items = [("TODAY", "$" + f"{m['price']:.2f}", "#fff"), ("PREV CLOSE", "$" + f"{m['prev']:.2f}", "#fff"), ("MA20", "$" + f"{m['ma20']:.2f}", "#facc15"), ("MA50", "$" + f"{m['ma50']:.2f}", "#60a5fa"), ("MA200", "$" + f"{m['ma200']:.2f}", "#c084fc"), ("RSI (14)", f"{m['rsi']:.1f}", "#4ade80" if 40 < m["rsi"] < 70 else "#f87171")]
+    for idx, (lbl, val, col_v) in enumerate(kpi_items):
+        m_cols[idx].markdown("<div class='metric-box'><div class='metric-label'>" + lbl + "</div><div class='metric-val' style='color:" + col_v + ";'>" + val + "</div></div>", unsafe_allow_html=True)
 
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
     p_cols = st.columns(7)
-    periods = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
-    for idx_p, p_lbl in enumerate(periods):
-        if p_cols[idx_p].button(p_lbl, key="btn_p_" + p_lbl, use_container_width=True):
+    for idx, p_lbl in enumerate(["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]):
+        if p_cols[idx].button(p_lbl, key="p_" + p_lbl, use_container_width=True):
             st.session_state.chart_period = p_lbl
             st.rerun()
 
-    df_h = fetch_history_df(sel, st.session_state.chart_period, m["price"], refresh_nonce=nonce)
-
+    hdf = fetch_history_df(sym, st.session_state.chart_period, m["price"], refresh_nonce=nonce)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=df_h["Date"], y=df_h["Close"],
-        mode="lines", name=sel + " Close",
-        line=dict(color="#60a5fa", width=2.6, dash="dash"),
-        hovertemplate="<b>%{x|%Y-%m-%d %H:%M}</b><br>Price: <b>$%{y:.2f}</b><extra></extra>"
-    ))
-
-    if len(df_h) >= 20:
-        ma20_s = df_h["Close"].rolling(20).mean()
-        fig.add_trace(go.Scatter(
-            x=df_h["Date"], y=ma20_s,
-            mode="lines", name="MA20",
-            line=dict(color="#facc15", width=1.6, dash="dot"),
-            hovertemplate="MA20: <b>$%{y:.2f}</b><extra></extra>"
-        ))
-    if len(df_h) >= 50:
-        ma50_s = df_h["Close"].rolling(50).mean()
-        fig.add_trace(go.Scatter(
-            x=df_h["Date"], y=ma50_s,
-            mode="lines", name="MA50",
-            line=dict(color="#c084fc", width=1.6, dash="dash"),
-            hovertemplate="MA50: <b>$%{y:.2f}</b><extra></extra>"
-        ))
-
-    if st.session_state.show_walls:
-        _, combined_by_day, _, _, _ = _collect_multi_source_options(sel)
-        agg = compute_aggregate_real_walls(combined_by_day, m["price"])
-        for k_val, _, _ in agg.get("call_walls", []):
-            fig.add_hline(y=k_val, line_dash="dot", line_color="#4ade80", line_width=1.4,
-                          annotation_text="Call Wall $" + f"{k_val:g}", annotation_position="right",
-                          annotation_font=dict(color="#4ade80", size=14))
-        for k_val, _, _ in agg.get("put_walls", []):
-            fig.add_hline(y=k_val, line_dash="dot", line_color="#f87171", line_width=1.4,
-                          annotation_text="Put Wall $" + f"{k_val:g}", annotation_position="right",
-                          annotation_font=dict(color="#f87171", size=14))
-
-    y_min_val = float(df_h["Close"].min()) * 0.96
-    y_max_val = float(df_h["Close"].max()) * 1.04
-
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#061430",
-        plot_bgcolor="#040d21",
-        font=dict(color="#fff", size=16),
-        height=440,
-        margin=dict(l=10, r=125, t=20, b=30),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=16)),
-        hovermode="x unified"
-    )
-    fig.update_xaxes(showgrid=True, gridcolor="#1e3a8a", griddash="dash", tickfont=dict(size=16))
-    fig.update_yaxes(range=[y_min_val, y_max_val], showgrid=True, gridcolor="#1e3a8a", griddash="dash", tickprefix="$", tickfont=dict(size=16))
+    fig.add_trace(go.Scatter(x=hdf["Date"], y=hdf["Close"], mode="lines", name=sym + " Close", line=dict(color="#38bdf8", width=2.5, dash="dash")))
+    fig.add_hline(y=m["price"], line_dash="dot", line_color="#eab308", annotation_text="现价 $" + f"{m['price']:.2f}", annotation_font=dict(size=16, color="#eab308"))
+    fig.add_hline(y=m["ma20"], line_dash="dash", line_color="#facc15", annotation_text="MA20 $" + f"{m['ma20']:.2f}", annotation_font=dict(size=15, color="#facc15"))
+    fig.add_hline(y=m["ma50"], line_dash="dash", line_color="#60a5fa", annotation_text="MA50 $" + f"{m['ma50']:.2f}", annotation_font=dict(size=15, color="#60a5fa"))
+    fig.add_hline(y=m["ma200"], line_dash="dash", line_color="#c084fc", annotation_text="MA200 $" + f"{m['ma200']:.2f}", annotation_font=dict(size=15, color="#c084fc"))
+    fig.update_layout(template="plotly_dark", paper_bgcolor="#061430", plot_bgcolor="#041026", height=360, margin=dict(l=10, r=10, t=25, b=10), legend=dict(orientation="h", y=1.08, font=dict(size=17)), xaxis=dict(tickfont=dict(size=16)), yaxis=dict(tickfont=dict(size=16)))
     st.plotly_chart(fig, use_container_width=True)
-
-    st.session_state.show_walls = st.checkbox("叠加真实期权 Call / Put Wall 阻力支撑线", value=st.session_state.show_walls)
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>PRICE LEVEL CALCULATOR & TIERED PROFIT-TAKING (T212 STYLE)</div>", unsafe_allow_html=True)
-    pc1, pc2, pc3, pc4, pc5 = st.columns([1.5, 1.3, 1.3, 1.4, 1.4])
-    ref_price = pc1.number_input("基准价格 ($)", value=float(m["price"]), step=0.5, format="%.2f")
-    shares = pc2.number_input("持仓股数", value=100, step=10)
-    up_step = pc3.number_input("上涨阶梯 (%)", value=2.0, step=0.5, format="%.1f")
-    dn_step = pc4.number_input("下跌阶梯 (%)", value=2.0, step=0.5, format="%.1f")
-    retained_pct = pc5.number_input("冲高保留底仓 (%)", value=50.0, step=5.0, format="%.0f")
-
-    levels = [
-        ("高抛卖出 (-20%)", -20.0), ("高抛卖出 (-15%)", -15.0), ("高抛卖出 (-12%)", -12.0),
-        ("高抛卖出 (-10%)", -10.0), ("高抛卖出 (-8%)", -8.0), ("高抛卖出 (-6%)", -6.0),
-        ("基准价格 (0%)", 0.0),
-        ("分批买入 (+6%)", 6.0), ("分批买入 (+8%)", 8.0), ("分批买入 (+10%)", 10.0),
-        ("分批买入 (+12%)", 12.0), ("分批买入 (+15%)", 15.0), ("分批买入 (+20%)", 20.0)
-    ]
-    calc_rows = []
-    for lbl, pct_v in levels:
-        t_price = round(ref_price * (1.0 + pct_v / 100.0), 2)
-        diff_usd = round(t_price - ref_price, 2)
-        sell_sh = int(shares * (1.0 - retained_pct / 100.0)) if pct_v < 0 else 0
-        buy_sh = int((shares * 0.25 * (abs(pct_v) / max(dn_step, 1.0))) / 2) if pct_v > 0 else 0
-        calc_rows.append({
-            "策略档位": lbl,
-            "目标价格 ($)": t_price,
-            "较基准价差 ($)": diff_usd,
-            "涨跌幅度 (%)": pct_v,
-            "建议卖出股数": sell_sh,
-            "建议买入股数": buy_sh,
-            "预估变动金额 ($)": round(diff_usd * (sell_sh if pct_v < 0 else (buy_sh if pct_v > 0 else shares)), 2)
-        })
-
-    df_calc = pd.DataFrame(calc_rows)
-    st.dataframe(df_calc, use_container_width=True, hide_index=True, height=440)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown("<div class='module-container'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>PORTFOLIO ALLOCATION & RISK OVERVIEW</div>", unsafe_allow_html=True)
-    pos_val = ref_price * shares
-    a1, a2, a3, a4 = st.columns(4)
-    a1.markdown("<div class='metric-box'><div class='metric-label'>当前持仓市值</div><div class='metric-val'>$" + f"{pos_val:,.2f}" + "</div></div>", unsafe_allow_html=True)
-    a2.markdown("<div class='metric-box'><div class='metric-label'>底仓保留比例</div><div class='metric-val'>" + f"{retained_pct:.0f}%" + "</div></div>", unsafe_allow_html=True)
-    a3.markdown("<div class='metric-box'><div class='metric-label'>上/下阶梯步长</div><div class='metric-val'>+" + f"{up_step:.1f}% / -{dn_step:.1f}%" + "</div></div>", unsafe_allow_html=True)
-    a4.markdown("<div class='metric-box'><div class='metric-label'>52周区间位置</div><div class='metric-val'>$" + f"{m['low52']:.0f} - ${m['high52']:.0f}" + "</div></div>", unsafe_allow_html=True)
+    st.markdown("<div class='card-header'>📉 百分比跌幅/涨幅挂单价位网格 (-20% ~ +20%)</div>", unsafe_allow_html=True)
+    pct_steps = [-20, -15, -12, -10, -8, -6, 6, 8, 10, 12, 15, 20]
+    grid_rows = []
+    for ps in pct_steps:
+        tgt = round(m["price"] * (1 + ps / 100.0), 2)
+        diff_d = round(tgt - m["price"], 2)
+        grid_rows.append({"百分比": f"{ps:+d}%", "挂单目标价": f"${tgt:.2f}", "价差 ($)": f"{diff_d:+.2f}", "建议类型": "分批低吸 / 止盈留底仓" if ps < 0 else "分批止盈 / 保留50%底仓"})
+    st.dataframe(pd.DataFrame(grid_rows), use_container_width=True, hide_index=True, height=445)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
 # ==================== PAGE 3: OPTIONS INTELLIGENCE ====================
-def render_options_intelligence():
-    h1, h2 = st.columns([4, 1.5])
-    h1.markdown("### Options Intelligence")
-    sel = h2.selectbox(
-        "选择股票",
-        st.session_state.tickers,
-        index=st.session_state.tickers.index(st.session_state.selected_ticker) if st.session_state.selected_ticker in st.session_state.tickers else 0,
-        label_visibility="collapsed",
-        key="opt_sel_box"
-    )
-    if sel != st.session_state.selected_ticker:
-        select_ticker_with_natal_first(sel)
-        st.rerun()
-
-    step1_resolve_individual_stock_fundamentals(sel)
+@st.fragment(run_every=180)
+def render_native_options_intelligence():
+    sym = st.session_state.selected_ticker
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    m = fetch_stock_metrics(sel, live=st.session_state.use_live_api, refresh_nonce=nonce)
-    spot = m["price"]
+    m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    spot_price = m["price"]
     prev_spot = m["prev"]
 
-    exp_timestamps, cdf, pdf = fetch_real_option_chain_for_date(sel, None, spot=spot)
+    c1, c2, c3, c4 = st.columns([1.4, 2.2, 1.4, 1.4])
+    if c1.button("< Market Watch", use_container_width=True):
+        st.session_state.page = "Market Watch"
+        st.rerun()
+    picked = c2.selectbox("Select Option Ticker", st.session_state.tickers, index=st.session_state.tickers.index(sym) if sym in st.session_state.tickers else 0, key="opt_tk_sel", label_visibility="collapsed")
+    if picked != sym:
+        select_ticker_with_natal_first(picked)
+        st.rerun()
+    if c3.button("REFRESH CHAIN", use_container_width=True):
+        st.cache_data.clear()
+        st.session_state["opt_persistent_cache"] = {}
+        reset_ticker_isolated_store(sym)
+        bump_calc_nonce()
+        st.rerun()
+    st.session_state.show_walls = c4.toggle("显示多空墙", value=st.session_state.show_walls)
+
+    exp_list, cdf, pdf = fetch_real_option_chain_for_date(sym, None, spot=spot_price)
 
     render_12m_cycle_block_above_options(
-        symbol=sel,
+        symbol=sym,
         m_data=m,
         cdf=cdf,
         pdf=pdf,
-        spot_price=spot,
+        spot_price=spot_price,
         prev_spot=prev_spot,
     )
 
-    st.markdown("<div class='module-container' style='padding:8px 4px;'>", unsafe_allow_html=True)
-    custom_matrix_html, custom_h = build_custom_option_matrix_html(sel, spot)
+    st.markdown("<div class='module-container'>", unsafe_allow_html=True)
+    custom_matrix_html, custom_h = build_custom_option_matrix_html(sym, spot_price)
     st.components.v1.html(custom_matrix_html, height=custom_h, scrolling=False)
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>EXPIRATION DATE & STRIKE OPEN INTEREST / VOLUME</div>", unsafe_allow_html=True)
-    if exp_timestamps:
-        exp_labels = [datetime.fromtimestamp(ts).strftime("%Y-%m-%d") for ts in exp_timestamps[:10]]
-        chosen_exp = st.selectbox("选择到期日 (Expiration Date)", exp_labels, key="opt_exp_box")
-        chosen_ts = exp_timestamps[exp_labels.index(chosen_exp)]
-        _, cdf_d, pdf_d = fetch_real_option_chain_for_date(sel, chosen_ts, spot=spot)
+    st.markdown("<div class='card-header'>📊 期权链明细与高成交/高未平仓合约 (OI & Volume)</div>", unsafe_allow_html=True)
+    if exp_list:
+        exp_labels = [datetime.fromtimestamp(ts).strftime("%Y-%m-%d") for ts in exp_list]
+        chosen_exp = st.selectbox("选择期权到期日查看明细", exp_labels, index=0, key="opt_exp_detail_sel")
+        chosen_ts = exp_list[exp_labels.index(chosen_exp)]
+        _, d_cdf, d_pdf = fetch_real_option_chain_for_date(sym, chosen_ts, spot=spot_price)
+        if _is_valid_chain_pair(d_cdf, d_pdf):
+            t_c, t_p = st.columns(2)
+            with t_c:
+                st.markdown("**🟢 Call 合约（按未平仓量 OI 降序）**")
+                c_show = d_cdf.sort_values("openInterest", ascending=False).head(15)[["strike", "lastPrice", "openInterest", "volume"]].reset_index(drop=True)
+                st.dataframe(c_show, use_container_width=True, hide_index=True, height=340)
+            with t_p:
+                st.markdown("**🔴 Put 合约（按未平仓量 OI 降序）**")
+                p_show = d_pdf.sort_values("openInterest", ascending=False).head(15)[["strike", "lastPrice", "openInterest", "volume"]].reset_index(drop=True)
+                st.dataframe(p_show, use_container_width=True, hide_index=True, height=340)
+        else:
+            st.info("该到期日暂无可用期权合约明细。")
     else:
-        chosen_exp = datetime.today().strftime("%Y-%m-%d")
-        cdf_d, pdf_d = cdf, pdf
-
-    if not cdf_d.empty and not pdf_d.empty:
-        c_oi = safe_col_sum(cdf_d, "openInterest")
-        p_oi = safe_col_sum(pdf_d, "openInterest")
-        c_vol = safe_col_sum(cdf_d, "volume")
-        p_vol = safe_col_sum(pdf_d, "volume")
-        pcr_oi = round(p_oi / c_oi, 2) if c_oi > 0 else 0.0
-
-        o1, o2, o3, o4, o5 = st.columns(5)
-        o1.markdown("<div class='metric-box'><div class='metric-label'>CALL OI (" + chosen_exp + ")</div><div class='metric-val'>" + f"{c_oi:,}" + "</div></div>", unsafe_allow_html=True)
-        o2.markdown("<div class='metric-box'><div class='metric-label'>PUT OI (" + chosen_exp + ")</div><div class='metric-val'>" + f"{p_oi:,}" + "</div></div>", unsafe_allow_html=True)
-        o3.markdown("<div class='metric-box'><div class='metric-label'>PUT/CALL OI RATIO</div><div class='metric-val'>" + f"{pcr_oi:.2f}" + "</div></div>", unsafe_allow_html=True)
-        o4.markdown("<div class='metric-box'><div class='metric-label'>CALL VOLUME</div><div class='metric-val'>" + f"{c_vol:,}" + "</div></div>", unsafe_allow_html=True)
-        o5.markdown("<div class='metric-box'><div class='metric-label'>PUT VOLUME</div><div class='metric-val'>" + f"{p_vol:,}" + "</div></div>", unsafe_allow_html=True)
-
-        st.session_state.show_all_strikes = st.checkbox("显示全部行权价（默认仅显示现价 ±25% 核心区间）", value=st.session_state.show_all_strikes)
-        c_sub = cdf_d[["strike", "openInterest", "volume", "lastPrice"]].copy() if all(k in cdf_d.columns for k in ["strike", "openInterest", "volume", "lastPrice"]) else pd.DataFrame()
-        p_sub = pdf_d[["strike", "openInterest", "volume", "lastPrice"]].copy() if all(k in pdf_d.columns for k in ["strike", "openInterest", "volume", "lastPrice"]) else pd.DataFrame()
-
-        if not c_sub.empty and not p_sub.empty:
-            c_sub = c_sub.rename(columns={"openInterest": "Call OI", "volume": "Call Vol", "lastPrice": "Call Last"})
-            p_sub = p_sub.rename(columns={"openInterest": "Put OI", "volume": "Put Vol", "lastPrice": "Put Last"})
-            merged_chain = pd.merge(c_sub, p_sub, on="strike", how="outer").fillna(0).sort_values("strike")
-            if not st.session_state.show_all_strikes:
-                merged_chain = merged_chain[(merged_chain["strike"] >= spot * 0.75) & (merged_chain["strike"] <= spot * 1.25)]
-            st.dataframe(merged_chain, use_container_width=True, hide_index=True, height=420)
-    else:
-        st.info("当前标的暂无可用期权明细链。")
+        st.info("暂未获取到期权到期日列表。")
     st.markdown("</div>", unsafe_allow_html=True)
 
 
+# ==================== PAGE ROUTER ====================
 if st.session_state.page == "Market Watch":
     render_native_market_watch()
 elif st.session_state.page == "Stock Analysis":
-    render_stock_analysis()
-elif st.session_state.page == "Options Intelligence":
-    render_options_intelligence()
+    render_native_stock_analysis()
+else:
+    render_native_options_intelligence()
