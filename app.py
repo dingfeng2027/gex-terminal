@@ -3158,42 +3158,6 @@ def render_entry_exit_execution_chart(
         ),
     ))
 
-    # 在当前时间点（如 12/06 ~ 12/13 之间的 12/10）画一条从上到下的竖线，并在准确现价点画圆点显示当前现价
-    now_x_dt = datetime.combine(today_d, datetime.min.time())
-    fig_exec.add_vline(
-        x=now_x_dt,
-        line_color="#0f172a",
-        line_width=1.8,
-        line_dash="dash",
-    )
-    fig_exec.add_annotation(
-        x=now_x_dt,
-        y=1.01,
-        xref="x",
-        yref="paper",
-        text=f"📍 {today_d.strftime('%m/%d')} 现价 ${spot_price:.2f}",
-        showarrow=False,
-        yanchor="bottom",
-        font=dict(size=12.5, color="#0f172a"),
-        bgcolor="rgba(250, 204, 21, 0.95)",
-        bordercolor="#ca8a04",
-        borderwidth=1,
-    )
-    fig_exec.add_trace(go.Scatter(
-        x=[now_x_dt],
-        y=[spot_price],
-        mode="markers+text",
-        name=f"{symbol} 当前现价点",
-        text=[f"现价 ${spot_price:.2f}"],
-        textposition="top center",
-        textfont=dict(size=13, color="#0f172a"),
-        marker=dict(
-            size=12,
-            color="#eab308",
-            line=dict(color="#0f172a", width=2),
-        ),
-    ))
-
     level_specs = [
         (tp2_px, "#7c3aed", "dash", f"🟣 止盈 2 档 (TP2): ${tp2_px:.2f} (较成交 +${tp2_px - buy1_px:.2f})"),
         (tp1_px, "#16a34a", "solid", f"🟢 止盈 1 档 (TP1): ${tp1_px:.2f} (成交 +$10.00 起步)"),
@@ -3932,267 +3896,208 @@ def render_native_market_watch():
         bump_calc_nonce()
         st.rerun()
 
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
-
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
     rows = []
-    cur_nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    for t in st.session_state.tickers:
-        m = fetch_stock_metrics(t, live=st.session_state.use_live_api, refresh_nonce=cur_nonce)
-        diff = m["price"] - m["prev"]
-        pct = (diff / m["prev"] * 100) if m["prev"] else 0.0
+    gainers = 0
+    losers = 0
+    for sym in st.session_state.tickers:
+        d = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+        er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce)
+        next_er = er_info.get("next_date") or "—"
+        chg = round(d["price"] - d["prev"], 2)
+        pct = round((chg / d["prev"]) * 100, 2) if d["prev"] else 0.0
+        if chg > 0:
+            gainers += 1
+        elif chg < 0:
+            losers += 1
         rows.append({
-            "Ticker": t,
-            "Company": m["name"],
-            "Price": round(m["price"], 2),
-            "Chg%": round(pct, 2),
-            "MA20": round(m["ma20"], 2),
-            "RSI14": round(m["rsi"], 1),
-            "52W High": round(m["high52"], 2),
-            "52W Low": round(m["low52"], 2),
-            "Mkt Cap": m["mcap"],
-            "Src": m["src"],
+            "COMPANY CODE": sym,
+            "EARNINGS": next_er,
+            "SRC": d.get("src", ""),
+            "TODAY PRICE": d["price"],
+            "YESTERDAY PRICE": d["prev"],
+            "CHANGE": chg,
+            "% CHANGE": pct,
+            "MA20": d["ma20"],
+            "MA50": d["ma50"],
+            "MA200": d["ma200"],
+            "PE RATE": str(d['pe']) if d['pe'] else "None",
+            "YEARLY HIGH": d["high52"],
+            "YEARLY LOW": d["low52"],
+            "RSI (14)": d["rsi"]
         })
 
     df_watch = pd.DataFrame(rows)
-    st.markdown("<div class='module-container' style='padding: 6px 4px; margin-bottom: 6px;'>", unsafe_allow_html=True)
-    st.markdown("<div class='card-header'>ALL MONITORED TICKERS (21)</div>", unsafe_allow_html=True)
 
-    def color_chg(val):
-        if isinstance(val, (int, float)):
-            if val > 0:
-                return "color: #4ade80; font-weight: 500;"
-            elif val < 0:
-                return "color: #f87171; font-weight: 500;"
-        return ""
+    def style_watch(val, col):
+        base = "background-color: #07193d; font-size: 23px; font-weight: 500;"
+        if col in ["CHANGE", "% CHANGE"]:
+            color_str = "#4ade80" if val > 0 else ("#f87171" if val < 0 else "#fff")
+            return base + " color: " + color_str + ";"
+        if col == "RSI (14)":
+            bg_col = "#dc2626" if val >= 70 else ("#eab308" if val <= 40 else "#16a34a")
+            fg_col = "#000" if val <= 40 else "#fff"
+            return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 23px; font-weight: 600;"
+        if col == "COMPANY CODE":
+            return "background-color: #09204d; color: #ffffff; font-size: 23px; font-weight: 600;"
+        if col == "EARNINGS":
+            is_er_day = (str(val) == datetime.today().strftime("%Y-%m-%d"))
+            if is_er_day:
+                return "background-color: #ea580c; color: #ffffff; font-size: 22px; font-weight: 700;"
+            return "background-color: #07193d; color: #fdba74; font-size: 22px; font-weight: 500;"
+        return base + " color: #ffffff;"
 
-    styled_df = df_watch.style.map(color_chg, subset=["Chg%"]).format({
-        "Price": "{:.2f}",
-        "Chg%": "{:+.2f}%",
-        "MA20": "{:.2f}",
-        "RSI14": "{:.1f}",
-        "52W High": "{:.2f}",
-        "52W Low": "{:.2f}",
+    styled_df = df_watch.style.apply(lambda col_s: [style_watch(v, col_s.name) for v in col_s], axis=0).format({
+        "TODAY PRICE": "${:.2f}",
+        "YESTERDAY PRICE": "${:.2f}",
+        "CHANGE": "{:+.2f}",
+        "% CHANGE": "{:+.2f}%",
+        "MA20": "${:.2f}",
+        "MA50": "${:.2f}",
+        "MA200": "${:.2f}",
+        "YEARLY HIGH": "${:.2f}",
+        "YEARLY LOW": "${:.2f}",
+        "RSI (14)": "{:.1f}"
     })
-    st.dataframe(styled_df, use_container_width=True, hide_index=True, height=780)
-    st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
-    st.markdown("### QUICK JUMP TO ANALYSIS")
-    q_cols = st.columns(6)
-    for idx, t in enumerate(st.session_state.tickers):
-        if q_cols[idx % 6].button(f"📈 {t}", key=f"jump_{t}", use_container_width=True):
-            select_ticker_with_natal_first(t, target_page="Stock Analysis")
-            st.rerun()
+    st.dataframe(styled_df, use_container_width=True, height=790, hide_index=True)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.markdown(f"<div class='metric-box'><div class='metric-label'>MONITORED TICKERS</div><div class='metric-val'>{len(st.session_state.tickers)}</div></div>", unsafe_allow_html=True)
+    m2.markdown(f"<div class='metric-box' style='border-color:#16a34a;'><div class='metric-label' style='color:#4ade80;'>GAINERS</div><div class='metric-val' style='color:#4ade80;'>{gainers}</div></div>", unsafe_allow_html=True)
+    m3.markdown(f"<div class='metric-box' style='border-color:#dc2626;'><div class='metric-label' style='color:#f87171;'>LOSERS</div><div class='metric-val' style='color:#f87171;'>{losers}</div></div>", unsafe_allow_html=True)
+    m4.markdown(f"<div class='metric-box' style='border-color:#eab308;'><div class='metric-label' style='color:#facc15;'>DATA FEED</div><div class='metric-val' style='color:#facc15; font-size:25px;'>{'NASDAQ LIVE' if st.session_state.use_live_api else 'OFFLINE'}</div></div>", unsafe_allow_html=True)
+
+    st.markdown("<div style='margin-top:8px; font-size:23px; font-weight:500; color:#93c5fd;'>快速切换标的（自动先执行个股五行建档）：</div>", unsafe_allow_html=True)
+    quick_cols = st.columns(7)
+    for idx_t, t_sym in enumerate(st.session_state.tickers):
+        with quick_cols[idx_t % 7]:
+            if st.button(f"📌 {t_sym}", key=f"mw_pick_{t_sym}", use_container_width=True):
+                select_ticker_with_natal_first(t_sym)
+                st.rerun()
 
 
 # ==================== PAGE 2: STOCK ANALYSIS ====================
 @st.fragment(run_every=180)
 def render_native_stock_analysis():
-    c1, c2, c3, c4 = st.columns([2.2, 2.2, 1.3, 1.3])
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    c1, c2, c3 = st.columns([1.8, 3.4, 1.4])
     c1.markdown("### Stock Analysis")
-    sel_t = c2.selectbox(
-        "选择股票",
-        st.session_state.tickers,
-        index=st.session_state.tickers.index(st.session_state.selected_ticker) if st.session_state.selected_ticker in st.session_state.tickers else 0,
-        label_visibility="collapsed",
-    )
-    if sel_t != st.session_state.selected_ticker:
-        select_ticker_with_natal_first(sel_t)
+    if st.session_state.selected_ticker not in st.session_state.tickers:
+        st.session_state.tickers.append(st.session_state.selected_ticker)
+    chosen_sym = c2.selectbox("选择股票代码", options=st.session_state.tickers, index=st.session_state.tickers.index(st.session_state.selected_ticker), key="sa_sym_sel")
+    if chosen_sym != st.session_state.selected_ticker:
+        select_ticker_with_natal_first(chosen_sym)
+        st.rerun()
+    period_choice = c3.selectbox("周期", options=["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"], index=["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"].index(st.session_state.chart_period), key="sa_per_sel")
+    if period_choice != st.session_state.chart_period:
+        st.session_state.chart_period = period_choice
         st.rerun()
 
-    if c3.button("🔄 刷新", use_container_width=True):
-        st.cache_data.clear()
-        reset_ticker_isolated_store(sel_t)
-        bump_calc_nonce()
-        st.rerun()
-    if c4.button("期权分析 ▶", use_container_width=True):
-        select_ticker_with_natal_first(sel_t, target_page="Options Intelligence")
-        st.rerun()
+    sym = st.session_state.selected_ticker
+    natal = step1_resolve_individual_stock_fundamentals(sym)
+    d = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    chg = round(d["price"] - d["prev"], 2)
+    pct = round((chg / d["prev"]) * 100, 2) if d["prev"] else 0.0
+    color_hex = "#4ade80" if chg >= 0 else "#f87171"
+    sign_str = "+" if chg >= 0 else ""
 
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='module-container'><div class='card-header'>{sym} - {d['name']} ({d.get('src', 'NQ')}) · {natal['wuxing_positioning']}</div><div style='font-size:44px; font-weight:600; color:#fff;'>${d['price']:.2f} <span style='font-size:26px; color:{color_hex};'>{sign_str}{chg:.2f} ({sign_str}{pct:.2f}%)</span></div><div style='color:#93c5fd; font-size:21px; margin-top:4px;'>五行建档：{natal['birthday_mode']} · 年月日柱 {natal['birth_year_ganzhi']}/{natal['birth_month_ganzhi']}/{natal['ganzhi']} · MA20: ${d['ma20']:.2f} | MA50: ${d['ma50']:.2f} | MA200: ${d['ma200']:.2f} | RSI(14): {d['rsi']:.1f}</div></div>", unsafe_allow_html=True)
 
-    cur_nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    m = fetch_stock_metrics(sel_t, live=st.session_state.use_live_api, refresh_nonce=cur_nonce)
-    diff = m["price"] - m["prev"]
-    pct = (diff / m["prev"] * 100) if m["prev"] else 0.0
-    sign = "+" if diff >= 0 else ""
-    clr = "#4ade80" if diff >= 0 else "#f87171"
-
-    st.markdown(f"""
-    <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; margin-bottom:6px;">
-        <div>
-            <span style="font-size:32px; font-weight:600; color:#fff;">{sel_t}</span>
-            <span style="font-size:22px; color:#93c5fd; margin-left:8px;">{m['name']} [{m['src']}]</span>
-        </div>
-        <div>
-            <span style="font-size:34px; font-weight:600; color:#fff;">${m['price']:.2f}</span>
-            <span style="font-size:23px; font-weight:500; color:{clr}; margin-left:10px;">{sign}{diff:.2f} ({sign}{pct:.2f}%)</span>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    m1, m2, m3, m4, m5, m6 = st.columns(6)
-    m1.markdown(f"<div class='metric-box'><div class='metric-label'>MA20</div><div class='metric-val'>${m['ma20']:.2f}</div></div>", unsafe_allow_html=True)
-    m2.markdown(f"<div class='metric-box'><div class='metric-label'>MA50</div><div class='metric-val'>${m['ma50']:.2f}</div></div>", unsafe_allow_html=True)
-    m3.markdown(f"<div class='metric-box'><div class='metric-label'>MA200</div><div class='metric-val'>${m['ma200']:.2f}</div></div>", unsafe_allow_html=True)
-    m4.markdown(f"<div class='metric-box'><div class='metric-label'>RSI (14)</div><div class='metric-val'>{m['rsi']:.1f}</div></div>", unsafe_allow_html=True)
-    m5.markdown(f"<div class='metric-box'><div class='metric-label'>52W HIGH</div><div class='metric-val'>${m['high52']:.2f}</div></div>", unsafe_allow_html=True)
-    m6.markdown(f"<div class='metric-box'><div class='metric-label'>52W LOW</div><div class='metric-val'>${m['low52']:.2f}</div></div>", unsafe_allow_html=True)
-
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 6px 0;'></div>", unsafe_allow_html=True)
-
-    st.markdown("<div class='module-container' style='padding: 6px 4px; margin-bottom: 6px;'>", unsafe_allow_html=True)
-    st.markdown(f"<div class='card-header'>{sel_t} PRICE ACTION & PERCENTAGE LEVELS</div>", unsafe_allow_html=True)
-
-    p_cols = st.columns(7)
-    periods = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
-    for idx, p_lbl in enumerate(periods):
-        if p_cols[idx].button(p_lbl, key=f"per_{p_lbl}", use_container_width=True):
-            st.session_state.chart_period = p_lbl
-            st.rerun()
-
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
-
-    df_hist = fetch_history_df(sel_t, st.session_state.chart_period, m["price"], refresh_nonce=cur_nonce)
+    df_h = fetch_history_df(sym, st.session_state.chart_period, d["price"], refresh_nonce=nonce)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=df_hist["Date"], y=df_hist["Close"],
-        mode="lines", name=f"{sel_t} Close",
-        line=dict(color="#38bdf8", width=2.4, dash="dot")
+    fig.add_trace(go.Candlestick(
+        x=df_h["Date"], open=df_h["Open"], high=df_h["High"], low=df_h["Low"], close=df_h["Close"],
+        name=sym, increasing_line_color="#16a34a", decreasing_line_color="#dc2626",
+        increasing_fillcolor="#22c55e", decreasing_fillcolor="#ef4444"
     ))
-
-    pct_levels = [
-        (0.20, "+20%", "#4ade80"),
-        (0.15, "+15%", "#4ade80"),
-        (0.12, "+12%", "#4ade80"),
-        (0.10, "+10%", "#4ade80"),
-        (0.08, "+8%", "#4ade80"),
-        (0.06, "+6%", "#4ade80"),
-        (-0.06, "-6%", "#f87171"),
-        (-0.08, "-8%", "#f87171"),
-        (-0.10, "-10%", "#f87171"),
-        (-0.12, "-12%", "#f87171"),
-        (-0.15, "-15%", "#f87171"),
-        (-0.20, "-20%", "#f87171"),
-    ]
-    base_p = m["price"]
-    for r_val, r_txt, r_col in pct_levels:
-        lvl_p = base_p * (1 + r_val)
-        fig.add_hline(
-            y=lvl_p, line_dash="dot", line_color=r_col, line_width=1.3,
-            annotation_text=f" {r_txt} (${lvl_p:.2f}) ",
-            annotation_position="right",
-            annotation_font=dict(size=16, color=r_col),
-            annotation_bgcolor="rgba(6, 20, 48, 0.85)"
-        )
-
-    y_min_val = min(float(df_hist["Close"].min()), base_p * 0.78) * 0.98
-    y_max_val = max(float(df_hist["Close"].max()), base_p * 1.22) * 1.02
-
+    fig.add_trace(go.Scatter(x=df_h["Date"], y=df_h["Close"].rolling(20).mean(), name="MA20", line=dict(color="#eab308", width=2.2)))
+    fig.add_trace(go.Scatter(x=df_h["Date"], y=df_h["Close"].rolling(50).mean(), name="MA50", line=dict(color="#3b82f6", width=2.2)))
     fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#061430", plot_bgcolor="#061430",
-        font=dict(color="#ffffff", size=18),
-        height=640, margin=dict(l=12, r=175, t=28, b=36),
-        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=18)),
-        yaxis=dict(range=[y_min_val, y_max_val], gridcolor="#1e3a8a", tickfont=dict(size=18), side="right"),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=18)),
-        hovermode="x unified"
+        template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
+        font=dict(color="#0f172a", size=18), height=520, margin=dict(l=12, r=12, t=24, b=16),
+        xaxis_rangeslider_visible=False, legend=dict(orientation="h", y=1.03, font=dict(size=18, color="#0f172a"))
     )
+    fig.update_xaxes(gridcolor="#e2e8f0", tickfont=dict(size=18, color="#0f172a"))
+    fig.update_yaxes(gridcolor="#e2e8f0", tickfont=dict(size=18, color="#0f172a"))
     st.plotly_chart(fig, use_container_width=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.markdown(f"<div class='metric-box'><div class='metric-label'>52W HIGH</div><div class='metric-val'>${d['high52']:.2f}</div></div>", unsafe_allow_html=True)
+    k2.markdown(f"<div class='metric-box'><div class='metric-label'>52W LOW</div><div class='metric-val'>${d['low52']:.2f}</div></div>", unsafe_allow_html=True)
+    k3.markdown(f"<div class='metric-box'><div class='metric-label'>P/E RATIO</div><div class='metric-val'>{str(d['pe']) if d['pe'] else 'N/A'}</div></div>", unsafe_allow_html=True)
+    k4.markdown(f"<div class='metric-box'><div class='metric-label'>MARKET CAP</div><div class='metric-val'>{d['mcap']}</div></div>", unsafe_allow_html=True)
 
 
 # ==================== PAGE 3: OPTIONS INTELLIGENCE ====================
 @st.fragment(run_every=180)
 def render_native_options_intelligence():
-    c1, c2, c3, c4 = st.columns([2.2, 2.2, 1.3, 1.3])
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    c1, c2, c3, c4 = st.columns([1.8, 3.0, 1.2, 1.0])
     c1.markdown("### Options Intelligence")
-    sel_t = c2.selectbox(
-        "选择期权标的",
-        st.session_state.tickers,
-        index=st.session_state.tickers.index(st.session_state.selected_ticker) if st.session_state.selected_ticker in st.session_state.tickers else 0,
-        key="opt_sel_box",
-        label_visibility="collapsed",
-    )
-    if sel_t != st.session_state.selected_ticker:
-        select_ticker_with_natal_first(sel_t)
+    if st.session_state.selected_ticker not in st.session_state.tickers:
+        st.session_state.tickers.append(st.session_state.selected_ticker)
+    chosen_opt_sym = c2.selectbox("选择期权标的", options=st.session_state.tickers, index=st.session_state.tickers.index(st.session_state.selected_ticker), key="oi_sym_sel")
+    if chosen_opt_sym != st.session_state.selected_ticker:
+        select_ticker_with_natal_first(chosen_opt_sym)
         st.rerun()
+    st.session_state.show_walls = c3.checkbox("显示多空墙", value=st.session_state.show_walls)
+    st.session_state.show_all_strikes = c4.checkbox("全部行权价", value=st.session_state.show_all_strikes)
 
-    if c3.button("🔄 刷新", key="opt_ref", use_container_width=True):
-        st.cache_data.clear()
-        reset_ticker_isolated_store(sel_t)
-        bump_calc_nonce()
-        st.rerun()
-    if c4.button("◀ 股票分析", key="opt_back", use_container_width=True):
-        select_ticker_with_natal_first(sel_t, target_page="Stock Analysis")
-        st.rerun()
-
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'></div>", unsafe_allow_html=True)
-
-    cur_nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    m = fetch_stock_metrics(sel_t, live=st.session_state.use_live_api, refresh_nonce=cur_nonce)
-    spot = m["price"]
-    exp_list, cdf, pdf = fetch_real_option_chain_for_date(sel_t, None, spot=spot)
+    sym = st.session_state.selected_ticker
+    d = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    spot = d["price"]
+    prev_spot = d.get("prev", spot)
+    auto_vol = float(d.get("annual_vol", 0.35) or 0.35)
+    exp_list, cdf, pdf = fetch_real_option_chain_for_date(sym, spot=spot)
 
     render_12m_cycle_block_above_options(
-        symbol=sel_t,
-        m_data=m,
+        symbol=sym,
+        m_data=d,
         cdf=cdf,
         pdf=pdf,
         spot_price=spot,
-        prev_spot=m["prev"],
+        prev_spot=prev_spot,
     )
 
-    custom_html, custom_h = build_custom_option_matrix_html(sel_t, spot)
+    custom_html, custom_h = build_custom_option_matrix_html(sym, spot)
     st.components.v1.html(custom_html, height=custom_h, scrolling=False)
 
-    st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 6px 0;'></div>", unsafe_allow_html=True)
-
-    st.markdown("<div class='module-container' style='padding: 6px 4px; margin-bottom: 6px;'>", unsafe_allow_html=True)
-    st.markdown(f"<div class='card-header'>{sel_t} OPTIONS OI & GAMMA STRIKE DISTRIBUTION</div>", unsafe_allow_html=True)
-
+    st.markdown("<div class='module-container'><div class='card-header'>到期日与期权链明细 (100% REAL DATA)</div>", unsafe_allow_html=True)
     if exp_list:
         exp_labels = [datetime.fromtimestamp(ts).strftime("%Y-%m-%d") for ts in exp_list]
-        chosen_exp_str = st.selectbox("选择到期日 (Expiration Date)", exp_labels, index=0)
+        chosen_exp_str = st.selectbox("选择到期日查看完整期权链", options=exp_labels, index=0, key=f"exp_sel_{sym}")
         chosen_ts = exp_list[exp_labels.index(chosen_exp_str)]
-        _, cdf_d, pdf_d = fetch_real_option_chain_for_date(sel_t, chosen_ts, spot=spot)
+        _, c_sel_df, p_sel_df = fetch_real_option_chain_for_date(sym, target_dt_timestamp=chosen_ts, spot=spot)
+
+        if _is_valid_chain_pair(c_sel_df, p_sel_df):
+            c_sub = c_sel_df[["strike", "lastPrice", "openInterest", "volume"]].copy()
+            p_sub = p_sel_df[["strike", "lastPrice", "openInterest", "volume"]].copy()
+            c_sub.columns = ["Strike", "Call Last", "Call OI", "Call Vol"]
+            p_sub.columns = ["Strike", "Put Last", "Put OI", "Put Vol"]
+            merged_chain = pd.merge(c_sub, p_sub, on="Strike", how="outer").sort_values("Strike")
+
+            if not st.session_state.show_all_strikes:
+                merged_chain = merged_chain[(merged_chain["Strike"] >= spot * 0.80) & (merged_chain["Strike"] <= spot * 1.20)]
+
+            st.dataframe(merged_chain.reset_index(drop=True), use_container_width=True, height=340, hide_index=True)
+
+            tot_c_oi = safe_col_sum(c_sel_df, "openInterest")
+            tot_p_oi = safe_col_sum(p_sel_df, "openInterest")
+            pcr_oi = round(tot_p_oi / tot_c_oi, 2) if tot_c_oi > 0 else 0.0
+
+            m1, m2, m3, m4 = st.columns(4)
+            m1.markdown(f"<div class='metric-box'><div class='metric-label'>SPOT PRICE</div><div class='metric-val'>${spot:.2f}</div></div>", unsafe_allow_html=True)
+            m2.markdown(f"<div class='metric-box' style='border-color:#16a34a;'><div class='metric-label' style='color:#4ade80;'>CALL OI</div><div class='metric-val' style='color:#4ade80;'>{tot_c_oi:,}</div></div>", unsafe_allow_html=True)
+            m3.markdown(f"<div class='metric-box' style='border-color:#dc2626;'><div class='metric-label' style='color:#f87171;'>PUT OI</div><div class='metric-val' style='color:#f87171;'>{tot_p_oi:,}</div></div>", unsafe_allow_html=True)
+            m4.markdown(f"<div class='metric-box' style='border-color:#eab308;'><div class='metric-label' style='color:#facc15;'>PUT/CALL OI RATIO</div><div class='metric-val' style='color:#facc15;'>{pcr_oi:.2f}</div></div>", unsafe_allow_html=True)
+        else:
+            st.warning(f"{sym} 在 {chosen_exp_str} 暂无可用真实期权链数据。")
     else:
-        cdf_d, pdf_d = cdf, pdf
-
-    if _is_valid_chain_pair(cdf_d, pdf_d):
-        c_grp = cdf_d.groupby("strike", as_index=False)[["openInterest", "volume"]].sum()
-        p_grp = pdf_d.groupby("strike", as_index=False)[["openInterest", "volume"]].sum()
-        merged = pd.merge(c_grp, p_grp, on="strike", how="outer", suffixes=("_c", "_p")).fillna(0)
-        merged["strike"] = pd.to_numeric(merged["strike"], errors="coerce")
-        merged = merged.dropna(subset=["strike"]).sort_values("strike")
-        if not st.session_state.show_all_strikes:
-            merged = merged[(merged["strike"] >= spot * 0.75) & (merged["strike"] <= spot * 1.25)]
-
-        c_oi_s = pd.to_numeric(merged["openInterest_c"], errors="coerce").fillna(0)
-        p_oi_s = pd.to_numeric(merged["openInterest_p"], errors="coerce").fillna(0)
-
-        fig_oi = go.Figure()
-        fig_oi.add_trace(go.Bar(x=merged["strike"], y=c_oi_s, name="Call OI", marker_color="#4ade80"))
-        fig_oi.add_trace(go.Bar(x=merged["strike"], y=p_oi_s, name="Put OI", marker_color="#f87171"))
-        fig_oi.add_vline(x=spot, line_dash="dash", line_color="#facc15", line_width=2, annotation_text=f"Spot ${spot:.2f}")
-        fig_oi.update_layout(
-            template="plotly_dark",
-            paper_bgcolor="#061430", plot_bgcolor="#061430",
-            font=dict(color="#ffffff", size=18),
-            barmode="group", height=540,
-            margin=dict(l=12, r=16, t=28, b=36),
-            xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=18)),
-            yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=18)),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=18)),
-        )
-        st.plotly_chart(fig_oi, use_container_width=True)
-    else:
-        st.info(f"当前暂无 {sel_t} 选定期权的实时 OI 明细，可切换其它美股标的或点击刷新。")
+        st.info(f"{sym} 暂无可用期权到期日列表（若为非美股/ETF或盘后接口延迟，可点击上方 MANUAL REFRESH 重试）。")
     st.markdown("</div>", unsafe_allow_html=True)
 
 
-# ==================== ROUTER ====================
 if st.session_state.page == "Market Watch":
     render_native_market_watch()
 elif st.session_state.page == "Stock Analysis":
