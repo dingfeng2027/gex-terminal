@@ -224,6 +224,39 @@ MASTER_CALENDAR: list[tuple[str, str, str, str, float, float]] = [
 ]
 
 
+# ==================== DataFrame 去重与安全提取工具 ====================
+
+def _dedupe_columns_safe(df: pd.DataFrame | None) -> pd.DataFrame:
+    """移除重复列名（保留首次出现的列），并扁平化 MultiIndex 列，彻底避免 duplicate keys 报错。"""
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return pd.DataFrame()
+    out = df.copy()
+    if isinstance(out.columns, pd.MultiIndex):
+        out.columns = [
+            str(col[0]) if isinstance(col, tuple) and len(col) > 0 else str(col)
+            for col in out.columns
+        ]
+    else:
+        out.columns = [str(col) for col in out.columns]
+    out = out.loc[:, ~pd.Index(out.columns).duplicated(keep="first")].copy()
+    return out
+
+
+def _extract_date_series_safe(df: pd.DataFrame | None, col_name: str = "Date") -> pd.Series:
+    """安全提取一维日期 Series，即使存在重复列、索引或缺失列也不会抛出 duplicate keys。"""
+    clean_df = _dedupe_columns_safe(df)
+    if clean_df.empty:
+        return pd.Series(dtype="datetime64[ns]")
+    if col_name in clean_df.columns:
+        raw_col = clean_df[col_name]
+        if isinstance(raw_col, pd.DataFrame):
+            raw_col = raw_col.iloc[:, 0]
+        return pd.to_datetime(raw_col, errors="coerce")
+    if isinstance(clean_df.index, pd.DatetimeIndex):
+        return pd.to_datetime(clean_df.index, errors="coerce")
+    return pd.Series(pd.NaT, index=clean_df.index)
+
+
 # ==================== Session State 与本地快照持久化 ====================
 
 def _init_session_state():
@@ -451,9 +484,9 @@ def fetch_stock_metrics(symbol: str, live: bool = True, refresh_nonce: int = 0) 
 
     try:
         tkr = yf.Ticker(sym)
-        hist = tkr.history(period="1y")
-        if hist is not None and not hist.empty and "Close" in hist:
-            closes = hist["Close"].dropna()
+        hist = _dedupe_columns_safe(tkr.history(period="1y"))
+        if not hist.empty and "Close" in hist:
+            closes = pd.to_numeric(hist["Close"], errors="coerce").dropna()
             if len(closes) >= 2:
                 price = round(float(closes.iloc[-1]), 2)
                 prev = round(float(closes.iloc[-2]), 2)
@@ -522,16 +555,30 @@ def fetch_history_ohlc_df(symbol: str, period: str, spot_fallback: float, refres
 
     if HAS_YF and st.session_state.get("use_live_api", True):
         try:
-            df_h = yf.Ticker(sym).history(period=p_str, interval=iv_str)
-            if df_h is not None and not df_h.empty and "Close" in df_h:
-                keep_cols = [c for c in ("Open", "High", "Low", "Close") if c in df_h.columns]
-                sub = df_h[keep_cols].dropna(subset=["Close"]).copy()
+            raw_h = _dedupe_columns_safe(yf.Ticker(sym).history(period=p_str, interval=iv_str))
+            if not raw_h.empty and "Close" in raw_h:
+                keep_cols = [c for c in ("Open", "High", "Low", "Close") if c in raw_h.columns]
+                sub = raw_h[keep_cols].copy()
+                sub["Close"] = pd.to_numeric(sub["Close"], errors="coerce")
+                sub = sub.dropna(subset=["Close"])
                 if "High" not in sub.columns:
                     sub["High"] = sub["Close"]
                 if "Low" not in sub.columns:
                     sub["Low"] = sub["Close"]
-                sub.index = pd.to_datetime(sub.index).tz_localize(None)
-                sub = sub.reset_index().rename(columns={sub.columns[0]: "Date"})
+
+                idx_dt = pd.to_datetime(sub.index, errors="coerce")
+                if getattr(idx_dt, "tz", None) is not None:
+                    idx_dt = idx_dt.tz_localize(None)
+                sub.index = idx_dt
+                sub = sub.reset_index()
+                first_col = sub.columns[0]
+                if first_col != "Date":
+                    sub = sub.rename(columns={first_col: "Date"})
+                sub = _dedupe_columns_safe(sub)
+                if "Date" not in sub.columns:
+                    sub["Date"] = idx_dt
+                sub["Date"] = pd.to_datetime(sub["Date"], errors="coerce")
+                sub = sub.dropna(subset=["Date", "Close"]).reset_index(drop=True)
                 if not sub.empty:
                     return sub
         except Exception:
@@ -549,7 +596,7 @@ def fetch_history_ohlc_df(symbol: str, period: str, spot_fallback: float, refres
 
 
 def fetch_history_df(symbol: str, period: str, spot_fallback: float, refresh_nonce: int = 0) -> pd.DataFrame:
-    df_all = fetch_history_ohlc_df(symbol, period, spot_fallback, refresh_nonce=refresh_nonce)
+    df_all = _dedupe_columns_safe(fetch_history_ohlc_df(symbol, period, spot_fallback, refresh_nonce=refresh_nonce))
     return df_all[["Date", "Close"]].copy()
 
 
@@ -591,13 +638,14 @@ def _is_valid_chain_pair(cdf: pd.DataFrame | None, pdf: pd.DataFrame | None) -> 
 
 
 def _normalize_option_df(df: pd.DataFrame | None) -> pd.DataFrame:
-    if not isinstance(df, pd.DataFrame) or df.empty:
+    clean = _dedupe_columns_safe(df)
+    if clean.empty or "strike" not in clean.columns or "openInterest" not in clean.columns:
         return pd.DataFrame(columns=["strike", "openInterest", "impliedVolatility"])
     out = pd.DataFrame()
-    out["strike"] = df["strike"].apply(_parse_float_clean)
-    out["openInterest"] = df["openInterest"].apply(lambda v: max(0.0, _parse_float_clean(v) or 0.0))
-    if "impliedVolatility" in df.columns:
-        out["impliedVolatility"] = df["impliedVolatility"].apply(lambda v: _parse_float_clean(v) or np.nan)
+    out["strike"] = clean["strike"].apply(_parse_float_clean)
+    out["openInterest"] = clean["openInterest"].apply(lambda v: max(0.0, _parse_float_clean(v) or 0.0))
+    if "impliedVolatility" in clean.columns:
+        out["impliedVolatility"] = clean["impliedVolatility"].apply(lambda v: _parse_float_clean(v) or np.nan)
     else:
         out["impliedVolatility"] = np.nan
     out = out.dropna(subset=["strike"]).copy()
@@ -661,13 +709,6 @@ def extract_top3_walls(
 
 
 def _compute_true_max_pain(cdf: pd.DataFrame, pdf: pd.DataFrame, spot: float) -> float | None:
-    """
-    真实 Max Pain 计算公式：
-    遍历所有候选到期结算价 K（限定在现价 ±25% 有效流动性区间内，若为空则退回全量行权价），
-    计算若到期日标的收于 K 时，全部 Call 与 Put 持仓的到期内在价值总和：
-      Payout(K) = sum_i max(0, K - K_call_i) * OI_call_i + sum_j max(0, K_put_j - K) * OI_put_j
-    返回使 Payout(K) 最小的行权价 K。
-    """
     if not _is_valid_chain_pair(cdf, pdf) or spot <= 0:
         return None
 
@@ -688,7 +729,6 @@ def _compute_true_max_pain(cdf: pd.DataFrame, pdf: pd.DataFrame, spot: float) ->
     if len(cand_prices) == 0:
         return None
 
-    # 向量化计算每个候选结算价 s_t 的总行权价值
     call_payoff = np.maximum(0.0, cand_prices[:, None] - c_strikes[None, :]) @ c_ois if len(c_strikes) else np.zeros_like(cand_prices)
     put_payoff = np.maximum(0.0, p_strikes[None, :] - cand_prices[:, None]) @ p_ois if len(p_strikes) else np.zeros_like(cand_prices)
     total_payout = call_payoff + put_payoff
@@ -704,12 +744,6 @@ def _compute_true_expected_move_bounds(
     dte_days: int,
     fallback_annual_vol: float = 0.35,
 ) -> tuple[float | None, float | None]:
-    """
-    平值隐含波动率 Expected Move 计算公式：
-    1. 筛选最接近现价 spot 的 Call 与 Put 合约隐含波动率（IV），剔除异常值（0.03 < iv < 4.0）；
-    2. 年化时间 T = max(dte_days, 1) / 365.0；
-    3. 预期波动幅度 EM = Spot * IV_atm * sqrt(T)，返回 (round(Spot + EM, 2), round(max(0.01, Spot - EM), 2))。
-    """
     if spot <= 0:
         return None, None
 
@@ -852,10 +886,6 @@ def _record_and_get_daily_snapshot(
     today_em_by_day: dict[str, dict[str, float]],
     spot: float,
 ) -> tuple[dict[str, Any], str, dict[str, Any]]:
-    """
-    将当日各到期日全行权价 OI、墙体与 EM 写入会话及磁盘快照文件，
-    并返回前一个交易日的快照映射，供今日对比与历史交易日墙体回填使用。
-    """
     sym = str(symbol or "").upper().strip()
     today_str = datetime.today().strftime("%Y-%m-%d")
 
@@ -881,7 +911,6 @@ def _record_and_get_daily_snapshot(
     }
     merged_sym[today_str] = today_payload
 
-    # 仅保留最近 20 个快照日，控制 JSON 文件体积
     kept_dates = sorted(merged_sym.keys())[-20:]
     trimmed_sym = {k: merged_sym[k] for k in kept_dates}
 
@@ -907,11 +936,14 @@ def pull_and_filter_3d_1d_4exp(
     all_days, combined_by_day, live_count, status_msg, cache_time = _collect_multi_source_options(symbol)
     agg_walls = compute_aggregate_real_walls(combined_by_day, spot)
 
-    hist_df = fetch_history_ohlc_df(symbol, "1个月", spot, refresh_nonce=nonce)
+    hist_df = _dedupe_columns_safe(fetch_history_ohlc_df(symbol, "1个月", spot, refresh_nonce=nonce))
     past_3d_rows: list[tuple[dt_mod.date, float, float, float]] = []
-    if isinstance(hist_df, pd.DataFrame) and not hist_df.empty:
+    if not hist_df.empty:
+        dt_s = _extract_date_series_safe(hist_df, "Date")
         h_copy = hist_df.copy()
-        h_copy["d_only"] = pd.to_datetime(h_copy["Date"]).dt.date
+        h_copy["Date"] = dt_s
+        h_copy["d_only"] = dt_s.dt.date
+        h_copy = h_copy.dropna(subset=["Date", "d_only", "Close"])
         h_copy = h_copy[h_copy["d_only"] < today_date].tail(3)
         for _, r in h_copy.iterrows():
             c_v = float(r["Close"])
@@ -1791,53 +1823,60 @@ def get_series(
 
     if HAS_YF and st.session_state.get("use_live_api", True):
         try:
-            hist = yf.Ticker(tk).history(period="5y")["Close"]
-            if hist is not None and not hist.empty:
-                hist.index = hist.index.tz_localize(None)
-                cp = round(float(hist.iloc[-1]), 2)
-                m_end = hist.resample("ME").last().pct_change().dropna()
-                smap = m_end.groupby(m_end.index.month).mean().to_dict()
-                win_rate_map = m_end.groupby(m_end.index.month).apply(
-                    lambda s: float((s > 0).mean() - 0.5) * 0.035
-                ).to_dict()
+            raw_h = _dedupe_columns_safe(yf.Ticker(tk).history(period="5y"))
+            if not raw_h.empty and "Close" in raw_h:
+                idx_dt = pd.to_datetime(raw_h.index, errors="coerce")
+                if getattr(idx_dt, "tz", None) is not None:
+                    idx_dt = idx_dt.tz_localize(None)
+                hist = pd.Series(
+                    pd.to_numeric(raw_h["Close"], errors="coerce").to_numpy(dtype=float),
+                    index=idx_dt,
+                ).dropna()
+                if not hist.empty:
+                    cp = round(float(hist.iloc[-1]), 2)
+                    m_end = hist.resample("ME").last().pct_change().dropna()
+                    smap = m_end.groupby(m_end.index.month).mean().to_dict()
+                    win_rate_map = m_end.groupby(m_end.index.month).apply(
+                        lambda s: float((s > 0).mean() - 0.5) * 0.035
+                    ).to_dict()
 
-                log_rets = np.log(hist / hist.shift(1)).dropna().tail(252)
-                vol = round(float(log_rets.std(ddof=1) * np.sqrt(252)), 4) if len(log_rets) >= 20 else 0.35
-                if not np.isfinite(vol) or vol <= 0:
-                    vol = 0.35
+                    log_rets = np.log(hist / hist.shift(1)).dropna().tail(252)
+                    vol = round(float(log_rets.std(ddof=1) * np.sqrt(252)), 4) if len(log_rets) >= 20 else 0.35
+                    if not np.isfinite(vol) or vol <= 0:
+                        vol = 0.35
 
-                prices, flags, sp = [], [], cp
-                cum_momentum = 0.0
-                max_band = vol * 1.15
-                anchor_p = cp
-                for dt_s in suns:
-                    li = get_lunar(dt_s, sel)
-                    if dt_s <= today:
-                        sub = hist[hist.index <= pd.Timestamp(dt_s)]
-                        rp = round(float(sub.iloc[-1]), 2) if not sub.empty else cp
-                        prices.append(rp)
-                        flags.append(True)
-                        sp = rp
-                        anchor_p = rp
-                        cum_momentum = 0.0
-                    else:
-                        wr = float(smap.get(dt_s.month, 0.005)) / 4.0
-                        win_edge = float(win_rate_map.get(dt_s.month, 0.0)) / 4.0
-                        branch_el = li["els"][1]
-                        elem_edge = float(dir_rules[sel][branch_el]) * float(vol)
-                        natal_edge = _branch_interaction_edge(natal_branches, li.get("branch", ""), float(vol))
-                        if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
-                            elem_edge -= 0.18 * float(vol)
+                    prices, flags, sp = [], [], cp
+                    cum_momentum = 0.0
+                    max_band = vol * 1.15
+                    anchor_p = cp
+                    for dt_s in suns:
+                        li = get_lunar(dt_s, sel)
+                        if dt_s <= today:
+                            sub = hist[hist.index <= pd.Timestamp(dt_s)]
+                            rp = round(float(sub.iloc[-1]), 2) if not sub.empty else cp
+                            prices.append(rp)
+                            flags.append(True)
+                            sp = rp
+                            anchor_p = rp
+                            cum_momentum = 0.0
+                        else:
+                            wr = float(smap.get(dt_s.month, 0.005)) / 4.0
+                            win_edge = float(win_rate_map.get(dt_s.month, 0.0)) / 4.0
+                            branch_el = li["els"][1]
+                            elem_edge = float(dir_rules[sel][branch_el]) * float(vol)
+                            natal_edge = _branch_interaction_edge(natal_branches, li.get("branch", ""), float(vol))
+                            if sel == "火" and dt_s.month == 10 and dt_s.day >= 22:
+                                elem_edge -= 0.18 * float(vol)
 
-                        reversion_pull = -0.085 * cum_momentum
-                        weekly_delta = (wr * 0.85 + win_edge + elem_edge + natal_edge + rsi_bias) + reversion_pull
-                        cum_momentum += weekly_delta
+                            reversion_pull = -0.085 * cum_momentum
+                            weekly_delta = (wr * 0.85 + win_edge + elem_edge + natal_edge + rsi_bias) + reversion_pull
+                            cum_momentum += weekly_delta
 
-                        bounded_pct = max_band * np.tanh(cum_momentum / max_band)
-                        sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
-                        prices.append(sp)
-                        flags.append(False)
-                return prices, flags, cp, vol
+                            bounded_pct = max_band * np.tanh(cum_momentum / max_band)
+                            sp = round(float(anchor_p) * (1.0 + bounded_pct), 2)
+                            prices.append(sp)
+                            flags.append(False)
+                    return prices, flags, cp, vol
         except Exception:
             pass
 
@@ -1882,11 +1921,6 @@ def calc_bazi_score_and_price(
     natal_branches: tuple[str, ...] = (),
     month_branch: str = "",
 ) -> tuple[float, float]:
-    """
-    月度五行生克 + 本命地支合冲 + 宏观评分综合得分（0-100），
-    并按连续复利/波动率映射估算参考价：
-      est_price = base_price * exp(((final_score - 50.0) / 50.0) * vol * 0.65)
-    """
     rules = {
         "火": {"火": 88, "土": 90, "金": 15, "水": 65, "木": 55},
         "金": {"金": 82, "水": 95, "木": 15, "火": 70, "土": 50},
@@ -2925,11 +2959,9 @@ def render_12m_cycle_block_above_options(
     )
     st.plotly_chart(fig_12m, use_container_width=True)
 
-    # 过去3个交易日 + 今天 + 未来4期权到期日矩阵
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(symbol, spot_price, annual_vol=auto_vol)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
 
-    # 远期期权到期日矩阵放在“过去3个交易日和未来4个期权到期日”图表下方
     far_html, far_h = build_custom_option_matrix_html(symbol, spot_price, annual_vol=auto_vol)
     st.markdown("<div style='margin-top:8px;'></div>", unsafe_allow_html=True)
     st.components.v1.html(far_html, height=far_h, scrolling=False)
