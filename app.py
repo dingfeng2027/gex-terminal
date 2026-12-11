@@ -311,7 +311,7 @@ st.markdown(
             margin-left: auto;
         }
 
-        /* Market Watch 表格：适度收紧字号保证全列完整显示 */
+        /* Market Watch 表格 */
         .mw-table-wrap {
             width: 100%;
             overflow-x: auto;
@@ -2525,15 +2525,15 @@ def render_entry_exit_execution_chart(
         x=entry_mid_dt, y=0.97, xref="x", yref="paper",
         text=f"🟢 进场窗 {entry_start_dt.strftime('%m/%d')}~{entry_end_dt.strftime('%m/%d')} ({entry_lunar['gz']})",
         showarrow=False, xanchor="center", yanchor="top",
-        font=dict(size=14, color="#14532d"),
-        bgcolor="rgba(220, 252, 231, 0.95)", bordercolor="#16a34a", borderwidth=1, borderpad=3,
+        font=dict(size=18, color="#14532d"),
+        bgcolor="rgba(220, 252, 231, 0.95)", bordercolor="#16a34a", borderwidth=1, borderpad=4,
     )
     fig_exec.add_annotation(
         x=exit_mid_dt, y=0.97, xref="x", yref="paper",
         text=f"🔴 出场窗 {exit_start_dt.strftime('%m/%d')}~{exit_end_dt.strftime('%m/%d')} ({exit_lunar['gz']})",
         showarrow=False, xanchor="center", yanchor="top",
-        font=dict(size=14, color="#7f1d1d"),
-        bgcolor="rgba(254, 226, 226, 0.95)", bordercolor="#dc2626", borderwidth=1, borderpad=3,
+        font=dict(size=18, color="#7f1d1d"),
+        bgcolor="rgba(254, 226, 226, 0.95)", bordercolor="#dc2626", borderwidth=1, borderpad=4,
     )
 
     x_dates = [datetime.combine(d, datetime.min.time()) for d in suns_8w]
@@ -2543,8 +2543,8 @@ def render_entry_exit_execution_chart(
             x=[xd_v], y=[yp_v], mode="markers+text",
             name=f"{symbol}[属{natal['element']}] 五行推演轨迹", showlegend=False,
             text=[f"${yp_v:.1f}"], textposition=pos_cycle[idx_pt % 2],
-            textfont=dict(size=13.5, color="#1e293b"),
-            marker=dict(size=8.5, color=["#0284c7" if fl_v else "#475569"], line=dict(color="#ffffff", width=1.2)),
+            textfont=dict(size=20, color="#0f172a"),
+            marker=dict(size=9.5, color=["#0284c7" if fl_v else "#475569"], line=dict(color="#ffffff", width=1.2)),
             hovertemplate=f"<b>{xd_v.strftime('%Y-%m-%d')}</b><br>推演参考: <b>${yp_v:.2f}</b><extra></extra>",
         ))
 
@@ -2566,14 +2566,14 @@ def render_entry_exit_execution_chart(
     )
     fig_exec.add_annotation(
         x=now_exact_dt, y=y_hi_exec, text=f"▼ {today_d.strftime('%m/%d')}", showarrow=False, yshift=8,
-        font=dict(size=14, color="#0f172a"), bgcolor="rgba(254, 240, 138, 0.95)", bordercolor="#eab308", borderwidth=1,
+        font=dict(size=18, color="#0f172a"), bgcolor="rgba(254, 240, 138, 0.95)", bordercolor="#eab308", borderwidth=1,
     )
     fig_exec.add_trace(go.Scatter(
         x=[now_exact_dt], y=[spot_price], mode="markers+text",
         name=f"现实股价 ({today_d.strftime('%m/%d')}): ${spot_price:.2f}",
         text=[f"现价 ${spot_price:.2f}"], textposition="bottom right",
-        textfont=dict(size=14, color="#0f172a"),
-        marker=dict(size=11.5, color="#ef4444", symbol="circle", line=dict(color="#0f172a", width=2)),
+        textfont=dict(size=20, color="#0f172a"),
+        marker=dict(size=12.0, color="#ef4444", symbol="circle", line=dict(color="#0f172a", width=2)),
         hovertemplate=f"<b>现实股价 ({today_d.strftime('%Y-%m-%d')})</b><br>价格: <b>${spot_price:.2f}</b><extra></extra>",
     ))
 
@@ -2589,19 +2589,19 @@ def render_entry_exit_execution_chart(
     for lvl_val, lvl_col, lvl_dash, lvl_txt in level_specs:
         fig_exec.add_shape(
             type="line", xref="paper", yref="y", x0=0.0, x1=1.0, y0=lvl_val, y1=lvl_val,
-            line=dict(color=lvl_col, width=2.0 if lvl_dash == "solid" else 1.6, dash=lvl_dash),
+            line=dict(color=lvl_col, width=2.2 if lvl_dash == "solid" else 1.8, dash=lvl_dash),
         )
         fig_exec.add_annotation(
             xref="paper", yref="y", x=1.005, y=lvl_val, text=f" {lvl_txt} ",
             showarrow=False, xanchor="left", yanchor="middle",
-            font=dict(size=14, color=lvl_col), bgcolor="rgba(255,255,255,0.96)",
+            font=dict(size=19, color=lvl_col), bgcolor="rgba(255,255,255,0.96)",
         )
 
     fig_exec.update_layout(
         template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
-        height=460, margin=dict(l=12, r=365, t=48, b=32), showlegend=False,
-        xaxis=dict(tickformat="%m/%d", dtick=7 * 24 * 3600 * 1000, gridcolor="#e2e8f0", tickfont=dict(size=15, color="#0f172a")),
-        yaxis=dict(range=[y_lo_exec, y_hi_exec], title=f"{symbol} 挂单与止盈价 ($ USD)", title_font=dict(size=15, color="#0f172a"), tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash"),
+        height=480, margin=dict(l=12, r=430, t=52, b=34), showlegend=False,
+        xaxis=dict(tickformat="%m/%d", dtick=7 * 24 * 3600 * 1000, gridcolor="#e2e8f0", tickfont=dict(size=18, color="#0f172a")),
+        yaxis=dict(range=[y_lo_exec, y_hi_exec], title=f"{symbol} 挂单与止盈价 ($ USD)", title_font=dict(size=18, color="#0f172a"), tickfont=dict(size=18, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash"),
     )
     st.plotly_chart(fig_exec, use_container_width=True)
 
@@ -3291,7 +3291,7 @@ def render_native_market_watch():
     )
 
 
-# ==================== PAGE 2: STOCK ANALYSIS（左白右蓝 + 百分比正序 + 蓝格大数字） ====================
+# ==================== PAGE 2: STOCK ANALYSIS ====================
 @st.fragment(run_every=180)
 def render_native_stock_analysis():
     sym = st.session_state.selected_ticker
@@ -3349,7 +3349,6 @@ def render_native_stock_analysis():
 
     ch_col, tbl_col = st.columns([3.8, 2.2])
 
-    # 左边：白色区域（高度拉长与右侧 13 行阶梯表下沿对齐）
     with ch_col:
         st.markdown("<div class='split-left-white'>", unsafe_allow_html=True)
         hdf = fetch_history_df(sym, st.session_state.chart_period, spot, refresh_nonce=nonce)
@@ -3417,7 +3416,6 @@ def render_native_stock_analysis():
         st.plotly_chart(fig, use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # 右边：蓝色格子背景 + 百分比正序（+20% 在最上，-20% 在最下）+ 内部数字加大 10%
     with tbl_col:
         st.markdown("<div class='split-right-blue'>", unsafe_allow_html=True)
         st.markdown(
