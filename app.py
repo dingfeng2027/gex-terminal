@@ -180,17 +180,18 @@ st.markdown(
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
-        /* 按钮外框及内部文字 */
+        /* 按钮外框及内部文字：允许完整显示代码，避免挤扁截断 */
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
             color: #f8fafc !important;
             border: 1px solid #3b82f6 !important;
             border-radius: 6px !important;
             font-weight: 700 !important;
-            font-size: 24px !important;
-            line-height: 1.25 !important;
-            min-height: 60px !important;
-            padding: 6px 12px !important;
+            font-size: 21px !important;
+            line-height: 1.2 !important;
+            min-height: 54px !important;
+            padding: 6px 8px !important;
+            white-space: nowrap !important;
             opacity: 1 !important;
         }
         .stButton > button *,
@@ -200,9 +201,10 @@ st.markdown(
         button[kind="secondary"] *,
         button[kind="primary"] * {
             color: #f8fafc !important;
-            font-size: 24px !important;
+            font-size: 21px !important;
             font-weight: 700 !important;
-            line-height: 1.25 !important;
+            line-height: 1.2 !important;
+            white-space: nowrap !important;
             opacity: 1 !important;
         }
         .stButton > button:hover, button[kind="secondary"]:hover, button[kind="primary"]:hover {
@@ -218,53 +220,54 @@ st.markdown(
             min-height: 48px !important;
         }
 
-        /* 收起状态的 selectbox：强制所有子层文字放大并纯白高亮 */
-        [data-testid="stSelectbox"] {
-            min-height: 68px !important;
-        }
+        /* Selectbox 完整放大与高对比（兼容 Streamlit 新版 DOM） */
+        [data-testid="stSelectbox"],
+        [data-testid="stSelectbox"] > div,
         [data-testid="stSelectbox"] [data-baseweb="select"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            min-height: 62px !important;
+            height: auto !important;
+        }
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             background-color: #07193d !important;
             border: 2px solid #60a5fa !important;
             border-radius: 8px !important;
-            min-height: 68px !important;
-            height: auto !important;
-            padding: 6px 12px !important;
+            padding: 4px 10px !important;
             display: flex !important;
             align-items: center !important;
         }
         [data-testid="stSelectbox"] [data-baseweb="select"] div,
         [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] p {
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
             color: #ffffff !important;
             -webkit-text-fill-color: #ffffff !important;
-            font-size: 32px !important;
+            font-size: 28px !important;
             font-weight: 800 !important;
-            line-height: 1.2 !important;
+            line-height: 1.25 !important;
             overflow: visible !important;
             text-overflow: clip !important;
-            max-width: 100% !important;
             opacity: 1 !important;
         }
         [data-testid="stSelectbox"] svg {
-            width: 28px !important;
-            height: 28px !important;
+            width: 24px !important;
+            height: 24px !important;
             color: #ffffff !important;
             fill: #ffffff !important;
             flex-shrink: 0 !important;
         }
 
-        /* 弹出菜单：放大选项字号 */
+        /* 弹出下拉菜单放大 */
+        div[data-baseweb="popover"] ul,
         div[data-baseweb="popover"] li,
         div[data-baseweb="popover"] li *,
         div[role="listbox"] li,
         div[role="listbox"] li * {
-            font-size: 28px !important;
+            font-size: 24px !important;
             font-weight: 700 !important;
             line-height: 1.35 !important;
         }
 
-        /* 顶栏时间与标题独立布局，避免重叠 */
+        /* 顶栏时间与标题独立布局 */
         .top-bar {
             display: flex;
             justify-content: space-between;
@@ -751,7 +754,7 @@ def select_ticker_with_natal_first(
 def _render_ticker_step_controls(sym: str, key_prefix: str = "step_ctl") -> None:
     tickers = st.session_state.get("tickers") or list(DEFAULT_TICKERS)
     cur_idx = tickers.index(sym) if sym in tickers else 0
-    c_prev, c_sel, c_next = st.columns([0.8, 2.4, 0.8])
+    c_prev, c_sel, c_next = st.columns([0.75, 2.5, 0.75])
     if c_prev.button("◀", key=f"{key_prefix}_prev_{sym}", use_container_width=True):
         prev_sym = tickers[(cur_idx - 1) % len(tickers)]
         select_ticker_with_natal_first(prev_sym)
@@ -771,15 +774,20 @@ def _render_ticker_step_controls(sym: str, key_prefix: str = "step_ctl") -> None
         select_ticker_with_natal_first(next_sym)
         st.rerun()
 
-    # 快捷选股按钮（平板触屏直接点选，避免点小下拉列表）
-    quick_syms = tickers[:8]
-    q_cols = st.columns(len(quick_syms))
-    for i_q, q_sym in enumerate(quick_syms):
-        lbl = f"•{q_sym}" if q_sym == sym else q_sym
-        if q_cols[i_q].button(lbl, key=f"{key_prefix}_q_{sym}_{q_sym}", use_container_width=True):
-            if q_sym != sym:
-                select_ticker_with_natal_first(q_sym)
-                st.rerun()
+
+def _render_quick_ticker_bar(sym: str, key_prefix: str = "qbar") -> None:
+    """独立全宽快捷选股栏，每行最多5个，不挤扁、不挡下拉框"""
+    tickers = st.session_state.get("tickers") or list(DEFAULT_TICKERS)
+    quick_syms = tickers[:10]
+    for row_start in range(0, len(quick_syms), 5):
+        chunk = quick_syms[row_start:row_start + 5]
+        cols = st.columns(len(chunk))
+        for i_q, q_sym in enumerate(chunk):
+            lbl = f"▶ {q_sym}" if q_sym == sym else q_sym
+            if cols[i_q].button(lbl, key=f"{key_prefix}_{sym}_{q_sym}", use_container_width=True):
+                if q_sym != sym:
+                    select_ticker_with_natal_first(q_sym)
+                    st.rerun()
 
 
 # ==================== 行情、财报与期权链引擎 ====================
@@ -3303,7 +3311,7 @@ def render_native_stock_analysis():
         if er_info.get("next_date")
         else ""
     )
-    h1, h2 = st.columns([3.8, 2.2])
+    h1, h2 = st.columns([3.7, 2.3])
     h1.markdown(
         f"<div style='font-size:34px; font-weight:700; color:#fff; line-height:1.25;'>"
         f"{sym} ({m['name']}) — <span style='color:{color_chg};'>${spot:.2f} ({chg:+.2f} / {pct:+.2f}%)</span>"
@@ -3314,6 +3322,8 @@ def render_native_stock_analysis():
     )
     with h2:
         _render_ticker_step_controls(sym, key_prefix="sa_top_step")
+
+    _render_quick_ticker_bar(sym, key_prefix="sa_qbar")
 
     render_12m_cycle_block_above_options(symbol=sym, m_data=m, spot_price=spot, prev_spot=prev)
 
@@ -3477,7 +3487,7 @@ def render_native_options_intelligence():
     spot = float(m["price"])
     ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
 
-    oh1, oh2 = st.columns([3.8, 2.2])
+    oh1, oh2 = st.columns([3.7, 2.3])
     er_sub = f" · 📊下次财报: {er_info['next_date']} ({er_info['days_until']}天)" if er_info.get("next_date") else ""
     oh1.markdown(
         f"<div style='font-size:34px; font-weight:700; color:#fff; line-height:1.25;'>"
@@ -3489,6 +3499,8 @@ def render_native_options_intelligence():
     )
     with oh2:
         _render_ticker_step_controls(sym, key_prefix="oi_top_step")
+
+    _render_quick_ticker_bar(sym, key_prefix="oi_qbar")
 
     above_3d_1d_4exp_html, above_h = build_above_expiration_3d_1d_4exp_html(sym, spot, annual_vol=ann_vol)
     st.components.v1.html(above_3d_1d_4exp_html, height=above_h, scrolling=False)
