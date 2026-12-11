@@ -218,7 +218,7 @@ st.markdown(
             min-height: 48px !important;
         }
 
-        /* 个股选择下拉框（如 NVDA）：高度与按钮对齐，内部字体加大到与栏目/按钮一致 */
+        /* 个股选择下拉框（收起状态）：高度与按钮对齐，内部字体加大 */
         [data-testid="stSelectbox"] {
             min-height: 62px !important;
         }
@@ -226,25 +226,59 @@ st.markdown(
         [data-testid="stSelectbox"] [data-baseweb="select"],
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             background-color: #07193d !important;
-            color: #f8fafc !important;
-            border: 1px solid #3b82f6 !important;
+            color: #ffffff !important;
+            border: 1.5px solid #3b82f6 !important;
             border-radius: 6px !important;
             min-height: 62px !important;
             height: 62px !important;
-            font-size: 28px !important;
-            font-weight: 700 !important;
+            font-size: 30px !important;
+            font-weight: 800 !important;
             line-height: 1.2 !important;
             align-items: center !important;
         }
-        [data-testid="stSelectbox"] *,
-        [data-testid="stSelectbox"] [data-baseweb="select"] *,
         [data-testid="stSelectbox"] [data-baseweb="select"] span,
         [data-testid="stSelectbox"] [data-baseweb="select"] div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input {
-            color: #f8fafc !important;
-            font-size: 28px !important;
-            font-weight: 700 !important;
+        [data-testid="stSelectbox"] [data-baseweb="select"] input,
+        [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+            color: #ffffff !important;
+            fill: #ffffff !important;
+            font-size: 30px !important;
+            font-weight: 800 !important;
             line-height: 1.2 !important;
+            opacity: 1 !important;
+        }
+
+        /* 下拉展开后的弹出层（渲染在 body 根下，不在 stSelectbox 内） */
+        [data-baseweb="popover"],
+        [data-baseweb="popover"] > div,
+        [data-baseweb="menu"],
+        ul[role="listbox"] {
+            background-color: #07193d !important;
+            border: 1.5px solid #3b82f6 !important;
+            border-radius: 8px !important;
+        }
+        ul[role="listbox"] li[role="option"],
+        ul[role="listbox"] li[role="option"] *,
+        [data-baseweb="menu"] li,
+        [data-baseweb="menu"] li * {
+            font-size: 30px !important;
+            font-weight: 700 !important;
+            line-height: 1.35 !important;
+            color: #f8fafc !important;
+        }
+        ul[role="listbox"] li[role="option"] {
+            min-height: 54px !important;
+            padding: 10px 16px !important;
+            display: flex !important;
+            align-items: center !important;
+        }
+        ul[role="listbox"] li[role="option"]:hover,
+        ul[role="listbox"] li[role="option"][aria-selected="true"] {
+            background-color: #173a7a !important;
+            color: #facc15 !important;
+        }
+        ul[role="listbox"] li[role="option"][aria-selected="true"] * {
+            color: #facc15 !important;
         }
 
         /* 顶栏时间与标题独立布局，避免重叠 */
