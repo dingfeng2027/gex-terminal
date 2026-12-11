@@ -53,7 +53,7 @@ st.markdown(
             background-color: #040d21 !important;
             color: #f8fafc !important;
             max-width: 100% !important;
-            font-size: 18px !important;
+            font-size: 20px !important;
         }
         [data-testid="stHeader"] {
             background: transparent !important;
@@ -68,15 +68,15 @@ st.markdown(
             padding-right: 0.65rem !important;
         }
 
-        /* 按钮样式修复：深蓝底 + 亮白字，字号放大约30% */
+        /* 按钮样式：放大约30% */
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
             color: #f8fafc !important;
             border: 1px solid #3b82f6 !important;
             border-radius: 6px !important;
             font-weight: 700 !important;
-            font-size: 21px !important;
-            min-height: 46px !important;
+            font-size: 22px !important;
+            min-height: 48px !important;
             opacity: 1 !important;
         }
         .stButton > button *, button[kind="secondary"] *, button[kind="primary"] * {
@@ -89,25 +89,34 @@ st.markdown(
             color: #ffffff !important;
         }
 
-        /* 输入框样式（放大约30%） */
+        /* 输入框样式：放大约30% */
         .stTextInput input, .stNumberInput input {
             background-color: #07193d !important;
             color: #f8fafc !important;
             border: 1px solid #2563eb !important;
-            font-size: 21px !important;
-            min-height: 44px !important;
+            font-size: 22px !important;
+            min-height: 46px !important;
         }
 
-        /* DataFrame 表头与单元格字体放大约30% */
+        /* DataFrame 整体字号与单元格字号放大约30%，防止重叠 */
+        [data-testid="stDataFrame"] {
+            font-size: 22px !important;
+        }
         [data-testid="stDataFrame"] [role="columnheader"] {
-            font-size: 19px !important;
+            font-size: 20px !important;
             font-weight: 700 !important;
+            line-height: 1.25 !important;
+        }
+        [data-testid="stDataFrame"] [role="gridcell"] {
+            font-size: 22px !important;
+            line-height: 1.25 !important;
         }
 
         .top-bar {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 12px;
             background: #061430;
             border: 1px solid #1e3a8a;
             border-radius: 8px;
@@ -117,14 +126,18 @@ st.markdown(
             box-sizing: border-box;
         }
         .brand-title {
-            font-size: 29px;
+            font-size: 30px;
             font-weight: 800;
             color: #60a5fa;
             letter-spacing: 1px;
+            white-space: nowrap;
         }
         .live-badge {
             font-size: 18px;
             color: #93c5fd;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .module-container {
             background: #061430;
@@ -136,7 +149,7 @@ st.markdown(
             box-sizing: border-box;
         }
         .card-header {
-            font-size: 25px;
+            font-size: 26px;
             font-weight: 700;
             color: #f8fafc;
             margin-bottom: 6px;
@@ -149,12 +162,12 @@ st.markdown(
             text-align: center;
         }
         .metric-label {
-            font-size: 17px;
+            font-size: 18px;
             color: #93c5fd;
             margin-bottom: 3px;
         }
         .metric-val {
-            font-size: 29px;
+            font-size: 30px;
             font-weight: 700;
             color: #f8fafc;
         }
@@ -380,6 +393,20 @@ def _ensure_matplotlib_cjk_font():
 def _parse_float_clean(val: Any) -> float | None:
     if val is None:
         return None
+    if isinstance(val, (list, tuple, set, dict, pd.Series, pd.DataFrame, np.ndarray)):
+        try:
+            if isinstance(val, (pd.Series, np.ndarray)):
+                if len(val) == 0:
+                    return None
+                val = val.iloc[0] if isinstance(val, pd.Series) else val.flat[0]
+            elif isinstance(val, (list, tuple)):
+                if len(val) == 0:
+                    return None
+                val = val[0]
+            else:
+                return None
+        except Exception:
+            return None
     try:
         if isinstance(val, (int, float, np.number)):
             fv = float(val)
@@ -748,7 +775,7 @@ def extract_top3_walls(
     c_grp = c_sub.groupby("strike", as_index=False)["openInterest"].sum().sort_values("openInterest", ascending=False).head(3)
     c_top = [(float(r["strike"]), int(round(r["openInterest"]))) for _, r in c_grp.iterrows()]
     c_top_sorted = sorted(c_top, key=lambda x: x[0])
-    call_wall = float(c_grp.iloc[0]["strike"]) if not c_grp.empty else None
+    call_wall = _parse_float_clean(c_grp.iloc[0]["strike"]) if not c_grp.empty else None
 
     p_sub = pdf[pdf["strike"] <= spot * 1.04].copy()
     if p_sub.empty:
@@ -756,7 +783,7 @@ def extract_top3_walls(
     p_grp = p_sub.groupby("strike", as_index=False)["openInterest"].sum().sort_values("openInterest", ascending=False).head(3)
     p_bot = [(float(r["strike"]), int(round(r["openInterest"]))) for _, r in p_grp.iterrows()]
     p_bot_sorted = sorted(p_bot, key=lambda x: x[0], reverse=True)
-    put_wall = float(p_grp.iloc[0]["strike"]) if not p_grp.empty else None
+    put_wall = _parse_float_clean(p_grp.iloc[0]["strike"]) if not p_grp.empty else None
 
     return c_top_sorted, call_wall, p_bot_sorted, put_wall
 
@@ -876,8 +903,8 @@ def _evaluate_option_expiration_signal(
     earnings_info: dict[str, Any],
 ) -> dict[str, str]:
     _ = (symbol, m_data, earnings_info)
-    c_walls = [float(c["call_wall"]) for c in cols_data if c.get("call_wall") is not None]
-    p_walls = [float(c["put_wall"]) for c in cols_data if c.get("put_wall") is not None]
+    c_walls = [float(c["call_wall"]) for c in cols_data if _parse_float_clean(c.get("call_wall")) is not None]
+    p_walls = [float(c["put_wall"]) for c in cols_data if _parse_float_clean(c.get("put_wall")) is not None]
     near_cw = min([w for w in c_walls if w >= spot], default=(max(c_walls) if c_walls else spot * 1.05))
     near_pw = max([w for w in p_walls if w <= spot], default=(min(p_walls) if p_walls else spot * 0.95))
     dist_up = ((near_cw - spot) / spot * 100) if spot else 0.0
@@ -1373,8 +1400,9 @@ def _render_matrix_style_html(
             c.get("high_px"), c.get("low_px"), c["put_wall"],
             c.get("em_plus"), c.get("em_minus"),
         ]:
-            if v is not None:
-                all_vals.append(v)
+            fv = _parse_float_clean(v)
+            if fv is not None:
+                all_vals.append(fv)
     if not all_vals:
         all_vals = [spot * 0.95, spot, spot * 1.05]
 
@@ -1426,23 +1454,29 @@ def _render_matrix_style_html(
     for idx, c in enumerate(cols_data):
         cx = round(idx * col_unit + col_unit / 2, 1)
         is_past_d = (c.get("col_kind") == "past_3d")
-        if c.get("col_kind") in ("past_3d", "today_4data") and c.get("spot") is not None:
-            py_base = val_to_y(c["spot"])
-            pts_price.append((cx, py_base, c["spot"], is_past_d))
+        c_spot = _parse_float_clean(c.get("spot"))
+        if c.get("col_kind") in ("past_3d", "today_4data") and c_spot is not None:
+            py_base = val_to_y(c_spot)
+            pts_price.append((cx, py_base, c_spot, is_past_d))
         if is_past_d:
-            spot_y_cur = val_to_y(c["spot"]) if c.get("spot") is not None else (svg_h / 2.0)
-            if c.get("high_px") is not None:
-                hy_base = min(val_to_y(c["high_px"]), spot_y_cur - 24)
-                pts_high.append((cx, round(hy_base, 1), c["high_px"]))
-            if c.get("low_px") is not None:
-                ly_base = max(val_to_y(c["low_px"]), spot_y_cur + 24)
-                pts_low.append((cx, round(ly_base, 1), c["low_px"]))
-        if c["call_wall"] is not None:
-            pts_call.append((cx, val_to_y(c["call_wall"]), c["call_wall"]))
-        if c["max_pain"] is not None:
-            pts_mp.append((cx, val_to_y(c["max_pain"]), c["max_pain"], is_past_d))
-        if c["put_wall"] is not None:
-            pts_put.append((cx, val_to_y(c["put_wall"]), c["put_wall"]))
+            spot_y_cur = val_to_y(c_spot) if c_spot is not None else (svg_h / 2.0)
+            c_high = _parse_float_clean(c.get("high_px"))
+            c_low = _parse_float_clean(c.get("low_px"))
+            if c_high is not None:
+                hy_base = min(val_to_y(c_high), spot_y_cur - 24)
+                pts_high.append((cx, round(hy_base, 1), c_high))
+            if c_low is not None:
+                ly_base = max(val_to_y(c_low), spot_y_cur + 24)
+                pts_low.append((cx, round(ly_base, 1), c_low))
+        c_cw = _parse_float_clean(c.get("call_wall"))
+        c_mp = _parse_float_clean(c.get("max_pain"))
+        c_pw = _parse_float_clean(c.get("put_wall"))
+        if c_cw is not None:
+            pts_call.append((cx, val_to_y(c_cw), c_cw))
+        if c_mp is not None:
+            pts_mp.append((cx, val_to_y(c_mp), c_mp, is_past_d))
+        if c_pw is not None:
+            pts_put.append((cx, val_to_y(c_pw), c_pw))
 
     def draw_polyline(pts, color, width=2.4, dash=""):
         if len(pts) < 2:
@@ -1511,6 +1545,8 @@ def _render_matrix_style_html(
                 bg_col = "background:#ffffff;"
 
             bg_cell_white = "background:#ffffff;"
+            cw_num = _parse_float_clean(c.get("call_wall"))
+            pw_num = _parse_float_clean(c.get("put_wall"))
 
             if not c["has_chain"]:
                 c_rows_html = f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:20px; color:#64748b; font-weight:600; background:#ffffff;'>—</div>"
@@ -1520,7 +1556,7 @@ def _render_matrix_style_html(
                 c_rows_html = ""
                 if c["c_top"]:
                     for k_val, oi_val, diff_val in c["c_top"]:
-                        is_max_c = (k_val == c["call_wall"])
+                        is_max_c = (cw_num is not None and float(k_val) == cw_num)
                         hi_style = f"background:{DARK_THEME['call_hi_bg']}; font-weight:700; color:#0f172a;" if is_max_c else "background:#ffffff; font-weight:600; color:#0f172a;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         c_rows_html += (
@@ -1538,7 +1574,7 @@ def _render_matrix_style_html(
                 p_rows_html = ""
                 if c["p_bot"]:
                     for k_val, oi_val, diff_val in c["p_bot"]:
-                        is_max_p = (k_val == c["put_wall"])
+                        is_max_p = (pw_num is not None and float(k_val) == pw_num)
                         hi_style = f"background:{DARK_THEME['put_hi_bg']}; font-weight:700; color:#0f172a;" if is_max_p else "background:#ffffff; font-weight:600; color:#0f172a;"
                         diff_badge = _fmt_exp_diff_badge(diff_val)
                         p_rows_html += (
@@ -2107,10 +2143,10 @@ def render_entry_exit_execution_chart(
     natal = step1_resolve_individual_stock_fundamentals(symbol, ref_dt=now_dt)
 
     cols_list = cols_data or []
-    put_walls = sorted([float(c["put_wall"]) for c in cols_list if c.get("put_wall") is not None and float(c["put_wall"]) < spot_price], reverse=True)
-    call_walls = sorted([float(c["call_wall"]) for c in cols_list if c.get("call_wall") is not None and float(c["call_wall"]) > spot_price])
-    em_minus_list = [float(c["em_minus"]) for c in cols_list if c.get("em_minus") is not None and float(c["em_minus"]) < spot_price]
-    em_plus_list = [float(c["em_plus"]) for c in cols_list if c.get("em_plus") is not None and float(c["em_plus"]) > spot_price]
+    put_walls = sorted([v for v in (_parse_float_clean(c.get("put_wall")) for c in cols_list) if v is not None and v < spot_price], reverse=True)
+    call_walls = sorted([v for v in (_parse_float_clean(c.get("call_wall")) for c in cols_list) if v is not None and v > spot_price])
+    em_minus_list = [v for v in (_parse_float_clean(c.get("em_minus")) for c in cols_list) if v is not None and v < spot_price]
+    em_plus_list = [v for v in (_parse_float_clean(c.get("em_plus")) for c in cols_list) if v is not None and v > spot_price]
 
     raw_buy1_candidates = [v for v in [put_walls[0] if put_walls else None, em_minus_list[0] if em_minus_list else None] if v is not None]
     if raw_buy1_candidates:
@@ -2273,8 +2309,8 @@ def render_entry_exit_execution_chart(
     now_exact_dt = now_dt
     all_y_pts = list(prices_8w) + [tp2_px, tp1_px, spot_price, buy1_px, buy2_px, stop_loss_px]
     y_span_exec = max(max(all_y_pts) - min(all_y_pts), spot_price * 0.08)
-    y_lo_exec = min(all_y_pts) - y_span_exec * 0.14
-    y_hi_exec = max(all_y_pts) + y_span_exec * 0.16
+    y_lo_exec = min(all_y_pts) - y_span_exec * 0.16
+    y_hi_exec = max(all_y_pts) + y_span_exec * 0.18
 
     fig_exec.add_shape(
         type="line",
@@ -2343,15 +2379,15 @@ def render_entry_exit_execution_chart(
             xanchor="left",
             yanchor="middle",
             font=dict(size=14, color=lvl_col),
-            bgcolor="rgba(255,255,255,0.95)",
+            bgcolor="rgba(255,255,255,0.96)",
         )
 
     fig_exec.update_layout(
         template="plotly_white",
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        height=450,
-        margin=dict(l=12, r=360, t=48, b=32),
+        height=460,
+        margin=dict(l=12, r=365, t=48, b=32),
         showlegend=False,
         xaxis=dict(
             tickformat="%m/%d",
@@ -3038,7 +3074,14 @@ def render_12m_cycle_block_above_options(
 
 step1_resolve_individual_stock_fundamentals(st.session_state.selected_ticker)
 
-top_bar_html = "<div class='top-bar'><div class='brand-title'>CAPITAL QUANT v2</div><div class='live-badge'>Auto-Sync Every 3m (180s) | " + datetime.now().strftime('%b %d, %Y %H:%M:%S') + " | 10D OI Monitor</div></div>"
+top_bar_html = (
+    "<div class='top-bar'>"
+    "<div class='brand-title'>CAPITAL QUANT v2</div>"
+    "<div class='live-badge'>Auto-Sync Every 3m (180s) | "
+    + datetime.now().strftime("%b %d, %Y %H:%M:%S")
+    + " | 10D OI Monitor</div>"
+    "</div>"
+)
 st.markdown(top_bar_html, unsafe_allow_html=True)
 
 n1, n2, n3, n4 = st.columns([1.3, 1.3, 1.6, 2.2])
@@ -3060,7 +3103,7 @@ st.markdown("<div style='border-bottom: 1px solid #1e3a8a; margin: 4px 0 6px 0;'
 @st.fragment(run_every=180)
 def render_native_market_watch():
     c1, c2, c3, c4, c5 = st.columns([1.6, 1.8, 1.4, 1.1, 1.2])
-    c1.markdown("<div style='font-size:32px; font-weight:800; color:#f8fafc; line-height:1.2;'>Market Watch</div>", unsafe_allow_html=True)
+    c1.markdown("<div style='font-size:34px; font-weight:800; color:#f8fafc; line-height:1.2;'>Market Watch</div>", unsafe_allow_html=True)
     new_t = c2.text_input("Add", placeholder="新股票代码 (如 PLTR, BP.L)", label_visibility="collapsed").strip().upper()
     new_bday = c3.text_input("Bday", placeholder="出生日可选 YYYY-MM-DD", label_visibility="collapsed").strip()
     if c4.button("ADD TICKER", use_container_width=True) and new_t:
@@ -3102,7 +3145,7 @@ def render_native_market_watch():
             "MA20": d["ma20"],
             "MA50": d["ma50"],
             "MA200": d["ma200"],
-            "PE RATE": str(d['pe']) if d['pe'] else "None",
+            "PE RATE": str(d["pe"]) if d["pe"] else "None",
             "YEARLY HIGH": d["high52"],
             "YEARLY LOW": d["low52"],
             "RSI (14)": d["rsi"],
@@ -3111,26 +3154,39 @@ def render_native_market_watch():
     df_watch = pd.DataFrame(rows)
 
     def style_watch(val, col):
-        base = "background-color: #07193d; font-size: 30px; font-weight: 600;"
+        base = "background-color: #07193d; font-size: 32px; font-weight: 700;"
         if col in ["CHANGE", "% CHANGE"]:
-            color_str = "#4ade80" if val > 0 else ("#f87171" if val < 0 else "#fff")
+            num_v = _parse_float_clean(val) or 0.0
+            color_str = "#4ade80" if num_v > 0 else ("#f87171" if num_v < 0 else "#fff")
             return base + " color: " + color_str + ";"
         if col == "RSI (14)":
-            bg_col = "#dc2626" if val >= 70 else ("#eab308" if val <= 40 else "#16a34a")
-            fg_col = "#000" if val <= 40 else "#fff"
-            return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 30px; font-weight: 700;"
+            num_v = _parse_float_clean(val) or 50.0
+            bg_col = "#dc2626" if num_v >= 70 else ("#eab308" if num_v <= 40 else "#16a34a")
+            fg_col = "#000" if num_v <= 40 else "#fff"
+            return "background-color: " + bg_col + "; color: " + fg_col + "; font-size: 32px; font-weight: 700;"
         if col == "COMPANY CODE":
             return base + " color: #60a5fa; font-weight: 700;"
         if col == "EARNINGS":
-            return base + " color: #fb923c; font-size: 21px;"
+            return base + " color: #fb923c; font-size: 24px;"
         if col == "SRC":
             c_src = "#4ade80" if val == "NQ" else ("#38bdf8" if val == "YH" else "#f87171")
-            return base + " color: " + c_src + "; font-size: 20px;"
+            return base + " color: " + c_src + "; font-size: 24px;"
         if col == "TODAY PRICE":
             return base + " color: #facc15; font-weight: 700;"
         return base + " color: #fff;"
 
-    fmt = {"TODAY PRICE": "{:.2f}", "YESTERDAY PRICE": "{:.2f}", "CHANGE": "{:+.2f}", "% CHANGE": "{:+.2f}%", "MA20": "{:.2f}", "MA50": "{:.2f}", "MA200": "{:.2f}", "YEARLY HIGH": "{:.2f}", "YEARLY LOW": "{:.2f}", "RSI (14)": "{:.1f}"}
+    fmt = {
+        "TODAY PRICE": "{:.2f}",
+        "YESTERDAY PRICE": "{:.2f}",
+        "CHANGE": "{:+.2f}",
+        "% CHANGE": "{:+.2f}%",
+        "MA20": "{:.2f}",
+        "MA50": "{:.2f}",
+        "MA200": "{:.2f}",
+        "YEARLY HIGH": "{:.2f}",
+        "YEARLY LOW": "{:.2f}",
+        "RSI (14)": "{:.1f}",
+    }
     styled_df = df_watch.style.apply(lambda c: [style_watch(v, c.name) for v in c], axis=0).format(fmt)
 
     col_cfg = {
@@ -3150,8 +3206,8 @@ def render_native_market_watch():
         "RSI (14)": st.column_config.NumberColumn("RSI (14)", width="small"),
     }
 
-    row_h = 66
-    full_table_height = (len(df_watch) + 1) * row_h + 24
+    row_h = 74
+    full_table_height = (len(df_watch) + 1) * row_h + 28
     event = st.dataframe(
         styled_df,
         column_config=col_cfg,
@@ -3174,7 +3230,7 @@ def render_native_market_watch():
     if b1.button("OPEN COMPANY ANALYSIS (" + st.session_state.selected_ticker + ") >", use_container_width=True):
         select_ticker_with_natal_first(st.session_state.selected_ticker, target_page="Stock Analysis")
         st.rerun()
-    b2.markdown("<div style='background:#061430; border:1px solid #2563eb; border-radius:6px; padding:8px 12px; font-size:25px; font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;'>" + str(len(st.session_state.tickers)) + " 标的 | <span style='color:#4ade80;'>▲" + str(gainers) + "</span> | <span style='color:#f87171;'>▼" + str(losers) + "</span></div>", unsafe_allow_html=True)
+    b2.markdown("<div style='background:#061430; border:1px solid #2563eb; border-radius:6px; padding:8px 12px; font-size:26px; font-weight:600; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;'>" + str(len(st.session_state.tickers)) + " 标的 | <span style='color:#4ade80;'>▲" + str(gainers) + "</span> | <span style='color:#f87171;'>▼" + str(losers) + "</span></div>", unsafe_allow_html=True)
     if b3.button("OPEN OPTIONS INTELLIGENCE >", use_container_width=True):
         select_ticker_with_natal_first(st.session_state.selected_ticker, target_page="Options Intelligence")
         st.rerun()
@@ -3213,8 +3269,10 @@ def render_native_stock_analysis():
 
     render_12m_cycle_block_above_options(symbol=sym, m_data=m, spot_price=spot, prev_spot=prev)
 
-    _, exp_cdf, exp_pdf = fetch_real_option_chain_for_date(sym, None, spot)
-    _, _, call_w, put_w = extract_top3_walls(exp_cdf, exp_pdf, spot)
+    _, exp_cdf, exp_pdf = fetch_real_option_chain_for_date(sym, None, spot, refresh_nonce=nonce)
+    _, raw_call_w, _, raw_put_w = extract_top3_walls(exp_cdf, exp_pdf, spot)
+    call_w = _parse_float_clean(raw_call_w)
+    put_w = _parse_float_clean(raw_put_w)
 
     periods = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
     p_cols = st.columns(len(periods) + 2)
@@ -3267,29 +3325,27 @@ def render_native_stock_analysis():
             y_max_v = float(hdf["Close"].max())
 
         if st.session_state.show_walls and call_w is not None:
-            cw_f = float(call_w)
             fig.add_shape(
-                type="line", xref="paper", yref="y", x0=0.0, x1=1.0, y0=cw_f, y1=cw_f,
+                type="line", xref="paper", yref="y", x0=0.0, x1=1.0, y0=call_w, y1=call_w,
                 line=dict(dash="dash", color="#4ade80", width=2.0),
             )
             fig.add_annotation(
-                xref="paper", yref="y", x=0.99, y=cw_f,
-                text=f"Call Wall ${cw_f:g}", showarrow=False, xanchor="right", yanchor="bottom",
+                xref="paper", yref="y", x=0.99, y=call_w,
+                text=f"Call Wall ${call_w:g}", showarrow=False, xanchor="right", yanchor="bottom",
                 font=dict(color="#4ade80", size=17), bgcolor="rgba(6,20,48,0.85)"
             )
-            y_max_v = max(y_max_v, cw_f)
+            y_max_v = max(y_max_v, call_w)
         if st.session_state.show_walls and put_w is not None:
-            pw_f = float(put_w)
             fig.add_shape(
-                type="line", xref="paper", yref="y", x0=0.0, x1=1.0, y0=pw_f, y1=pw_f,
+                type="line", xref="paper", yref="y", x0=0.0, x1=1.0, y0=put_w, y1=put_w,
                 line=dict(dash="dash", color="#f87171", width=2.0),
             )
             fig.add_annotation(
-                xref="paper", yref="y", x=0.99, y=pw_f,
-                text=f"Put Wall ${pw_f:g}", showarrow=False, xanchor="right", yanchor="top",
+                xref="paper", yref="y", x=0.99, y=put_w,
+                text=f"Put Wall ${put_w:g}", showarrow=False, xanchor="right", yanchor="top",
                 font=dict(color="#f87171", size=17), bgcolor="rgba(6,20,48,0.85)"
             )
-            y_min_v = min(y_min_v, pw_f)
+            y_min_v = min(y_min_v, put_w)
 
         pad = (y_max_v - y_min_v) * 0.08 if y_max_v > y_min_v else max(spot * 0.05, 1.0)
         fig.update_layout(
@@ -3314,8 +3370,8 @@ def render_native_stock_analysis():
         st.dataframe(
             df_lad,
             use_container_width=True,
-            height=430,
-            row_height=34,
+            height=440,
+            row_height=36,
             hide_index=True,
             column_config={
                 "档位": st.column_config.TextColumn("档位", width="small"),
