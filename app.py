@@ -1,6 +1,8 @@
 import calendar
 import datetime as dt_mod
 from datetime import datetime, timedelta
+import hashlib
+import hmac
 import json
 import os
 from typing import Any
@@ -23,7 +25,7 @@ except Exception:
     HAS_YF = False
 
 
-# ==================== 全局配置与样式 ====================
+# ==================== 全局配置、密码门禁与样式 ====================
 
 st.set_page_config(
     page_title="CAPITAL QUANT v2",
@@ -31,6 +33,118 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+
+DEFAULT_ACCESS_PASSWORD = "888888"
+
+
+def _get_expected_password() -> str:
+    try:
+        secret_pw = st.secrets.get("APP_PASSWORD")
+        if secret_pw:
+            return str(secret_pw).strip()
+    except Exception:
+        pass
+    env_pw = os.environ.get("CAPITAL_QUANT_PASSWORD", "").strip()
+    return env_pw if env_pw else DEFAULT_ACCESS_PASSWORD
+
+
+def _password_digest(pw: str) -> str:
+    return hashlib.sha256(f"CQ_V2_SALT::{pw}".encode("utf-8")).hexdigest()
+
+
+def render_password_gate() -> None:
+    expected_pw = _get_expected_password()
+    expected_hash = _password_digest(expected_pw)
+    if st.session_state.get("auth_verified_hash") == expected_hash:
+        return
+
+    st.markdown(
+        """
+        <style>
+            .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+                background-color: #040d21 !important;
+                color: #f8fafc !important;
+            }
+            [data-testid="stHeader"] {
+                background: transparent !important;
+                height: 0px !important;
+            }
+            .auth-shell {
+                max-width: 540px;
+                margin: 72px auto 18px auto;
+                background: #061430;
+                border: 2px solid #2563eb;
+                border-radius: 12px;
+                padding: 28px 26px;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+            }
+            .auth-title {
+                font-size: 34px;
+                font-weight: 800;
+                color: #60a5fa;
+                margin-bottom: 6px;
+                text-align: center;
+            }
+            .auth-sub {
+                font-size: 19px;
+                color: #cbd5e1;
+                margin-bottom: 20px;
+                text-align: center;
+                line-height: 1.4;
+            }
+            .stTextInput input {
+                background-color: #07193d !important;
+                color: #f8fafc !important;
+                border: 1.5px solid #3b82f6 !important;
+                font-size: 24px !important;
+                min-height: 56px !important;
+            }
+            .stButton > button, button[kind="secondary"], button[kind="primary"] {
+                background-color: #1d4ed8 !important;
+                color: #ffffff !important;
+                border: 1px solid #60a5fa !important;
+                border-radius: 8px !important;
+                font-weight: 700 !important;
+                font-size: 24px !important;
+                min-height: 56px !important;
+                width: 100% !important;
+            }
+            .stButton > button *, button[kind="secondary"] *, button[kind="primary"] * {
+                color: #ffffff !important;
+                font-size: 24px !important;
+                font-weight: 700 !important;
+            }
+        </style>
+        <div class="auth-shell">
+            <div class="auth-title">CAPITAL QUANT v2</div>
+            <div class="auth-sub">终端已启用访问密码保护<br>请输入访问密码后进入系统</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    _, mid_col, _ = st.columns([1, 2.2, 1])
+    with mid_col:
+        with st.form("cq_password_form", clear_on_submit=False):
+            pwd_input = st.text_input(
+                "访问密码",
+                type="password",
+                placeholder="请输入访问密码",
+                label_visibility="collapsed",
+            )
+            submitted = st.form_submit_button("解锁进入系统", use_container_width=True)
+            if submitted:
+                if hmac.compare_digest(_password_digest(pwd_input or ""), expected_hash):
+                    st.session_state["auth_verified_hash"] = expected_hash
+                    st.rerun()
+                else:
+                    st.error("密码错误，请重新输入。")
+
+    st.stop()
+
+
+render_password_gate()
+
 
 DARK_THEME = {
     "grid": "#cbd5e1",
@@ -66,7 +180,7 @@ st.markdown(
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
-        /* 按钮外框及内部文字放大约 20% */
+        /* 按钮外框及内部文字 */
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
             color: #f8fafc !important;
@@ -75,7 +189,7 @@ st.markdown(
             font-weight: 700 !important;
             font-size: 26px !important;
             line-height: 1.25 !important;
-            min-height: 58px !important;
+            min-height: 62px !important;
             padding: 6px 14px !important;
             opacity: 1 !important;
         }
@@ -104,26 +218,33 @@ st.markdown(
             min-height: 48px !important;
         }
 
-        /* 标的下拉选择框（如 NVDA）外框及内部文字放大约 20% */
+        /* 个股选择下拉框（如 NVDA）：高度与按钮对齐，内部字体加大到与栏目/按钮一致 */
+        [data-testid="stSelectbox"] {
+            min-height: 62px !important;
+        }
+        [data-testid="stSelectbox"] > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"],
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             background-color: #07193d !important;
             color: #f8fafc !important;
             border: 1px solid #3b82f6 !important;
             border-radius: 6px !important;
-            min-height: 58px !important;
-            font-size: 26px !important;
+            min-height: 62px !important;
+            height: 62px !important;
+            font-size: 28px !important;
             font-weight: 700 !important;
-            line-height: 1.25 !important;
+            line-height: 1.2 !important;
             align-items: center !important;
         }
+        [data-testid="stSelectbox"] *,
         [data-testid="stSelectbox"] [data-baseweb="select"] *,
         [data-testid="stSelectbox"] [data-baseweb="select"] span,
         [data-testid="stSelectbox"] [data-baseweb="select"] div,
         [data-testid="stSelectbox"] [data-baseweb="select"] input {
             color: #f8fafc !important;
-            font-size: 26px !important;
+            font-size: 28px !important;
             font-weight: 700 !important;
-            line-height: 1.25 !important;
+            line-height: 1.2 !important;
         }
 
         /* 顶栏时间与标题独立布局，避免重叠 */
@@ -224,7 +345,7 @@ st.markdown(
             box-sizing: border-box;
         }
 
-        /* 右侧百分比阶梯深蓝格子表（数字加大约 10%） */
+        /* 右侧百分比阶梯深蓝格子表 */
         table.ladder-grid {
             width: 100%;
             border-collapse: collapse;
