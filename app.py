@@ -48,10 +48,54 @@ DARK_THEME = {
 st.markdown(
     """
     <style>
-        .stApp {
-            background-color: #040d21;
-            color: #f8fafc;
+        /* 全屏铺满，压低默认边距 */
+        .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+            background-color: #040d21 !important;
+            color: #f8fafc !important;
+            max-width: 100% !important;
         }
+        [data-testid="stHeader"] {
+            background: transparent !important;
+            height: 0px !important;
+        }
+        .block-container, [data-testid="stMainBlockContainer"] {
+            max-width: 100% !important;
+            width: 100% !important;
+            padding-top: 0.45rem !important;
+            padding-bottom: 1.2rem !important;
+            padding-left: 0.65rem !important;
+            padding-right: 0.65rem !important;
+        }
+
+        /* 按钮样式修复：深蓝底 + 亮白字，杜绝白底白字看不见 */
+        .stButton > button, button[kind="secondary"], button[kind="primary"] {
+            background-color: #0b2454 !important;
+            color: #f8fafc !important;
+            border: 1px solid #3b82f6 !important;
+            border-radius: 6px !important;
+            font-weight: 700 !important;
+            font-size: 16px !important;
+            min-height: 40px !important;
+            opacity: 1 !important;
+        }
+        .stButton > button *, button[kind="secondary"] *, button[kind="primary"] * {
+            color: #f8fafc !important;
+            opacity: 1 !important;
+        }
+        .stButton > button:hover, button[kind="secondary"]:hover, button[kind="primary"]:hover {
+            background-color: #173a7a !important;
+            border-color: #60a5fa !important;
+            color: #ffffff !important;
+        }
+
+        /* 输入框样式 */
+        .stTextInput input, .stNumberInput input {
+            background-color: #07193d !important;
+            color: #f8fafc !important;
+            border: 1px solid #2563eb !important;
+            font-size: 16px !important;
+        }
+
         .top-bar {
             display: flex;
             justify-content: space-between;
@@ -61,6 +105,8 @@ st.markdown(
             border-radius: 8px;
             padding: 8px 14px;
             margin-bottom: 6px;
+            width: 100%;
+            box-sizing: border-box;
         }
         .brand-title {
             font-size: 22px;
@@ -78,6 +124,8 @@ st.markdown(
             border-radius: 8px;
             padding: 8px;
             margin-bottom: 8px;
+            width: 100%;
+            box-sizing: border-box;
         }
         .card-header {
             font-size: 19px;
@@ -227,7 +275,6 @@ MASTER_CALENDAR: list[tuple[str, str, str, str, float, float]] = [
 # ==================== DataFrame 去重与安全提取工具 ====================
 
 def _dedupe_columns_safe(df: pd.DataFrame | None) -> pd.DataFrame:
-    """移除重复列名（保留首次出现的列），并扁平化 MultiIndex 列，彻底避免 duplicate keys 报错。"""
     if not isinstance(df, pd.DataFrame) or df.empty:
         return pd.DataFrame()
     out = df.copy()
@@ -243,7 +290,6 @@ def _dedupe_columns_safe(df: pd.DataFrame | None) -> pd.DataFrame:
 
 
 def _extract_date_series_safe(df: pd.DataFrame | None, col_name: str = "Date") -> pd.Series:
-    """安全提取一维日期 Series，即使存在重复列、索引或缺失列也不会抛出 duplicate keys。"""
     clean_df = _dedupe_columns_safe(df)
     if clean_df.empty:
         return pd.Series(dtype="datetime64[ns]")
@@ -433,7 +479,6 @@ def _render_ticker_step_controls(sym: str, key_prefix: str = "step_ctl") -> None
 # ==================== 行情、财报与期权链引擎 ====================
 
 def _calc_rsi_wilder(closes: pd.Series, period: int = 14) -> float:
-    """Wilder 平滑法计算 RSI (14)。"""
     if closes is None or len(closes) < period + 1:
         return 50.0
     deltas = closes.diff().dropna().to_numpy(dtype=float)
