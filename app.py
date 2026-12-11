@@ -218,34 +218,38 @@ st.markdown(
             min-height: 48px !important;
         }
 
-        /* 个股选择下拉框（收起状态）：高度与按钮对齐，内部字体加大 */
+        /* 个股选择下拉框（收起状态）：真正放大选中文字与箭头 */
         [data-testid="stSelectbox"] {
-            min-height: 62px !important;
+            min-height: 66px !important;
         }
-        [data-testid="stSelectbox"] > div,
+        [data-testid="stSelectbox"] > div > div,
         [data-testid="stSelectbox"] [data-baseweb="select"],
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             background-color: #07193d !important;
             color: #ffffff !important;
             border: 1.5px solid #3b82f6 !important;
             border-radius: 6px !important;
-            min-height: 62px !important;
-            height: 62px !important;
-            font-size: 30px !important;
-            font-weight: 800 !important;
-            line-height: 1.2 !important;
+            min-height: 66px !important;
+            height: auto !important;
+            padding-top: 4px !important;
+            padding-bottom: 4px !important;
             align-items: center !important;
         }
         [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input,
+        [data-testid="stSelectbox"] [data-baseweb="select"] div[class*="value"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] div[class*="placeholder"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color: #ffffff !important;
+            font-size: 34px !important;
+            font-weight: 800 !important;
+            line-height: 1.25 !important;
+            opacity: 1 !important;
+        }
         [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+            width: 28px !important;
+            height: 28px !important;
             color: #ffffff !important;
             fill: #ffffff !important;
-            font-size: 30px !important;
-            font-weight: 800 !important;
-            line-height: 1.2 !important;
-            opacity: 1 !important;
         }
 
         /* 下拉展开后的弹出层（渲染在 body 根下，不在 stSelectbox 内） */
