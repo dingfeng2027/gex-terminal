@@ -66,14 +66,16 @@ st.markdown(
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
+        /* 按钮放大约 20% */
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
             color: #f8fafc !important;
             border: 1px solid #3b82f6 !important;
             border-radius: 6px !important;
             font-weight: 700 !important;
-            font-size: 22px !important;
-            min-height: 48px !important;
+            font-size: 26px !important;
+            min-height: 58px !important;
+            padding: 6px 14px !important;
             opacity: 1 !important;
         }
         .stButton > button *, button[kind="secondary"] *, button[kind="primary"] * {
@@ -90,7 +92,26 @@ st.markdown(
             color: #f8fafc !important;
             border: 1px solid #2563eb !important;
             font-size: 22px !important;
-            min-height: 46px !important;
+            min-height: 48px !important;
+        }
+
+        /* 标的下拉选择框（如 NVDA）放大约 20% */
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            background-color: #07193d !important;
+            color: #f8fafc !important;
+            border: 1px solid #3b82f6 !important;
+            border-radius: 6px !important;
+            min-height: 58px !important;
+            font-size: 26px !important;
+            font-weight: 700 !important;
+            align-items: center !important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stSelectbox"] [data-baseweb="select"] div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color: #f8fafc !important;
+            font-size: 26px !important;
+            font-weight: 700 !important;
         }
 
         /* 顶栏时间与标题独立布局，避免重叠 */
@@ -123,7 +144,7 @@ st.markdown(
             margin-left: auto;
         }
 
-        /* Market Watch 高可读性大字号表格（放大约30%） */
+        /* Market Watch 表格：适度收紧字号保证全列完整显示 */
         .mw-table-wrap {
             width: 100%;
             overflow-x: auto;
@@ -141,9 +162,9 @@ st.markdown(
         table.mw-grid th {
             background: #091d42;
             color: #93c5fd;
-            font-size: 18px;
+            font-size: 16px;
             font-weight: 700;
-            padding: 12px 10px;
+            padding: 10px 8px;
             text-align: right;
             border-bottom: 2px solid #1e3a8a;
             white-space: nowrap;
@@ -156,9 +177,9 @@ st.markdown(
         table.mw-grid td {
             background: #07193d;
             color: #ffffff;
-            font-size: 24px;
+            font-size: 19px;
             font-weight: 700;
-            padding: 13px 10px;
+            padding: 10px 8px;
             text-align: right;
             border-bottom: 1px solid #132c5e;
             white-space: nowrap;
@@ -189,6 +210,44 @@ st.markdown(
             border-radius: 8px;
             padding: 10px;
             box-sizing: border-box;
+        }
+
+        /* 右侧百分比阶梯深蓝格子表（数字加大约 10%） */
+        table.ladder-grid {
+            width: 100%;
+            border-collapse: collapse;
+            background: #07193d;
+            color: #f8fafc;
+            border: 1px solid #2563eb;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        table.ladder-grid th {
+            background: #0b2454;
+            color: #93c5fd;
+            font-size: 19px;
+            font-weight: 700;
+            padding: 8px 10px;
+            text-align: left;
+            border-bottom: 1px solid #1e3a8a;
+        }
+        table.ladder-grid td {
+            background: #07193d;
+            color: #f8fafc;
+            font-size: 21px;
+            font-weight: 700;
+            padding: 7px 10px;
+            text-align: left;
+            border-bottom: 1px solid #132c5e;
+            line-height: 1.25;
+        }
+        table.ladder-grid tr.ladder-base td {
+            background: #173a7a;
+            color: #facc15;
+        }
+        table.ladder-grid tr.ladder-stop td {
+            background: #2a0d14;
+            color: #fca5a5;
         }
 
         .module-container {
@@ -3004,20 +3063,20 @@ def render_native_market_watch():
 
         tr_html = (
             "<tr>"
-            f"<td style='color:#60a5fa; font-size:25px;'>{r['sym']}</td>"
-            f"<td style='color:#fb923c; font-size:21px;'>{r['er']}</td>"
-            f"<td style='color:{src_color}; font-size:21px;'>{r['src']}</td>"
-            f"<td style='color:#facc15; font-size:25px;'>{r['price']:.2f}</td>"
-            f"<td style='font-size:24px;'>{r['prev']:.2f}</td>"
-            f"<td style='color:{chg_color}; font-size:24px;'>{chg_v:+.2f}</td>"
-            f"<td style='color:{chg_color}; font-size:24px;'>{r['pct']:+.2f}%</td>"
-            f"<td style='font-size:24px;'>{r['ma20']:.2f}</td>"
-            f"<td style='font-size:24px;'>{r['ma50']:.2f}</td>"
-            f"<td style='font-size:24px;'>{r['ma200']:.2f}</td>"
-            f"<td style='font-size:23px;'>{r['pe']}</td>"
-            f"<td style='font-size:24px;'>{r['hi']:.2f}</td>"
-            f"<td style='font-size:24px;'>{r['lo']:.2f}</td>"
-            f"<td style='background:{rsi_bg}; color:{rsi_fg}; font-size:25px;'>{rsi_v:.1f}</td>"
+            f"<td style='color:#60a5fa; font-size:20px;'>{r['sym']}</td>"
+            f"<td style='color:#fb923c; font-size:18px;'>{r['er']}</td>"
+            f"<td style='color:{src_color}; font-size:18px;'>{r['src']}</td>"
+            f"<td style='color:#facc15; font-size:20px;'>{r['price']:.2f}</td>"
+            f"<td style='font-size:19px;'>{r['prev']:.2f}</td>"
+            f"<td style='color:{chg_color}; font-size:19px;'>{chg_v:+.2f}</td>"
+            f"<td style='color:{chg_color}; font-size:19px;'>{r['pct']:+.2f}%</td>"
+            f"<td style='font-size:19px;'>{r['ma20']:.2f}</td>"
+            f"<td style='font-size:19px;'>{r['ma50']:.2f}</td>"
+            f"<td style='font-size:19px;'>{r['ma200']:.2f}</td>"
+            f"<td style='font-size:18px;'>{r['pe']}</td>"
+            f"<td style='font-size:19px;'>{r['hi']:.2f}</td>"
+            f"<td style='font-size:19px;'>{r['lo']:.2f}</td>"
+            f"<td style='background:{rsi_bg}; color:{rsi_fg}; font-size:20px;'>{rsi_v:.1f}</td>"
             "</tr>"
         )
         tbody_parts.append(tr_html)
@@ -3065,7 +3124,7 @@ def render_native_market_watch():
     )
 
 
-# ==================== PAGE 2: STOCK ANALYSIS（左白右蓝 + 百分比正序） ====================
+# ==================== PAGE 2: STOCK ANALYSIS（左白右蓝 + 百分比正序 + 蓝格大数字） ====================
 @st.fragment(run_every=180)
 def render_native_stock_analysis():
     sym = st.session_state.selected_ticker
@@ -3182,7 +3241,7 @@ def render_native_stock_analysis():
             template="plotly_white",
             paper_bgcolor="#ffffff",
             plot_bgcolor="#ffffff",
-            height=470,
+            height=480,
             margin=dict(l=8, r=12, t=26, b=26),
             showlegend=False,
             xaxis=dict(showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=17, color="#0f172a")),
@@ -3191,7 +3250,7 @@ def render_native_stock_analysis():
         st.plotly_chart(fig, use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # 右边：蓝色区域 + 百分比数字正序（+20% 在最上，-20% 在最下）
+    # 右边：蓝色格子背景 + 百分比正序（+20% 在最上，-20% 在最下）+ 内部数字加大 10%
     with tbl_col:
         st.markdown("<div class='split-right-blue'>", unsafe_allow_html=True)
         st.markdown(
@@ -3199,24 +3258,35 @@ def render_native_stock_analysis():
             unsafe_allow_html=True,
         )
         pct_steps_asc = [20, 15, 12, 10, 8, 6, 0, -6, -8, -10, -12, -15, -20]
-        ladder_rows = []
+        ladder_rows_html = []
         for p_s in pct_steps_asc:
             lvl_p = round(spot * (1 + p_s / 100.0), 2)
-            tag_str = "现价基准" if p_s == 0 else ("止损保护线" if p_s == -10 else ("挂单/回撤参考" if p_s < 0 else "分批止盈参考"))
-            ladder_rows.append({"档位": f"{p_s:+d}%", "参考价位": f"${lvl_p:.2f}", "用途说明": tag_str})
-        df_lad = pd.DataFrame(ladder_rows)
-        st.dataframe(
-            df_lad,
-            use_container_width=True,
-            height=435,
-            row_height=32,
-            hide_index=True,
-            column_config={
-                "档位": st.column_config.TextColumn("档位", width="small"),
-                "参考价位": st.column_config.TextColumn("参考价位", width="small"),
-                "用途说明": st.column_config.TextColumn("用途说明", width="medium"),
-            },
+            if p_s == 0:
+                tag_str = "现价基准"
+                row_cls = "ladder-base"
+            elif p_s == -10:
+                tag_str = "止损保护线"
+                row_cls = "ladder-stop"
+            elif p_s < 0:
+                tag_str = "挂单/回撤参考"
+                row_cls = ""
+            else:
+                tag_str = "分批止盈参考"
+                row_cls = ""
+            ladder_rows_html.append(
+                f"<tr class='{row_cls}'>"
+                f"<td>{p_s:+d}%</td>"
+                f"<td>${lvl_p:.2f}</td>"
+                f"<td style='font-size:18px; color:#cbd5e1;'>{tag_str}</td>"
+                f"</tr>"
+            )
+        ladder_html = (
+            "<table class='ladder-grid'>"
+            "<thead><tr><th>档位</th><th>参考价位</th><th>用途说明</th></tr></thead>"
+            f"<tbody>{''.join(ladder_rows_html)}</tbody>"
+            "</table>"
         )
+        st.markdown(ladder_html, unsafe_allow_html=True)
         st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
