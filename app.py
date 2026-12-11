@@ -66,7 +66,7 @@ st.markdown(
             padding-left: 0.65rem !important;
             padding-right: 0.65rem !important;
         }
-        /* 按钮放大约 20% */
+        /* 按钮外框及内部文字放大约 20% */
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
             color: #f8fafc !important;
@@ -74,12 +74,21 @@ st.markdown(
             border-radius: 6px !important;
             font-weight: 700 !important;
             font-size: 26px !important;
+            line-height: 1.25 !important;
             min-height: 58px !important;
             padding: 6px 14px !important;
             opacity: 1 !important;
         }
-        .stButton > button *, button[kind="secondary"] *, button[kind="primary"] * {
+        .stButton > button *,
+        .stButton > button p,
+        .stButton > button span,
+        .stButton > button div,
+        button[kind="secondary"] *,
+        button[kind="primary"] * {
             color: #f8fafc !important;
+            font-size: 26px !important;
+            font-weight: 700 !important;
+            line-height: 1.25 !important;
             opacity: 1 !important;
         }
         .stButton > button:hover, button[kind="secondary"]:hover, button[kind="primary"]:hover {
@@ -95,7 +104,7 @@ st.markdown(
             min-height: 48px !important;
         }
 
-        /* 标的下拉选择框（如 NVDA）放大约 20% */
+        /* 标的下拉选择框（如 NVDA）外框及内部文字放大约 20% */
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
             background-color: #07193d !important;
             color: #f8fafc !important;
@@ -104,14 +113,17 @@ st.markdown(
             min-height: 58px !important;
             font-size: 26px !important;
             font-weight: 700 !important;
+            line-height: 1.25 !important;
             align-items: center !important;
         }
+        [data-testid="stSelectbox"] [data-baseweb="select"] *,
         [data-testid="stSelectbox"] [data-baseweb="select"] span,
         [data-testid="stSelectbox"] [data-baseweb="select"] div,
         [data-testid="stSelectbox"] [data-baseweb="select"] input {
             color: #f8fafc !important;
             font-size: 26px !important;
             font-weight: 700 !important;
+            line-height: 1.25 !important;
         }
 
         /* 顶栏时间与标题独立布局，避免重叠 */
@@ -3182,7 +3194,7 @@ def render_native_stock_analysis():
 
     ch_col, tbl_col = st.columns([3.8, 2.2])
 
-    # 左边：白色区域
+    # 左边：白色区域（高度拉长与右侧 13 行阶梯表下沿对齐）
     with ch_col:
         st.markdown("<div class='split-left-white'>", unsafe_allow_html=True)
         hdf = fetch_history_df(sym, st.session_state.chart_period, spot, refresh_nonce=nonce)
@@ -3241,8 +3253,8 @@ def render_native_stock_analysis():
             template="plotly_white",
             paper_bgcolor="#ffffff",
             plot_bgcolor="#ffffff",
-            height=480,
-            margin=dict(l=8, r=12, t=26, b=26),
+            height=615,
+            margin=dict(l=8, r=12, t=26, b=28),
             showlegend=False,
             xaxis=dict(showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=17, color="#0f172a")),
             yaxis=dict(range=[y_min_v - pad, y_max_v + pad], side="right", showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=18, color="#0f172a")),
