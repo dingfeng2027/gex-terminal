@@ -77,33 +77,33 @@ def render_password_gate() -> None:
                 height: 0px !important;
             }
             .auth-shell {
-                max-width: 520px;
-                margin: 56px auto 16px auto;
+                max-width: 560px;
+                margin: 64px auto 20px auto;
                 background: #061430;
                 border: 2px solid #2563eb;
                 border-radius: 12px;
-                padding: 24px 20px;
+                padding: 28px 24px;
             }
             .auth-title {
-                font-size: 32px;
+                font-size: 36px;
                 font-weight: 800;
                 color: #60a5fa;
-                margin-bottom: 8px;
+                margin-bottom: 10px;
                 text-align: center;
             }
             .auth-sub {
-                font-size: 18px;
+                font-size: 20px;
                 color: #cbd5e1;
-                margin-bottom: 18px;
+                margin-bottom: 20px;
                 text-align: center;
-                line-height: 1.4;
+                line-height: 1.45;
             }
             .stTextInput input {
                 background-color: #07193d !important;
                 color: #f8fafc !important;
                 border: 1.5px solid #3b82f6 !important;
-                font-size: 22px !important;
-                min-height: 52px !important;
+                font-size: 24px !important;
+                min-height: 56px !important;
             }
             .stButton > button, button[kind="secondary"], button[kind="primary"] {
                 background-color: #1d4ed8 !important;
@@ -111,8 +111,8 @@ def render_password_gate() -> None:
                 border: 1px solid #60a5fa !important;
                 border-radius: 8px !important;
                 font-weight: 800 !important;
-                font-size: 20px !important;
-                min-height: 52px !important;
+                font-size: 22px !important;
+                min-height: 56px !important;
                 width: 100% !important;
             }
         </style>
@@ -168,7 +168,7 @@ st.markdown(
             color: #f8fafc !important;
             max-width: 100% !important;
             overflow-x: hidden !important;
-            font-size: 16px !important;
+            font-size: 18px !important;
         }
         [data-testid="stHeader"] {
             background: transparent !important;
@@ -177,13 +177,13 @@ st.markdown(
         .block-container, [data-testid="stMainBlockContainer"] {
             max-width: 100% !important;
             width: 100% !important;
-            padding-top: 0.35rem !important;
-            padding-bottom: 1rem !important;
-            padding-left: 0.35rem !important;
-            padding-right: 0.35rem !important;
+            padding-top: 0.45rem !important;
+            padding-bottom: 1.2rem !important;
+            padding-left: 0.45rem !important;
+            padding-right: 0.45rem !important;
         }
         [data-testid="stHorizontalBlock"] {
-            gap: 0.35rem !important;
+            gap: 0.4rem !important;
         }
         .stButton > button, button[kind="secondary"], button[kind="primary"] {
             background-color: #0b2454 !important;
@@ -191,10 +191,10 @@ st.markdown(
             border: 1.5px solid #3b82f6 !important;
             border-radius: 8px !important;
             font-weight: 800 !important;
-            font-size: 15px !important;
-            line-height: 1.15 !important;
-            min-height: 42px !important;
-            padding: 4px 6px !important;
+            font-size: 18px !important;
+            line-height: 1.2 !important;
+            min-height: 48px !important;
+            padding: 6px 8px !important;
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
@@ -207,9 +207,9 @@ st.markdown(
         button[kind="secondary"] *,
         button[kind="primary"] * {
             color: #f8fafc !important;
-            font-size: 15px !important;
+            font-size: 18px !important;
             font-weight: 800 !important;
-            line-height: 1.15 !important;
+            line-height: 1.2 !important;
             white-space: nowrap !important;
             overflow: hidden !important;
             text-overflow: ellipsis !important;
@@ -224,8 +224,8 @@ st.markdown(
             background-color: #07193d !important;
             color: #f8fafc !important;
             border: 1.5px solid #2563eb !important;
-            font-size: 16px !important;
-            min-height: 42px !important;
+            font-size: 18px !important;
+            min-height: 48px !important;
         }
         [data-testid="stSelectbox"] [data-baseweb="select"],
         [data-testid="stSelectbox"] [data-baseweb="select"] > div,
@@ -235,15 +235,15 @@ st.markdown(
             background: #07193d !important;
             color: #ffffff !important;
             -webkit-text-fill-color: #ffffff !important;
-            font-size: 15px !important;
+            font-size: 18px !important;
             font-weight: 800 !important;
             opacity: 1 !important;
         }
         [data-testid="stSelectbox"] [data-baseweb="select"] > div {
-            min-height: 42px !important;
+            min-height: 48px !important;
             border: 1.5px solid #60a5fa !important;
             border-radius: 8px !important;
-            padding: 2px 8px !important;
+            padding: 4px 10px !important;
         }
         .top-bar {
             display: flex;
@@ -254,20 +254,20 @@ st.markdown(
             background: #061430;
             border: 1px solid #1e3a8a;
             border-radius: 8px;
-            padding: 7px 12px;
-            margin-bottom: 6px;
+            padding: 8px 14px;
+            margin-bottom: 8px;
             width: 100%;
             box-sizing: border-box;
         }
         .brand-title {
-            font-size: 22px;
+            font-size: 26px;
             font-weight: 800;
             color: #60a5fa;
             letter-spacing: 0.5px;
             white-space: nowrap;
         }
         .live-badge {
-            font-size: 13.5px;
+            font-size: 16px;
             color: #93c5fd;
             white-space: nowrap;
             overflow: hidden;
@@ -277,27 +277,27 @@ st.markdown(
             background: #2b0b12;
             border: 1.5px solid #ef4444;
             border-radius: 8px;
-            padding: 8px 12px;
-            margin-bottom: 8px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
         }
         .alert-popup-title {
-            font-size: 18px !important;
+            font-size: 20px !important;
             font-weight: 800 !important;
             color: #fca5a5 !important;
             margin-bottom: 4px !important;
         }
         .alert-popup-body {
-            font-size: 15px !important;
+            font-size: 17px !important;
             color: #fef2f2 !important;
-            line-height: 1.35 !important;
+            line-height: 1.4 !important;
         }
         .alert-calm-bar {
             background: #07193d;
             border: 1px solid #2563eb;
             border-radius: 8px;
-            padding: 7px 12px;
-            margin-bottom: 8px;
-            font-size: 15px !important;
+            padding: 9px 14px;
+            margin-bottom: 10px;
+            font-size: 17px !important;
             color: #93c5fd !important;
         }
         .mw-table-wrap {
@@ -306,7 +306,7 @@ st.markdown(
             background: #061430;
             border: 1px solid #1e3a8a;
             border-radius: 8px;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
             box-sizing: border-box;
         }
         table.mw-grid {
@@ -319,9 +319,9 @@ st.markdown(
         table.mw-grid th {
             background: #091d42;
             color: #93c5fd;
-            font-size: 12.5px;
+            font-size: 14px;
             font-weight: 800;
-            padding: 6px 2px;
+            padding: 7px 3px;
             text-align: right;
             border-bottom: 1.5px solid #1e3a8a;
             white-space: nowrap;
@@ -333,27 +333,27 @@ st.markdown(
         table.mw-grid th:nth-child(10),
         table.mw-grid th:nth-child(11) {
             text-align: left;
-            padding-left: 4px;
+            padding-left: 5px;
         }
         table.mw-grid td {
             background: #07193d;
             color: #ffffff;
-            font-size: 13px;
+            font-size: 14.5px;
             font-weight: 800;
-            padding: 6px 2px;
+            padding: 7px 3px;
             text-align: right;
             border-bottom: 1px solid #132c5e;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            line-height: 1.2;
+            line-height: 1.25;
         }
         table.mw-grid td:nth-child(1),
         table.mw-grid td:nth-child(9),
         table.mw-grid td:nth-child(10),
         table.mw-grid td:nth-child(11) {
             text-align: left;
-            padding-left: 4px;
+            padding-left: 5px;
         }
         table.mw-grid tr.mw-crash-row td {
             background: #2b0b12;
@@ -373,21 +373,21 @@ st.markdown(
         table.ladder-grid th {
             background: #0b2454;
             color: #93c5fd;
-            font-size: 13.5px;
+            font-size: 15px;
             font-weight: 800;
-            padding: 5px 4px;
+            padding: 6px 6px;
             text-align: left;
             border-bottom: 1px solid #1e3a8a;
         }
         table.ladder-grid td {
             background: #07193d;
             color: #f8fafc;
-            font-size: 13.5px;
+            font-size: 15px;
             font-weight: 800;
-            padding: 4px 4px;
+            padding: 5px 6px;
             text-align: left;
             border-bottom: 1px solid #132c5e;
-            line-height: 1.15;
+            line-height: 1.2;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -404,8 +404,8 @@ st.markdown(
             background: #061430;
             border: 1px solid #1e3a8a;
             border-radius: 8px;
-            padding: 8px 8px;
-            margin-bottom: 8px;
+            padding: 10px 10px;
+            margin-bottom: 10px;
             width: 100%;
             max-width: 100%;
             box-sizing: border-box;
@@ -414,8 +414,8 @@ st.markdown(
             background: #061430;
             border: 1.5px solid #1e3a8a;
             border-radius: 8px;
-            padding: 10px 10px 8px 10px;
-            margin-bottom: 10px;
+            padding: 12px 12px 10px 12px;
+            margin-bottom: 12px;
             width: 100%;
             max-width: 100%;
             box-sizing: border-box;
@@ -425,44 +425,44 @@ st.markdown(
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            gap: 6px;
+            gap: 8px;
             background: #091d42;
             border-left: 4px solid #38bdf8;
             border-radius: 6px;
-            padding: 7px 10px;
-            margin-bottom: 8px;
+            padding: 8px 12px;
+            margin-bottom: 10px;
         }
         .factor-action-bar {
             background: #07193d;
             border-top: 1px solid #1e3a8a;
             border-radius: 6px;
-            padding: 7px 10px;
-            margin-top: 6px;
-            font-size: 14.5px;
+            padding: 8px 12px;
+            margin-top: 8px;
+            font-size: 16px;
             color: #cbd5e1;
-            line-height: 1.35;
+            line-height: 1.4;
         }
         .card-header {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: 800;
             color: #f8fafc;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
         }
         .metric-box {
             background: #07193d;
             border: 1px solid #1e3a8a;
             border-radius: 8px;
-            padding: 7px 6px;
+            padding: 9px 8px;
             text-align: center;
         }
         .metric-label {
-            font-size: 13.5px;
+            font-size: 15.5px;
             color: #93c5fd;
-            margin-bottom: 2px;
+            margin-bottom: 3px;
             font-weight: 700;
         }
         .metric-val {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: 800;
             color: #f8fafc;
         }
@@ -823,7 +823,7 @@ def select_ticker_with_natal_first(
 def _render_ticker_step_controls(sym: str, key_prefix: str = "step_ctl") -> None:
     tickers = st.session_state.get("tickers") or list(DEFAULT_TICKERS)
     cur_idx = tickers.index(sym) if sym in tickers else 0
-    c_prev, c_sel, c_next = st.columns([0.7, 2.6, 0.7])
+    c_prev, c_sel, c_next = st.columns([0.65, 2.7, 0.65])
     if c_prev.button("◀", key=f"{key_prefix}_prev_{sym}", use_container_width=True):
         prev_sym = tickers[(cur_idx - 1) % len(tickers)]
         select_ticker_with_natal_first(prev_sym)
@@ -2282,14 +2282,14 @@ def render_entry_exit_execution_chart(
     tp2_default = round(max(tp2_base, tp1_default * 1.055), 2)
 
     st.markdown("<div class='module-container' style='border:1.5px solid #38bdf8;'>", unsafe_allow_html=True)
-    hdr_col1, hdr_col2, hdr_col3 = st.columns([2.8, 1.5, 1.7])
+    hdr_col1, hdr_col2, hdr_col3 = st.columns([2.7, 1.6, 1.7])
 
     d2_cw_txt = f"${d2_cw:.2f}" if d2_cw is not None else "—"
     d2_pw_txt = f"${d2_pw:.2f}" if d2_pw is not None else "—"
 
     hdr_col1.markdown(
         f"<div class='card-header' style='color:#38bdf8;'>🎯 {symbol} 18周进出场窗 & 3买2止盈+40% Trailing Stop</div>"
-        f"<div style='font-size:14.5px; color:#cbd5e1;'>"
+        f"<div style='font-size:16px; color:#cbd5e1;'>"
         f"{window_status}（均分 <b>{comp_score:.1f}</b> · <b>{vol_tier}</b>）｜ "
         f"后天（<b>{d2_src_lbl}</b>）：CW <b>{d2_cw_txt}</b> / PW <b>{d2_pw_txt}</b>"
         f"</div>",
@@ -2372,13 +2372,13 @@ def render_entry_exit_execution_chart(
         x=entry_mid_dt, y=0.97, xref="x", yref="paper",
         text=f"🟢 进 {entry_start_dt.strftime('%m/%d')}~{entry_end_dt.strftime('%m/%d')} ({entry_lunar['gz']})",
         showarrow=False, xanchor="center", yanchor="top",
-        font=dict(size=14, color="#14532d"), bgcolor="rgba(220, 252, 231, 0.95)", bordercolor="#16a34a", borderwidth=1, borderpad=3,
+        font=dict(size=15, color="#14532d"), bgcolor="rgba(220, 252, 231, 0.95)", bordercolor="#16a34a", borderwidth=1, borderpad=3,
     )
     fig_exec.add_annotation(
         x=exit_mid_dt, y=0.97, xref="x", yref="paper",
         text=f"🔴 出 {exit_start_dt.strftime('%m/%d')}~{exit_end_dt.strftime('%m/%d')} ({exit_lunar['gz']})",
         showarrow=False, xanchor="center", yanchor="top",
-        font=dict(size=14, color="#7f1d1d"), bgcolor="rgba(254, 226, 226, 0.95)", bordercolor="#dc2626", borderwidth=1, borderpad=3,
+        font=dict(size=15, color="#7f1d1d"), bgcolor="rgba(254, 226, 226, 0.95)", bordercolor="#dc2626", borderwidth=1, borderpad=3,
     )
 
     x_dates = [datetime.combine(d, datetime.min.time()) for d in suns_18w]
@@ -2387,7 +2387,7 @@ def render_entry_exit_execution_chart(
         fig_exec.add_trace(go.Scatter(
             x=[xd_v], y=[yp_v], mode="markers+text", showlegend=False,
             text=[f"${yp_v:.0f}"], textposition=pos_cycle[idx_pt % 2],
-            textfont=dict(size=14, color="#0f172a"),
+            textfont=dict(size=15, color="#0f172a"),
             marker=dict(size=8, color=["#0284c7" if fl_v else "#475569"], line=dict(color="#ffffff", width=1.0)),
             hovertemplate=f"<b>{xd_v.strftime('%Y-%m-%d')}</b><br>18周推演: <b>${yp_v:.2f}</b><extra></extra>",
         ))
@@ -2409,7 +2409,7 @@ def render_entry_exit_execution_chart(
     fig_exec.add_trace(go.Scatter(
         x=[now_dt], y=[spot_price], mode="markers+text", name="现价", showlegend=False,
         text=[f"现 ${spot_price:.2f}"], textposition="bottom right",
-        textfont=dict(size=14, color="#0f172a"),
+        textfont=dict(size=15, color="#0f172a"),
         marker=dict(size=10, color="#ef4444", symbol="circle", line=dict(color="#0f172a", width=1.5)),
     ))
 
@@ -2430,14 +2430,14 @@ def render_entry_exit_execution_chart(
         fig_exec.add_annotation(
             xref="paper", yref="y", x=0.99, y=lvl_val, text=f" {lvl_txt} ",
             showarrow=False, xanchor="right", yanchor="bottom",
-            font=dict(size=13.5, color=lvl_col), bgcolor="rgba(255,255,255,0.92)",
+            font=dict(size=14.5, color=lvl_col), bgcolor="rgba(255,255,255,0.92)",
         )
 
     fig_exec.update_layout(
         template="plotly_white", paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
-        height=400, margin=dict(l=8, r=12, t=42, b=30), showlegend=False,
-        xaxis=dict(tickformat="%m/%d", dtick=14 * 24 * 3600 * 1000, gridcolor="#e2e8f0", tickfont=dict(size=14, color="#0f172a")),
-        yaxis=dict(range=[y_lo_exec, y_hi_exec], tickfont=dict(size=14, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash"),
+        height=420, margin=dict(l=10, r=14, t=46, b=34), showlegend=False,
+        xaxis=dict(tickformat="%m/%d", dtick=14 * 24 * 3600 * 1000, gridcolor="#e2e8f0", tickfont=dict(size=15, color="#0f172a")),
+        yaxis=dict(range=[y_lo_exec, y_hi_exec], tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash"),
     )
     st.plotly_chart(fig_exec, use_container_width=True)
 
@@ -2446,7 +2446,7 @@ def render_entry_exit_execution_chart(
         f"<div class='metric-box' style='border-color:#0284c7; background:#07193d;'>"
         f"<div class='metric-label' style='color:#38bdf8;'>买1档</div>"
         f"<div class='metric-val'>${buy1_px:.2f}</div>"
-        f"<div style='font-size:13px; color:#93c5fd;'>{((buy1_px - spot_price) / spot_price * 100):+.2f}%</div>"
+        f"<div style='font-size:14px; color:#93c5fd;'>{((buy1_px - spot_price) / spot_price * 100):+.2f}%</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2454,7 +2454,7 @@ def render_entry_exit_execution_chart(
         f"<div class='metric-box' style='border-color:#ea580c; background:#07193d;'>"
         f"<div class='metric-label' style='color:#fb923c;'>买2档</div>"
         f"<div class='metric-val'>${buy2_px:.2f}</div>"
-        f"<div style='font-size:13px; color:#fdba74;'>{((buy2_px - spot_price) / spot_price * 100):+.2f}%</div>"
+        f"<div style='font-size:14px; color:#fdba74;'>{((buy2_px - spot_price) / spot_price * 100):+.2f}%</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2462,7 +2462,7 @@ def render_entry_exit_execution_chart(
         f"<div class='metric-box' style='border-color:#be123c; background:#2a0d14;'>"
         f"<div class='metric-label' style='color:#fda4af;'>买3深水</div>"
         f"<div class='metric-val' style='color:#fecdd3;'>${buy3_px:.2f}</div>"
-        f"<div style='font-size:13px; color:#fda4af;'>{((buy3_px - spot_price) / spot_price * 100):+.2f}%</div>"
+        f"<div style='font-size:14px; color:#fda4af;'>{((buy3_px - spot_price) / spot_price * 100):+.2f}%</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2470,7 +2470,7 @@ def render_entry_exit_execution_chart(
         f"<div class='metric-box' style='border-color:#16a34a; background:#0b281c;'>"
         f"<div class='metric-label' style='color:#4ade80;'>止盈1(30%)</div>"
         f"<div class='metric-val' style='color:#4ade80;'>${tp1_px:.2f}</div>"
-        f"<div style='font-size:13px; color:#bbf7d0;'>+{(tp1_px/buy1_px - 1)*100:.1f}%</div>"
+        f"<div style='font-size:14px; color:#bbf7d0;'>+{(tp1_px/buy1_px - 1)*100:.1f}%</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2478,7 +2478,7 @@ def render_entry_exit_execution_chart(
         f"<div class='metric-box' style='border-color:#7c3aed; background:#1e1035;'>"
         f"<div class='metric-label' style='color:#c084fc;'>止盈2(30%)</div>"
         f"<div class='metric-val' style='color:#e9d5ff;'>${tp2_px:.2f}</div>"
-        f"<div style='font-size:13px; color:#d8b4fe;'>剩40%挂 {trail_pct:.1f}%</div>"
+        f"<div style='font-size:14px; color:#d8b4fe;'>剩40%挂 {trail_pct:.1f}%</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2502,8 +2502,8 @@ def _render_single_factor_card(
     st.markdown(
         f"<div class='factor-card'>"
         f"<div class='factor-stock-banner'>"
-        f"<div style='font-size:17px; font-weight:800; color:#f8fafc;'>{title_text} — <span style='color:#60a5fa;'>{sym}</span></div>"
-        f"<div style='font-size:15px; font-weight:800; color:{badge_col};'>现价 ${spot:.2f} · {score_val:.1f}分</div>"
+        f"<div style='font-size:20px; font-weight:800; color:#f8fafc;'>{title_text} — <span style='color:#60a5fa;'>{sym}</span></div>"
+        f"<div style='font-size:18px; font-weight:800; color:{badge_col};'>现价 ${spot:.2f} · {score_val:.1f}分</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2517,17 +2517,17 @@ def _render_single_factor_card(
     )
 
 
-def _base_dark_fig(height: int = 270, y_title: str = "") -> go.Figure:
+def _base_dark_fig(height: int = 290, y_title: str = "") -> go.Figure:
     f = go.Figure()
     f.update_layout(
         template="plotly_dark",
         paper_bgcolor="#07193d",
         plot_bgcolor="#091d42",
         height=height,
-        margin=dict(l=10, r=10, t=16, b=28),
-        font=dict(size=14, color="#f8fafc"),
-        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=14, color="#e2e8f0")),
-        yaxis=dict(title=y_title, gridcolor="#1e3a8a", tickfont=dict(size=14, color="#e2e8f0")),
+        margin=dict(l=12, r=12, t=18, b=30),
+        font=dict(size=15, color="#f8fafc"),
+        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=15, color="#e2e8f0")),
+        yaxis=dict(title=y_title, gridcolor="#1e3a8a", tickfont=dict(size=15, color="#e2e8f0")),
     )
     return f
 
@@ -2549,11 +2549,11 @@ def render_14_factor_radar_page():
     mt = b["metrics"]
     today_d = datetime.today().date()
 
-    fh1, fh2 = st.columns([3.6, 2.4])
+    fh1, fh2 = st.columns([3.5, 2.5])
     fh1.markdown(
-        f"<div style='font-size:21px; font-weight:800; color:#f8fafc; line-height:1.25;'>"
+        f"<div style='font-size:24px; font-weight:800; color:#f8fafc; line-height:1.25;'>"
         f"📡 14 因子 — <span style='color:#60a5fa;'>{sym}</span>"
-        f"<span style='font-size:15px; color:#fbbf24;'> · 均分 {b['composite_score']:.1f} · {b['window_status']}</span>"
+        f"<span style='font-size:17px; color:#fbbf24;'> · 均分 {b['composite_score']:.1f} · {b['window_status']}</span>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2561,7 +2561,7 @@ def render_14_factor_radar_page():
         _render_ticker_step_controls(sym, key_prefix="f14_top_step")
 
     act_c1, act_c2, act_c3 = st.columns([1.8, 1.8, 2.4])
-    if act_c1.button("返回 Stock Analysis", key="f14_go_sa", use_container_width=True):
+    if act_c1.button("返回 Analysis", key="f14_go_sa", use_container_width=True):
         st.session_state.page = "Stock Analysis"
         st.rerun()
     if act_c2.button("刷新 14 因子", key="f14_refresh", use_container_width=True):
@@ -2642,7 +2642,7 @@ def render_14_factor_radar_page():
     n_scores = [it["score"] for it in b["news_items"]]
     f9.add_trace(go.Bar(x=n_labels, y=n_scores, marker_color=["#4ade80" if s > 0 else ("#f87171" if s < 0 else "#94a3b8") for s in n_scores]))
     news_bullets = "<br>".join([f"• <b>{it['label']}</b>：{it['title']}" for it in b["news_items"][:3]])
-    _render_single_factor_card("9. 新闻监控", sym, name, spot, sc["f9_news"], f9, f"新闻分 {sc['f9_news']:.1f}。", extra_html=f"<div style='font-size:14px; color:#cbd5e1; padding:4px 6px;'>{news_bullets}</div>")
+    _render_single_factor_card("9. 新闻监控", sym, name, spot, sc["f9_news"], f9, f"新闻分 {sc['f9_news']:.1f}。", extra_html=f"<div style='font-size:15.5px; color:#cbd5e1; padding:4px 6px;'>{news_bullets}</div>")
 
     f10 = _base_dark_fig(y_title="%")
     h_moves = er_info.get("hist_moves", [])
@@ -2687,8 +2687,8 @@ def _render_single_dual_calendar_panel(
     sub_prices = [x[1] for x in sub_items]
     sub_flags = [x[2] for x in sub_items]
 
-    font_scale, thin_w = 1.55, "bold"
-    fig, ax = plt.subplots(figsize=(20, 10.2), dpi=140)
+    font_scale, thin_w = 1.65, "bold"
+    fig, ax = plt.subplots(figsize=(20, 10.6), dpi=140)
     plt.subplots_adjust(bottom=0.49, top=(0.84 if show_top_tags else 0.92), left=0.16, right=0.98)
 
     xmin, xmax = mdates.date2num(p_start_dt), mdates.date2num(p_end_dt)
@@ -2740,7 +2740,7 @@ def _render_single_dual_calendar_panel(
                     xytext=(0, y_off_mp),
                     textcoords="offset points",
                     ha="center",
-                    fontsize=9.0 * font_scale,
+                    fontsize=9.2 * font_scale,
                     fontweight="bold",
                     color="#087f5b",
                     bbox=dict(boxstyle="round,pad=0.18", fc="#e6fcf5", ec="#0ca678", lw=0.9, alpha=0.95),
@@ -2750,12 +2750,12 @@ def _render_single_dual_calendar_panel(
     for idx_pt, (dt_s, p_v, f_v) in enumerate(zip(sub_suns, sub_prices, sub_flags)):
         ax.annotate(
             f"${p_v}", (dt_s, p_v), xytext=(0, 12 if idx_pt % 2 == 0 else -20), textcoords="offset points",
-            ha="center", fontsize=9.0 * font_scale, fontweight=thin_w, color="#1864ab" if f_v else "#b30000",
+            ha="center", fontsize=9.2 * font_scale, fontweight=thin_w, color="#1864ab" if f_v else "#b30000",
         )
 
     ax.set_xticks(sub_suns)
-    ax.set_xticklabels([str(d.day) for d in sub_suns], fontsize=10.0 * font_scale, fontweight=thin_w, color="#212529")
-    ax.tick_params(axis="y", labelsize=10.0 * font_scale)
+    ax.set_xticklabels([str(d.day) for d in sub_suns], fontsize=10.2 * font_scale, fontweight=thin_w, color="#212529")
+    ax.tick_params(axis="y", labelsize=10.2 * font_scale)
     for lbl_y in ax.get_yticklabels():
         lbl_y.set_fontweight(thin_w)
 
@@ -2778,7 +2778,7 @@ def _render_single_dual_calendar_panel(
         ld = get_lunar(b["mid"], sel)
         if show_top_tags and glob_i in top_col_tags:
             t_txt, t_col, t_bg = top_col_tags[glob_i]
-            ax.text(cx, 1.03, t_txt, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=8.4 * font_scale, fontweight=thin_w, color=t_col, bbox=dict(boxstyle="round,pad=0.2", fc=t_bg, ec="#cbd5e1", lw=0.8), clip_on=False)
+            ax.text(cx, 1.03, t_txt, transform=ax.get_xaxis_transform(), ha="center", va="bottom", fontsize=8.5 * font_scale, fontweight=thin_w, color=t_col, bbox=dict(boxstyle="round,pad=0.2", fc=t_bg, ec="#cbd5e1", lw=0.8), clip_on=False)
         ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, bottom_edge_y], transform=ax.get_xaxis_transform(), color="#212529", lw=1.4, clip_on=False)
         ax.text(cx, row_y["r2"], b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * font_scale, fontweight=thin_w, color="#1864ab")
         ax.text(cx, row_y["r3"], ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.6 * font_scale, fontweight=thin_w, color="#5f3dc4")
@@ -2905,11 +2905,11 @@ def _build_12m_holiday_cycle_fig(
             cy += 1
 
     fig_12m = go.Figure()
-    fig_12m.add_trace(go.Scatter(x=x_idx, y=holiday_idx_scores, mode="lines+markers", name="季节节奏指数", line=dict(color="#0284c7", width=2.4, dash="dash"), marker=dict(size=7)))
+    fig_12m.add_trace(go.Scatter(x=x_idx, y=holiday_idx_scores, mode="lines+markers", name="季节节奏指数", line=dict(color="#0284c7", width=2.5, dash="dash"), marker=dict(size=7)))
     fig_12m.add_trace(go.Scatter(
         x=x_idx, y=cycle_scores, mode="lines+markers+text", name=f"{symbol} 12月能量",
         text=[f"{v:.0f}" for v in cycle_scores], textposition="top center",
-        textfont=dict(size=14, color="#0f172a"),
+        textfont=dict(size=15, color="#0f172a"),
         line=dict(color="#7c3aed", width=2.8), marker=dict(size=8, color="#7c3aed", line=dict(color="#ffffff", width=1.0)),
     ))
     n_m = max(1, len(ordered_keys))
@@ -2934,19 +2934,19 @@ def _build_12m_holiday_cycle_fig(
                 x=x_center, y=(y0_p + y1_p) / 2.0, xref="paper", yref="paper",
                 text=f"<b>{cell_txt}</b>" if is_bold else cell_txt,
                 showarrow=False, xanchor="center", yanchor="middle",
-                font=dict(size=12.5, color=txt_c),
+                font=dict(size=14, color=txt_c),
             ))
 
     start_lbl = f"{cycle_12m_rows[ordered_keys[0]][0]}({cycle_12m_rows[ordered_keys[0]][1]})"
     end_lbl = f"{cycle_12m_rows[ordered_keys[-1]][0]}({cycle_12m_rows[ordered_keys[-1]][1]})"
     fig_12m.update_layout(
-        title=dict(text=f"【12个月周期走势】— {symbol}（{start_lbl} → {end_lbl}）", font=dict(size=16, color="#0f172a"), y=0.97, x=0.01, xanchor="left", yanchor="top"),
+        title=dict(text=f"【12个月周期走势】— {symbol}（{start_lbl} → {end_lbl}）", font=dict(size=18, color="#0f172a"), y=0.97, x=0.01, xanchor="left", yanchor="top"),
         paper_bgcolor="#ffffff", plot_bgcolor="#ffffff", font=dict(color="#0f172a"),
-        height=490, margin=dict(l=8, r=8, t=82, b=215), shapes=shapes_list, annotations=annotations_list,
-        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0.0, font=dict(size=13.5, color="#0f172a")),
+        height=510, margin=dict(l=10, r=10, t=86, b=220), shapes=shapes_list, annotations=annotations_list,
+        legend=dict(orientation="h", yanchor="bottom", y=1.01, xanchor="left", x=0.0, font=dict(size=14.5, color="#0f172a")),
     )
     fig_12m.update_xaxes(tickmode="array", tickvals=[], ticktext=[], showticklabels=False, linecolor="#cbd5e1")
-    fig_12m.update_yaxes(range=[0, 114], tickfont=dict(size=13.5, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash")
+    fig_12m.update_yaxes(range=[0, 114], tickfont=dict(size=14.5, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash")
     return fig_12m
 
 
@@ -2968,9 +2968,9 @@ def _render_matrix_style_html(
     v_span = (v_max - v_min) if v_max != v_min else max(spot * 0.05, 5.0)
     y_low, y_high = v_min - v_span * 0.25, v_max + v_span * 0.25
 
-    left_axis_w, col_unit = 92, 132
+    left_axis_w, col_unit = 96, 134
     total_chart_w = layout_cols * col_unit
-    header_h, top3_h, em_band_h, svg_h, bot3_h, footer_h = 74, 146, 30, 240, 146, 66
+    header_h, top3_h, em_band_h, svg_h, bot3_h, footer_h = 76, 150, 32, 245, 150, 68
 
     def val_to_y(v):
         ratio = (v - y_low) / (y_high - y_low)
@@ -2981,7 +2981,7 @@ def _render_matrix_style_html(
         tick_val = y_low + (y_high - y_low) * (t_i / 5)
         ty = val_to_y(tick_val)
         svg_elements += f"<line x1='0' y1='{ty}' x2='{total_chart_w}' y2='{ty}' stroke='{DARK_THEME['grid']}' stroke-width='1' stroke-dasharray='5,4' />"
-        y_ticks_html += f"<div style='position:absolute; top:{ty - 9}px; right:4px; font-size:13.5px; font-weight:800; color:#0f172a;'>{tick_val:.1f}</div>"
+        y_ticks_html += f"<div style='position:absolute; top:{ty - 9}px; right:4px; font-size:14px; font-weight:800; color:#0f172a;'>{tick_val:.1f}</div>"
 
     spot_y = val_to_y(spot)
     svg_elements += f"<line x1='0' y1='{spot_y}' x2='{total_chart_w}' y2='{spot_y}' stroke='{DARK_THEME['spot_black']}' stroke-width='1.5' />"
@@ -3030,17 +3030,17 @@ def _render_matrix_style_html(
     svg_elements += draw_polyline(pts_mp, DARK_THEME["mp_blue"], 2.2, "") + draw_polyline(pts_put, DARK_THEME["put_red"], 2.2, "")
 
     for hx, hy, h_val in pts_high:
-        svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3' fill='#22c55e' /><text x='{hx}' y='{hy - 9}' text-anchor='middle' font-size='12' font-weight='800' fill='#15803d'>高{h_val:.1f}</text>"
+        svg_elements += f"<circle cx='{hx}' cy='{hy}' r='3' fill='#22c55e' /><text x='{hx}' y='{hy - 9}' text-anchor='middle' font-size='12.5' font-weight='800' fill='#15803d'>高{h_val:.1f}</text>"
     for lx, ly, l_val in pts_low:
-        svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3' fill='#ef4444' /><text x='{lx}' y='{ly + 14}' text-anchor='middle' font-size='12' font-weight='800' fill='#b91c1c'>低{l_val:.1f}</text>"
+        svg_elements += f"<circle cx='{lx}' cy='{ly}' r='3' fill='#ef4444' /><text x='{lx}' y='{ly + 14}' text-anchor='middle' font-size='12.5' font-weight='800' fill='#b91c1c'>低{l_val:.1f}</text>"
     for px_c, py_c, p_val, _ in pts_price:
-        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4' fill='{DARK_THEME['spot_black']}' /><text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='13' font-weight='800' fill='{DARK_THEME['spot_black']}'>{p_val:.1f}</text>"
+        svg_elements += f"<circle cx='{px_c}' cy='{py_c}' r='4' fill='{DARK_THEME['spot_black']}' /><text x='{px_c}' y='{py_c - 8}' text-anchor='middle' font-size='13.5' font-weight='800' fill='{DARK_THEME['spot_black']}'>{p_val:.1f}</text>"
     for cx, cy, val in pts_call:
-        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4' fill='{DARK_THEME['call_green']}' /><text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='13.5' font-weight='800' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
+        svg_elements += f"<circle cx='{cx}' cy='{cy}' r='4' fill='{DARK_THEME['call_green']}' /><text x='{cx}' y='{cy - 8}' text-anchor='middle' font-size='14' font-weight='800' fill='{DARK_THEME['call_green']}'>{val:g}</text>"
     for mx, my, mval, is_p in pts_mp:
-        svg_elements += f"<circle cx='{mx}' cy='{my}' r='3.8' fill='{DARK_THEME['mp_blue']}' /><text x='{mx + 18 if is_p else mx}' y='{my - 7}' {'text-anchor=\'start\'' if is_p else 'text-anchor=\'middle\''} font-size='12.5' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
+        svg_elements += f"<circle cx='{mx}' cy='{my}' r='3.8' fill='{DARK_THEME['mp_blue']}' /><text x='{mx + 18 if is_p else mx}' y='{my - 7}' {'text-anchor=\'start\'' if is_p else 'text-anchor=\'middle\''} font-size='13' font-weight='800' fill='{DARK_THEME['mp_blue']}'>{mval:g}</text>"
     for px, py, pval in pts_put:
-        svg_elements += f"<circle cx='{px}' cy='{py}' r='4' fill='{DARK_THEME['put_red']}' /><text x='{px}' y='{py + 15}' text-anchor='middle' font-size='13.5' font-weight='800' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
+        svg_elements += f"<circle cx='{px}' cy='{py}' r='4' fill='{DARK_THEME['put_red']}' /><text x='{px}' y='{py + 15}' text-anchor='middle' font-size='14' font-weight='800' fill='{DARK_THEME['put_red']}'>{pval:g}</text>"
 
     status_badge = f"{status_msg} | {cache_time}" if cache_time else status_msg
     agg_c_str = " / ".join([f"${k:g}" for k, _, _ in agg_walls.get("call_walls", [])]) or "—"
@@ -3061,71 +3061,71 @@ def _render_matrix_style_html(
         else:
             row_h = top3_h // 3
             c_rows_html = "".join(
-                f"<div style='height:{row_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:center; padding:0 3px; font-size:13px; line-height:1.1; box-sizing:border-box; background:{DARK_THEME['call_hi_bg'] if (cw_num is not None and float(k_val) == cw_num) else '#ffffff'}; font-weight:800; color:#0f172a;'>"
+                f"<div style='height:{row_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:center; padding:0 4px; font-size:13.5px; line-height:1.12; box-sizing:border-box; background:{DARK_THEME['call_hi_bg'] if (cw_num is not None and float(k_val) == cw_num) else '#ffffff'}; font-weight:800; color:#0f172a;'>"
                 f"<div style='display:flex; justify-content:space-between;'><span>{k_val:g}</span><span>{oi_val:,}</span></div>"
-                f"<div style='text-align:right; font-size:11.5px;'>{_fmt_exp_diff_badge(diff_val)}</div></div>"
+                f"<div style='text-align:right; font-size:12px;'>{_fmt_exp_diff_badge(diff_val)}</div></div>"
                 for k_val, oi_val, diff_val in c["c_top"]
             ) if c["c_top"] else f"<div style='height:{top3_h}px; display:flex; align-items:center; justify-content:center; font-size:16px; color:#64748b; font-weight:800; background:#ffffff;'>—</div>"
 
             p_rows_html = "".join(
-                f"<div style='height:{row_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:center; padding:0 3px; font-size:13px; line-height:1.1; box-sizing:border-box; background:{DARK_THEME['put_hi_bg'] if (pw_num is not None and float(k_val) == pw_num) else '#ffffff'}; font-weight:800; color:#0f172a;'>"
+                f"<div style='height:{row_h}px; border-bottom:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:center; padding:0 4px; font-size:13.5px; line-height:1.12; box-sizing:border-box; background:{DARK_THEME['put_hi_bg'] if (pw_num is not None and float(k_val) == pw_num) else '#ffffff'}; font-weight:800; color:#0f172a;'>"
                 f"<div style='display:flex; justify-content:space-between;'><span>{k_val:g}</span><span>{oi_val:,}</span></div>"
-                f"<div style='text-align:right; font-size:11.5px;'>{_fmt_exp_diff_badge(diff_val)}</div></div>"
+                f"<div style='text-align:right; font-size:12px;'>{_fmt_exp_diff_badge(diff_val)}</div></div>"
                 for k_val, oi_val, diff_val in c["p_bot"]
             ) if c["p_bot"] else f"<div style='height:{bot3_h}px; display:flex; align-items:center; justify-content:center; font-size:16px; color:#64748b; font-weight:800; background:#ffffff;'>—</div>"
 
         em_plus_txt = _fmt_em_price_tag(c.get("em_plus"), "+")
         em_minus_txt = _fmt_em_price_tag(c.get("em_minus"), "-")
-        er_badge_html = "<span style='background:#ea580c; color:#ffffff; font-size:11px; font-weight:800; padding:0 4px; border-radius:3px;'>财报</span>" if is_er_col else ""
+        er_badge_html = "<span style='background:#ea580c; color:#ffffff; font-size:11.5px; font-weight:800; padding:0 4px; border-radius:3px;'>财报</span>" if is_er_col else ""
 
         cols_html += f"""
             <div style="min-width:0; border-right:1px solid {DARK_THEME['border']}; box-sizing:border-box; display:flex; flex-direction:column; background:#ffffff;">
-                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; line-height:1.12; box-sizing:border-box; {bg_col}">
-                    <span style="font-size:13.5px; font-weight:800; color:#0f172a;">{c['date_str']}</span>
-                    <span style="color:#334155; font-size:11.5px; font-weight:800;">{c['exp_label']}</span>
-                    <span style="font-size:12.5px; font-weight:800; color:#0f172a;">{c['call_wall_px_label']}</span>
+                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; line-height:1.15; box-sizing:border-box; {bg_col}">
+                    <span style="font-size:14px; font-weight:800; color:#0f172a;">{c['date_str']}</span>
+                    <span style="color:#334155; font-size:12px; font-weight:800;">{c['exp_label']}</span>
+                    <span style="font-size:13px; font-weight:800; color:#0f172a;">{c['call_wall_px_label']}</span>
                     {er_badge_html}
                 </div>
                 <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; box-sizing:border-box; background:#ffffff;">{c_rows_html}</div>
-                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; color:#15803d; background:{'#f0fdf4' if em_plus_txt else '#ffffff'}; box-sizing:border-box;">{em_plus_txt}</div>
+                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#15803d; background:{'#f0fdf4' if em_plus_txt else '#ffffff'}; box-sizing:border-box;">{em_plus_txt}</div>
                 <div style="height:{svg_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; background:#ffffff;"></div>
-                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; color:#b91c1c; background:{'#fef2f2' if em_minus_txt else '#ffffff'}; box-sizing:border-box;">{em_minus_txt}</div>
+                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#b91c1c; background:{'#fef2f2' if em_minus_txt else '#ffffff'}; box-sizing:border-box;">{em_minus_txt}</div>
                 <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; box-sizing:border-box; background:#ffffff;">{p_rows_html}</div>
                 <div style="height:{footer_h}px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2px; line-height:1.2; box-sizing:border-box; {bg_col}">
-                    <span style="font-size:13.5px; font-weight:800; color:#0f172a;">{c['date_str']}</span>
-                    <span style="font-size:13px; font-weight:800; color:#0f172a;">{c['put_wall_px_label']}</span>
+                    <span style="font-size:14px; font-weight:800; color:#0f172a;">{c['date_str']}</span>
+                    <span style="font-size:13.5px; font-weight:800; color:#0f172a;">{c['put_wall_px_label']}</span>
                 </div>
             </div>
         """
 
     total_inner_h = header_h + top3_h + em_band_h + svg_h + em_band_h + bot3_h + footer_h
     svg_top_in_grid = header_h + top3_h + em_band_h
-    er_line_html = f"<div style='background:#fff7ed; border:1px solid #fb923c; color:#9a3412; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:13.5px; font-weight:800;'>{earnings_banner_txt}</div>" if earnings_banner_txt else ""
+    er_line_html = f"<div style='background:#fff7ed; border:1px solid #fb923c; color:#9a3412; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:14px; font-weight:800;'>{earnings_banner_txt}</div>" if earnings_banner_txt else ""
 
     html_str = f"""
     <div style="background:#ffffff; border:1.5px solid {DARK_THEME['divider']}; border-radius:8px; padding:6px 4px; font-family:sans-serif; color:#0f172a; width:100%; max-width:100%; box-sizing:border-box; overflow-x:auto;">
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid {DARK_THEME['border']};">
-            <div style="font-size:16px; font-weight:800; color:#0f172a;">
+            <div style="font-size:17px; font-weight:800; color:#0f172a;">
                 {title_prefix} ({status_badge} | Spot: <span style="background:#eab308; color:#000; padding:1px 6px; border-radius:4px;">${spot:.2f}</span>)
             </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:13px; font-weight:800;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; font-size:14px; font-weight:800;">
                 <span style="color:#0f172a;">── 股价</span><span style="color:#15803d;">┄ 高/低</span>
                 <span style="color:#2563eb;">── MP</span><span style="color:#16a34a;">── CW</span><span style="color:#dc2626;">── PW</span>
             </div>
         </div>
         {er_line_html}
-        <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:13px; font-weight:800; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
+        <div style="background:#f8fafc; border:1px solid {DARK_THEME['border']}; border-radius:5px; padding:4px 8px; margin-bottom:5px; font-size:14px; font-weight:800; display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px;">
             <span>🟢 CW Top3: {agg_c_str}</span><span>{info_note}</span><span>🔴 PW Top3: {agg_p_str}</span>
         </div>
         <div style="position:relative; display:flex; width:{left_axis_w + total_chart_w}px; height:{total_inner_h}px; background:#ffffff;">
             <div style="width:{left_axis_w}px; flex-shrink:0; border-right:2px solid {DARK_THEME['divider']}; display:flex; flex-direction:column; box-sizing:border-box; background:#ffffff;">
-                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13.5px; background:#f1f5f9; color:#0f172a;"><span>{left_top_title}</span></div>
-                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13.5px; color:#0f172a;"><span>上3 Call</span></div>
-                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12.5px; color:#15803d; background:#f0fdf4;">EM +</div>
+                <div style="height:{header_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; background:#f1f5f9; color:#0f172a;"><span>{left_top_title}</span></div>
+                <div style="height:{top3_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; color:#0f172a;"><span>上3 Call</span></div>
+                <div style="height:{em_band_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:#15803d; background:#f0fdf4;">EM +</div>
                 <div style="height:{svg_h}px; position:relative; border-bottom:1px solid {DARK_THEME['border']}; background:#ffffff;">{y_ticks_html}</div>
-                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12.5px; color:#b91c1c; background:#fef2f2;">EM -</div>
-                <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13.5px; color:#0f172a;"><span>下3 Put</span></div>
-                <div style="height:{footer_h}px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13.5px; background:#f1f5f9; color:#0f172a;"><span>{left_bot_title}</span></div>
+                <div style="height:{em_band_h}px; border-bottom:2px solid {DARK_THEME['divider']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:#b91c1c; background:#fef2f2;">EM -</div>
+                <div style="height:{bot3_h}px; border-bottom:1px solid {DARK_THEME['border']}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; color:#0f172a;"><span>下3 Put</span></div>
+                <div style="height:{footer_h}px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; background:#f1f5f9; color:#0f172a;"><span>{left_bot_title}</span></div>
             </div>
             <div style="position:relative; display:grid; grid-template-columns:repeat({layout_cols}, {col_unit}px); width:{total_chart_w}px; background:#ffffff;">
                 {cols_html}
@@ -3181,12 +3181,12 @@ def render_12m_cycle_block_above_options(
 
     st.markdown("<div class='module-container'>", unsafe_allow_html=True)
     st.markdown(
-        f"<div style='background:{opt_sig['bg']}; border:1px solid {opt_sig['border']}; border-radius:8px; padding:6px 10px; margin-bottom:6px; font-size:14.5px; line-height:1.35;'>"
+        f"<div style='background:{opt_sig['bg']}; border:1px solid {opt_sig['border']}; border-radius:8px; padding:7px 12px; margin-bottom:7px; font-size:16px; line-height:1.4;'>"
         f"<span style='color:{opt_sig['color']}; font-weight:800;'>{opt_sig['badge']}</span> <span style='color:#e2e8f0;'>｜ {opt_sig['detail']}</span></div>",
         unsafe_allow_html=True,
     )
     st.markdown(
-        f"<div style='background:{tr_info['bg']}; border:1px solid {tr_info['border']}; border-radius:8px; padding:6px 10px; margin-bottom:8px; font-size:14.5px; line-height:1.35;'>"
+        f"<div style='background:{tr_info['bg']}; border:1px solid {tr_info['border']}; border-radius:8px; padding:7px 12px; margin-bottom:9px; font-size:16px; line-height:1.4;'>"
         f"<span style='color:{tr_info['color']}; font-weight:800;'>{tr_info['badge']}</span> <span style='color:#e2e8f0;'>｜ {tr_info['detail']}</span></div>",
         unsafe_allow_html=True,
     )
@@ -3194,7 +3194,7 @@ def render_12m_cycle_block_above_options(
     top_h1, top_h2 = st.columns([4.0, 2.0])
     top_h1.markdown(
         f"<div class='card-header'>🧭 {symbol} 双历法对齐推演 · {num_months}个月</div>"
-        f"<div style='font-size:14px; line-height:1.35; color:#cbd5e1;'>"
+        f"<div style='font-size:15.5px; line-height:1.4; color:#cbd5e1;'>"
         f"① 建档: <b>{natal['birthday']} · {natal['birth_year_ganzhi']}/{natal['birth_month_ganzhi']}/{natal['ganzhi']} · {natal['wuxing_positioning']}</b><br>"
         f"② 推演: <b>5年季节胜率 + 本命合冲 + RSI({rsi_val:.1f})</b> | 现价 <b>${spot_price:.2f}</b> / 波幅 <b>±{auto_vol*100:.1f}%</b>"
         f"</div>",
@@ -3377,11 +3377,10 @@ def render_market_watch():
 
         chg_col = "#f87171" if is_drop_alert else ("#4ade80" if chg_pct >= 0 else "#f87171")
         rsi_col = "#f87171" if is_rsi_hi else ("#38bdf8" if rsi_v <= 32 else "#ffffff")
-        pe_str = f"{float(m['pe']):.1f}" if m.get("pe") is not None else "—"
-        er_str = str(er.get("short_label", "—"))
-        er_col = "#fbbf24" if is_er_soon else "#e2e8f0"
-        el_str = _element_tag_cn(sym)
-        cyc_str, cyc_col = _cycle_status_cn(sym, chg_pct, rsi_v, spot=price, ma20=ma20_v, ma50=ma50_v, er_days=er_days)
+        pe_str = f"{float(m['pe']):.1f}" if _parse_float_clean(m.get("pe")) is not None else "—"
+        er_str = er.get("short_label", "—")
+        el_tag = _element_tag_cn(sym)
+        cyc_txt, cyc_col = _cycle_status_cn(sym, chg_pct, rsi_v, spot=price, ma20=ma20_v, ma50=ma50_v, er_days=er_days)
         row_cls = " class='mw-crash-row'" if is_crash else ""
 
         rows_html += (
@@ -3393,71 +3392,49 @@ def render_market_watch():
             f"<td>{_fmt_px_cell(sym, ma50_v)}</td>"
             f"<td>{pe_str}</td>"
             f"<td style='color:{rsi_col};'>{rsi_v:.1f}</td>"
-            f"<td>{m.get('mcap', '—')}</td>"
-            f"<td style='color:{er_col};'>{er_str}</td>"
-            f"<td style='color:#facc15;'>{el_str}</td>"
-            f"<td style='color:{cyc_col};'>{cyc_str}</td>"
+            f"<td>{m['mcap']}</td>"
+            f"<td>{er_str}</td>"
+            f"<td style='color:#fbbf24;'>{el_tag}</td>"
+            f"<td style='color:{cyc_col};'>{cyc_txt}</td>"
             f"</tr>"
         )
 
     if alerts:
         st.markdown(
             f"<div class='alert-popup-bar'>"
-            f"<div class='alert-popup-title'>🚨 盘面预警提醒（跌破 {drop_th:+.1f}% / RSI ≥ {rsi_th:.0f} / 临近财报）</div>"
+            f"<div class='alert-popup-title'>🚨 实时异动弹窗预警（共 {len(alerts)} 项触发）</div>"
             f"<div class='alert-popup-body'>{'<br>'.join(alerts)}</div>"
             f"</div>",
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            f"<div class='alert-calm-bar'>✅ 盘面监控正常：当前无标的跌破 <b>{drop_th:+.1f}%</b> 预警线或 RSI 超过 <b>{rsi_th:.0f}</b>。</div>",
+            f"<div class='alert-calm-bar'>✅ <b>盘面监控正常</b>：当前无标的跌破 <b>{drop_th:+.1f}%</b> 预警线或 RSI 超过 <b>{rsi_th:.0f}</b>。</div>",
             unsafe_allow_html=True,
         )
 
+    col_widths = "6.8% 8.8% 8.0% 8.8% 8.8% 5.8% 6.0% 7.4% 11.2% 7.4% 18.0%"
     st.markdown(
-        f"""
-        <div class='mw-table-wrap'>
-            <table class='mw-grid'>
-                <colgroup>
-                    <col style='width:8%;'>
-                    <col style='width:9%;'>
-                    <col style='width:8%;'>
-                    <col style='width:9%;'>
-                    <col style='width:9%;'>
-                    <col style='width:6%;'>
-                    <col style='width:6%;'>
-                    <col style='width:7%;'>
-                    <col style='width:12%;'>
-                    <col style='width:8%;'>
-                    <col style='width:17%;'>
-                </colgroup>
-                <thead>
-                    <tr>
-                        <th>代码</th>
-                        <th>现价</th>
-                        <th>涨跌%</th>
-                        <th>MA20</th>
-                        <th>MA50</th>
-                        <th>PE</th>
-                        <th>RSI</th>
-                        <th>市值</th>
-                        <th>财报</th>
-                        <th>五行/波</th>
-                        <th>周期状态</th>
-                    </tr>
-                </thead>
-                <tbody>{rows_html}</tbody>
-            </table>
-        </div>
-        """,
+        f"<div class='mw-table-wrap'>"
+        f"<table class='mw-grid'>"
+        f"<colgroup>{''.join([f'<col style=\"width:{w};\">' for w in col_widths.split()])}</colgroup>"
+        f"<thead><tr>"
+        f"<th>代码</th><th>现价</th><th>涨跌%</th><th>MA20</th><th>MA50</th>"
+        f"<th>PE</th><th>RSI</th><th>市值</th><th>财报</th><th>五行/波</th><th>周期状态</th>"
+        f"</tr></thead>"
+        f"<tbody>{rows_html}</tbody>"
+        f"</table></div>",
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div style='font-size:15px; font-weight:800; color:#93c5fd; margin:4px 0 4px 0;'>点击代码进入 Stock Analysis 深度分析：</div>", unsafe_allow_html=True)
-    btn_cols = st.columns(5)
-    for idx_t, t_sym in enumerate(st.session_state.tickers):
-        if btn_cols[idx_t % 5].button(t_sym, key=f"mw_pick_{t_sym}", use_container_width=True):
-            select_ticker_with_natal_first(t_sym, target_page="Stock Analysis")
+    c_add1, c_add2 = st.columns([4.2, 1.3])
+    new_sym = c_add1.text_input("添加自选股票代码", placeholder="输入代码如 NVDA、TSLA、LLOY.L...", key="mw_add_sym_in", label_visibility="collapsed")
+    if c_add2.button("添加自选", key="mw_add_sym_btn", use_container_width=True):
+        clean_s = str(new_sym or "").upper().strip()
+        if clean_s and clean_s not in st.session_state.tickers:
+            st.session_state.tickers.append(clean_s)
+            st.session_state.selected_ticker = clean_s
+            bump_calc_nonce()
             st.rerun()
 
 
@@ -3469,121 +3446,133 @@ def render_stock_analysis():
     m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
     spot = float(m["price"])
     prev = float(m["prev"])
-    chg = spot - prev
-    chg_pct = (chg / prev * 100.0) if prev else 0.0
+    chg = ((spot - prev) / prev * 100.0) if prev else 0.0
     ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
+    cur_symbol = "£" if sym.endswith(".L") else "$"
 
     h1, h2 = st.columns([3.5, 2.5])
     h1.markdown(
-        f"<div style='font-size:21px; font-weight:800; color:#f8fafc;'>"
-        f"<span style='color:#60a5fa;'>{sym}</span> — ${spot:.2f} "
-        f"<span style='color:{'#4ade80' if chg >= 0 else '#f87171'}; font-size:17px;'>({chg:+.2f} / {chg_pct:+.2f}%)</span></div>",
+        f"<div style='font-size:24px; font-weight:800; color:#f8fafc;'>"
+        f"{sym} <span style='color:#60a5fa;'>{cur_symbol}{spot:,.2f}</span> "
+        f"<span style='font-size:18px; color:{'#4ade80' if chg >= 0 else '#f87171'};'>({chg:+.2f}%)</span>"
+        f"</div>",
         unsafe_allow_html=True,
     )
     with h2:
         _render_ticker_step_controls(sym, key_prefix="sa_top_step")
 
-    st.markdown(
-        f"<div style='display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px;'>"
-        f"<div class='metric-box'><div class='metric-label'>MA20</div><div class='metric-val'>${m['ma20']:.2f}</div></div>"
-        f"<div class='metric-box'><div class='metric-label'>MA50</div><div class='metric-val'>${m['ma50']:.2f}</div></div>"
-        f"<div class='metric-box'><div class='metric-label'>52W 高/低</div><div class='metric-val' style='font-size:16px;'>${m['high52']:.1f} / ${m['low52']:.1f}</div></div>"
-        f"<div class='metric-box'><div class='metric-label'>RSI(14)</div><div class='metric-val'>{m['rsi']:.1f}</div></div>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+    k1, k2, k3, k4 = st.columns(4)
+    for col_box, lbl, val in [
+        (k1, "MA20", f"{cur_symbol}{float(m['ma20']):,.2f}"),
+        (k2, "MA50", f"{cur_symbol}{float(m['ma50']):,.2f}"),
+        (k3, "52W 高/低", f"{cur_symbol}{float(m['high52']):.1f} / {cur_symbol}{float(m['low52']):.1f}"),
+        (k4, "RSI(14)", f"{float(m['rsi']):.1f}"),
+    ]:
+        col_box.markdown(
+            f"<div class='metric-box'><div class='metric-label'>{lbl}</div><div class='metric-val'>{val}</div></div>",
+            unsafe_allow_html=True,
+        )
 
-    p_cols = st.columns(7)
-    for idx_p, p_lbl in enumerate(["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]):
-        if p_cols[idx_p].button(f"[{p_lbl}]" if st.session_state.chart_period == p_lbl else p_lbl, key=f"sa_p_{p_lbl}", use_container_width=True):
-            st.session_state.chart_period = p_lbl
+    periods = ["1星期", "1个月", "3个月", "6个月", "1年", "全部"]
+    p_cols = st.columns(len(periods))
+    for i, p_name in enumerate(periods):
+        lbl = f"[{p_name}]" if st.session_state.chart_period == p_name else p_name
+        if p_cols[i].button(lbl, key=f"sa_p_{p_name}", use_container_width=True):
+            st.session_state.chart_period = p_name
             st.rerun()
 
-    hdf = _dedupe_columns_safe(fetch_history_df(sym, st.session_state.chart_period, spot, refresh_nonce=nonce))
+    cdf_empty = pd.DataFrame(columns=["strike", "openInterest"])
+    pdf_empty = pd.DataFrame(columns=["strike", "openInterest"])
+    _, _, _, _, _, agg_walls_top, _ = pull_and_filter_3d_1d_4exp(sym, spot, n_future_exp=4, annual_vol=ann_vol)
+
+    df_h = _dedupe_columns_safe(fetch_history_df(sym, st.session_state.chart_period, spot, refresh_nonce=nonce))
     fig = go.Figure()
-    if not hdf.empty and "Date" in hdf.columns and "Close" in hdf.columns:
-        dt_s = pd.to_datetime(hdf["Date"], errors="coerce")
-        cl_s = pd.to_numeric(hdf["Close"], errors="coerce")
-        valid_mask = dt_s.notna() & cl_s.notna()
-        dt_s, cl_s = dt_s[valid_mask], cl_s[valid_mask]
-        if not cl_s.empty:
-            fig.add_trace(go.Scatter(x=dt_s, y=cl_s, mode="lines", name=sym, line=dict(color="#38bdf8", width=2.4, dash="dash")))
-            y_lo, y_hi = float(cl_s.min()), float(cl_s.max())
-            y_pad = max((y_hi - y_lo) * 0.12, spot * 0.02)
-            fig.update_yaxes(range=[y_lo - y_pad, y_hi + y_pad])
-    fig.add_hline(y=float(m["ma20"]), line_dash="dot", line_color="#facc15", annotation_text=f"MA20 ${m['ma20']:.2f}")
-    fig.add_hline(y=float(m["ma50"]), line_dash="dash", line_color="#4ade80", annotation_text=f"MA50 ${m['ma50']:.2f}")
+    if not df_h.empty and "Date" in df_h and "Close" in df_h:
+        x_dt = pd.to_datetime(df_h["Date"], errors="coerce")
+        y_px = pd.to_numeric(df_h["Close"], errors="coerce")
+        fig.add_trace(go.Scatter(x=x_dt, y=y_px, mode="lines", name=sym, line=dict(color="#38bdf8", width=2.4, dash="dash")))
+
+    if st.session_state.show_walls:
+        for k_w, _, _ in agg_walls_top.get("call_walls", [])[:1]:
+            fig.add_hline(y=float(k_w), line_dash="dash", line_color="#22c55e", annotation_text=f"CW ${float(k_w):g}")
+        for k_w, _, _ in agg_walls_top.get("put_walls", [])[:1]:
+            fig.add_hline(y=float(k_w), line_dash="dot", line_color="#ef4444", annotation_text=f"PW ${float(k_w):g}")
+
+    ma20_v = _parse_float_clean(m.get("ma20"))
+    ma50_v = _parse_float_clean(m.get("ma50"))
+    if ma20_v:
+        fig.add_hline(y=ma20_v, line_dash="dot", line_color="#facc15", annotation_text=f"MA20 ${ma20_v:.2f}")
+    if ma50_v:
+        fig.add_hline(y=ma50_v, line_dash="dash", line_color="#4ade80", annotation_text=f"MA50 ${ma50_v:.2f}")
+
     fig.update_layout(
-        template="plotly_dark", paper_bgcolor="#061430", plot_bgcolor="#07193d",
-        height=310, margin=dict(l=10, r=10, t=12, b=26), showlegend=False,
-        font=dict(size=14, color="#f8fafc"),
-        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=13.5, color="#e2e8f0")),
-        yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=13.5, color="#e2e8f0")),
+        template="plotly_dark", paper_bgcolor="#07193d", plot_bgcolor="#091d42",
+        height=340, margin=dict(l=12, r=12, t=16, b=28), showlegend=False,
+        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=15, color="#e2e8f0")),
+        yaxis=dict(side="right", gridcolor="#1e3a8a", tickfont=dict(size=15, color="#e2e8f0")),
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    render_12m_cycle_block_above_options(symbol=sym, m_data=m, cdf=None, pdf=None, spot_price=spot, prev_spot=prev)
-    render_entry_exit_execution_chart(symbol=sym, spot_price=spot, m_data=m, cols_data=None)
+    render_12m_cycle_block_above_options(symbol=sym, m_data=m, cdf=cdf_empty, pdf=pdf_empty, spot_price=spot, prev_spot=prev)
 
-    st.markdown("<div class='card-header'>📐 价格档位计算器（-6% ~ -20%）</div>", unsafe_allow_html=True)
-    base_p = st.number_input("基准价格 ($)", min_value=0.01, value=float(round(spot, 2)), step=0.5, format="%.2f", key=f"sa_base_{sym}")
-    ladder_rows = []
-    for pct in [0, -6, -8, -10, -12, -15, -20]:
-        lvl = base_p * (1.0 + pct / 100.0)
-        tag = "基准" if pct == 0 else ("风控线" if pct == -10 else "分批档")
-        row_cls = "ladder-base" if pct == 0 else ("ladder-stop" if pct == -10 else "")
-        ladder_rows.append(f"<tr class='{row_cls}'><td>{pct:+d}%</td><td>${lvl:.2f}</td><td>{tag}</td></tr>")
-    st.markdown(f"<table class='ladder-grid'><thead><tr><th>档位</th><th>价格</th><th>说明</th></tr></thead><tbody>{''.join(ladder_rows)}</tbody></table>", unsafe_allow_html=True)
+    html_above, h_above = build_above_expiration_3d_1d_4exp_html(sym, spot, annual_vol=ann_vol)
+    st.components.v1.html(html_above, height=h_above, scrolling=True)
 
-    st.markdown("<div class='card-header' style='margin-top:10px;'>🧱 期权墙矩阵</div>", unsafe_allow_html=True)
-    w_c1, w_c2, w_c3 = st.columns([1.5, 1.5, 3.0])
-    if w_c1.button("刷新期权墙", key="sa_opt_refresh", use_container_width=True):
-        st.cache_data.clear()
-        bump_calc_nonce()
-        st.rerun()
-    show_w = w_c2.checkbox("显示期权墙", value=st.session_state.show_walls, key="sa_show_w")
-    st.session_state.show_walls = show_w
-    w_c3.markdown("<div style='font-size:13.5px; color:#93c5fd; padding-top:8px;'>绿=Call墙 / 红=Put墙 / 蓝=MaxPain</div>", unsafe_allow_html=True)
-
-    if show_w:
-        html_top, h_top = build_above_expiration_3d_1d_4exp_html(sym, spot, annual_vol=ann_vol)
-        st.components.v1.html(html_top, height=h_top, scrolling=True)
-        html_bot, h_bot = build_custom_option_matrix_html(sym, spot, annual_vol=ann_vol)
-        st.components.v1.html(html_bot, height=h_bot, scrolling=True)
+    html_opt, h_opt = build_custom_option_matrix_html(sym, spot, annual_vol=ann_vol)
+    st.components.v1.html(html_opt, height=h_opt, scrolling=True)
 
 
 def render_custom_page():
-    st.markdown("<div class='card-header'>🛠️ 自选股与参数管理</div>", unsafe_allow_html=True)
-    c1, c2 = st.columns([3, 1])
-    new_t = c1.text_input("添加股票代码（如 NVDA、PLTR、ARM、VOD.L）", placeholder="输入代码后点击添加", key="cust_add_in")
-    if c2.button("添加", key="cust_add_btn", use_container_width=True):
-        clean_t = new_t.strip().upper()
-        if clean_t and clean_t not in st.session_state.tickers:
-            st.session_state.tickers.append(clean_t)
-            select_ticker_with_natal_first(clean_t)
-            st.rerun()
+    sym = st.session_state.selected_ticker
+    natal = step1_resolve_individual_stock_fundamentals(sym)
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+    spot = float(m["price"])
+    ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
+    cols_top, _, _, _, _, _, _ = pull_and_filter_3d_1d_4exp(sym, spot, n_future_exp=4, annual_vol=ann_vol)
 
-    st.markdown("<div style='font-size:15px; font-weight:800; color:#93c5fd; margin:8px 0 4px 0;'>当前自选列表</div>", unsafe_allow_html=True)
-    for t_item in list(st.session_state.tickers):
-        r1, r2, r3 = st.columns([3, 1, 1])
-        r1.markdown(f"<div style='padding-top:8px; font-weight:800; font-size:16px;'>{t_item}</div>", unsafe_allow_html=True)
-        if r2.button("选中", key=f"cust_sel_{t_item}", use_container_width=True):
-            select_ticker_with_natal_first(t_item, target_page="Stock Analysis")
-            st.rerun()
-        if r3.button("移除", key=f"cust_del_{t_item}", use_container_width=True) and len(st.session_state.tickers) > 1:
-            st.session_state.tickers.remove(t_item)
-            if st.session_state.selected_ticker == t_item:
-                st.session_state.selected_ticker = st.session_state.tickers[0]
-            st.rerun()
+    st.markdown("<div class='module-container'>", unsafe_allow_html=True)
+    c_h1, c_h2, c_h3 = st.columns([3.0, 1.5, 1.5])
+    c_h1.markdown(
+        f"<div class='card-header'>🧮 {sym} · 均分 {natal['wuxing_positioning']} · 分批挂单窗口</div>",
+        unsafe_allow_html=True,
+    )
+    with c_h2:
+        _render_ticker_step_controls(sym, key_prefix="cust_top_step")
+    if c_h3.button("刷新 14 因子", key="cust_refresh_f14_btn", use_container_width=True):
+        st.cache_data.clear()
+        bump_calc_nonce()
+        st.rerun()
+
+    b_c1, b_c2, b_c3 = st.columns(3)
+    if b_c1.button("返回 Analysis", key="cust_back_sa", use_container_width=True):
+        st.session_state.page = "Stock Analysis"
+        st.rerun()
+    if b_c2.button("14 因子中心", key="cust_go_f14", use_container_width=True):
+        st.session_state.page = "Factor Radar"
+        st.rerun()
+    peer_txt = ", ".join(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["TSM", "AMD", "MSFT", "AVGO"]))
+    b_c3.markdown(
+        f"<div style='background:#07193d; border:1px solid #2563eb; border-radius:8px; padding:10px 12px; font-size:16px; color:#93c5fd; text-align:center; font-weight:700;'>{peer_txt}</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    render_entry_exit_execution_chart(symbol=sym, spot_price=spot, m_data=m, cols_data=cols_top)
 
 
-render_top_nav()
+def main():
+    render_top_nav()
+    p = st.session_state.page
+    if p == "Market Watch":
+        render_market_watch()
+    elif p == "Stock Analysis":
+        render_stock_analysis()
+    elif p == "Custom":
+        render_custom_page()
+    elif p == "Factor Radar":
+        render_14_factor_radar_page()
 
-if st.session_state.page == "Market Watch":
-    render_market_watch()
-elif st.session_state.page == "Stock Analysis":
-    render_stock_analysis()
-elif st.session_state.page == "Custom":
-    render_custom_page()
-elif st.session_state.page == "Factor Radar":
-    render_14_factor_radar_page()
+
+if __name__ == "__main__":
+    main()
