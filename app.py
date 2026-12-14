@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
@@ -644,58 +644,138 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
     return fb
 
 
+def _fetch_yahoo_options_direct_api(symbol: str, spot_price: float) -> dict[str, Any] | None:
+    """备用轨道：直连 Yahoo Finance v7/v6 期权接口获取到期日与 OI。"""
+    sym = str(symbol or "").upper().strip()
+    if not sym or "." in sym:
+        return None
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+    }
+    for host in ("query2.finance.yahoo.com", "query1.finance.yahoo.com"):
+        url = f"https://{host}/v7/finance/options/{quote(sym)}"
+        try:
+            req = Request(url, headers=headers)
+            with urlopen(req, timeout=4.5) as resp:
+                if getattr(resp, "status", 200) != 200:
+                    continue
+                payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            res_list = ((payload.get("optionChain") or {}).get("result")) or []
+            if not res_list:
+                continue
+            item0 = res_list[0]
+            exp_ts = item0.get("expirationDates") or []
+            exps = [
+                datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%Y-%m-%d")
+                for ts in exp_ts[:8]
+                if isinstance(ts, (int, float))
+            ]
+            if not exps:
+                continue
+
+            opts_blocks = item0.get("options") or []
+            calls_raw = (opts_blocks[0].get("calls") or []) if opts_blocks else []
+            puts_raw = (opts_blocks[0].get("puts") or []) if opts_blocks else []
+
+            call_oi = 0.0
+            put_oi = 0.0
+            call_wall: float | None = None
+            put_wall: float | None = None
+            max_c_oi = 0.0
+            max_p_oi = 0.0
+
+            for c in calls_raw:
+                oi = float(c.get("openInterest") or 0.0)
+                st_px = float(c.get("strike") or 0.0)
+                call_oi += oi
+                if oi > max_c_oi and st_px > 0:
+                    max_c_oi = oi
+                    call_wall = st_px
+
+            for p in puts_raw:
+                oi = float(p.get("openInterest") or 0.0)
+                st_px = float(p.get("strike") or 0.0)
+                put_oi += oi
+                if oi > max_p_oi and st_px > 0:
+                    max_p_oi = oi
+                    put_wall = st_px
+
+            gex_proxy = round((call_oi - put_oi) * spot_price * 100.0 / 1e6, 2) if spot_price > 0 else None
+            pcr = round(put_oi / call_oi, 2) if call_oi > 0 else None
+            return {
+                "available": True,
+                "src": "YH-API",
+                "nearest_expiry": exps[0],
+                "expirations": exps,
+                "call_wall": call_wall,
+                "put_wall": put_wall,
+                "gex_proxy": gex_proxy,
+                "pcr": pcr,
+                "total_oi": int(call_oi + put_oi),
+            }
+        except Exception:
+            continue
+    return None
+
+
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, nonce: int) -> dict[str, Any]:
-    """期权轨道：读取 Yahoo Finance 期权到期日、OI 与 GEX 代理指标（10分钟缓存）。"""
+    """期权轨道：yfinance 主轨 + Yahoo v7 直连备轨（10分钟缓存）。"""
     _ = nonce
     sym = str(symbol or "NVDA").upper().strip()
-    if use_live and HAS_YF and spot_price > 0:
-        try:
-            tkr = yf.Ticker(sym)
-            exps = list(tkr.options or [])
-            if exps:
-                nearest_exp = exps[0]
-                chain = tkr.option_chain(nearest_exp)
-                calls = chain.calls
-                puts = chain.puts
+    if use_live and spot_price > 0:
+        if HAS_YF:
+            try:
+                tkr = yf.Ticker(sym)
+                exps = list(tkr.options or [])
+                if exps:
+                    nearest_exp = exps[0]
+                    chain = tkr.option_chain(nearest_exp)
+                    calls = chain.calls
+                    puts = chain.puts
 
-                call_oi = (
-                    float(pd.to_numeric(calls.get("openInterest"), errors="coerce").fillna(0).sum())
-                    if (calls is not None and not calls.empty)
-                    else 0.0
-                )
-                put_oi = (
-                    float(pd.to_numeric(puts.get("openInterest"), errors="coerce").fillna(0).sum())
-                    if (puts is not None and not puts.empty)
-                    else 0.0
-                )
+                    call_oi = (
+                        float(pd.to_numeric(calls.get("openInterest"), errors="coerce").fillna(0).sum())
+                        if (calls is not None and not calls.empty)
+                        else 0.0
+                    )
+                    put_oi = (
+                        float(pd.to_numeric(puts.get("openInterest"), errors="coerce").fillna(0).sum())
+                        if (puts is not None and not puts.empty)
+                        else 0.0
+                    )
 
-                call_wall: float | None = None
-                put_wall: float | None = None
-                if calls is not None and not calls.empty and "strike" in calls and "openInterest" in calls:
-                    c_oi = pd.to_numeric(calls["openInterest"], errors="coerce").fillna(0)
-                    if c_oi.max() > 0:
-                        call_wall = float(calls.loc[c_oi.idxmax(), "strike"])
-                if puts is not None and not puts.empty and "strike" in puts and "openInterest" in puts:
-                    p_oi = pd.to_numeric(puts["openInterest"], errors="coerce").fillna(0)
-                    if p_oi.max() > 0:
-                        put_wall = float(puts.loc[p_oi.idxmax(), "strike"])
+                    call_wall: float | None = None
+                    put_wall: float | None = None
+                    if calls is not None and not calls.empty and "strike" in calls and "openInterest" in calls:
+                        c_oi = pd.to_numeric(calls["openInterest"], errors="coerce").fillna(0)
+                        if c_oi.max() > 0:
+                            call_wall = float(calls.loc[c_oi.idxmax(), "strike"])
+                    if puts is not None and not puts.empty and "strike" in puts and "openInterest" in puts:
+                        p_oi = pd.to_numeric(puts["openInterest"], errors="coerce").fillna(0)
+                        if p_oi.max() > 0:
+                            put_wall = float(puts.loc[p_oi.idxmax(), "strike"])
 
-                gex_proxy = round((call_oi - put_oi) * spot_price * 100.0 / 1e6, 2)
-                pcr = round(put_oi / call_oi, 2) if call_oi > 0 else None
-                return {
-                    "available": True,
-                    "src": "YH-OPT",
-                    "nearest_expiry": nearest_exp,
-                    "expirations": exps[:8],
-                    "call_wall": call_wall,
-                    "put_wall": put_wall,
-                    "gex_proxy": gex_proxy,
-                    "pcr": pcr,
-                    "total_oi": int(call_oi + put_oi),
-                }
-        except Exception:
-            pass
+                    gex_proxy = round((call_oi - put_oi) * spot_price * 100.0 / 1e6, 2)
+                    pcr = round(put_oi / call_oi, 2) if call_oi > 0 else None
+                    return {
+                        "available": True,
+                        "src": "YH-OPT",
+                        "nearest_expiry": nearest_exp,
+                        "expirations": exps[:8],
+                        "call_wall": call_wall,
+                        "put_wall": put_wall,
+                        "gex_proxy": gex_proxy,
+                        "pcr": pcr,
+                        "total_oi": int(call_oi + put_oi),
+                    }
+            except Exception:
+                pass
+
+        direct_opt = _fetch_yahoo_options_direct_api(sym, spot_price)
+        if direct_opt is not None:
+            return direct_opt
 
     return {
         "available": False,
@@ -752,43 +832,66 @@ def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str,
     ]
 
 
-# ==================== 样式定义 ====================
+# ==================== 全屏与样式定义（修复顶部标题裁切与左右留白） ====================
 
 def inject_terminal_styles() -> None:
     st.markdown(
         """
         <style>
-        .stApp {
-            background-color: #040d21;
-            color: #f8fafc;
+        html, body, .stApp {
+            background-color: #040d21 !important;
+            color: #f8fafc !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100vw !important;
+            overflow-x: hidden !important;
         }
+        /* 隐藏 Streamlit 顶部自带空白占位栏，避免遮挡 CAPITAL QUANT v2 标题 */
+        header[data-testid="stHeader"],
+        div[data-testid="stToolbar"],
+        div[data-testid="stDecoration"],
+        #MainMenu,
+        footer {
+            display: none !important;
+            height: 0 !important;
+        }
+        /* 强制主内容区 100% 全屏宽铺满，顶部保留安全边距 */
+        section.main > div.block-container,
+        div[data-testid="stMainBlockContainer"],
+        div[data-testid="stAppViewBlockContainer"],
         .block-container {
-            padding-top: 1.0rem !important;
-            padding-bottom: 2.0rem !important;
             max-width: 100% !important;
+            width: 100% !important;
+            padding-top: 0.75rem !important;
+            padding-bottom: 1.5rem !important;
+            padding-left: 1.0rem !important;
+            padding-right: 1.0rem !important;
+            margin: 0 !important;
         }
         .cq-login-box {
             max-width: 440px;
-            margin: 48px auto 8px auto;
+            margin: 56px auto 12px auto;
             background-color: #071633;
             border: 1px solid #1e3a8a;
             border-radius: 10px;
-            padding: 22px 24px 10px 24px;
+            padding: 22px 24px 12px 24px;
             text-align: center;
         }
         .cq-header-bar {
             display: flex;
             justify-content: space-between;
-            align-items: baseline;
-            padding: 8px 4px 12px 4px;
+            align-items: center;
+            padding: 6px 4px 12px 4px;
             border-bottom: 1px solid #13284c;
             margin-bottom: 12px;
+            line-height: 1.25;
         }
         .cq-brand {
             font-size: 28px;
             font-weight: 800;
             letter-spacing: 0.5px;
-            color: #e2e8f0;
+            color: #f8fafc;
+            line-height: 1.2;
         }
         .cq-sync {
             font-size: 13px;
@@ -800,6 +903,7 @@ def inject_terminal_styles() -> None:
             font-weight: 800;
             color: #f8fafc;
             margin: 6px 0 10px 0;
+            line-height: 1.25;
         }
         .cq-crash-banner {
             background: linear-gradient(90deg, #450a0a 0%, #7f1d1d 100%);
