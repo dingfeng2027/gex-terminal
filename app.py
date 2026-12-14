@@ -29,7 +29,7 @@ REFRESH_INTERVAL_SEC = 600  # 每 10 分钟自动更新一次
 CACHE_TTL_SEC = 600         # 行情与期权缓存 TTL 统一 10 分钟
 CRASH_ALERT_THRESHOLD_PCT = -5.0
 
-# 建议在环境变量或 Streamlit Secrets 中设置 CQ_APP_PASSWORD；未设置时使用下方默认值
+# 优先读取环境变量或 Streamlit Secrets 中的 CQ_APP_PASSWORD；未设置时使用默认值
 DEFAULT_LOGIN_PASSWORD = os.environ.get("CQ_APP_PASSWORD", "cq2026")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else "."
@@ -659,8 +659,16 @@ def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, 
                 calls = chain.calls
                 puts = chain.puts
 
-                call_oi = float(pd.to_numeric(calls.get("openInterest"), errors="coerce").fillna(0).sum()) if (calls is not None and not calls.empty) else 0.0
-                put_oi = float(pd.to_numeric(puts.get("openInterest"), errors="coerce").fillna(0).sum()) if (puts is not None and not puts.empty) else 0.0
+                call_oi = (
+                    float(pd.to_numeric(calls.get("openInterest"), errors="coerce").fillna(0).sum())
+                    if (calls is not None and not calls.empty)
+                    else 0.0
+                )
+                put_oi = (
+                    float(pd.to_numeric(puts.get("openInterest"), errors="coerce").fillna(0).sum())
+                    if (puts is not None and not puts.empty)
+                    else 0.0
+                )
 
                 call_wall: float | None = None
                 put_wall: float | None = None
@@ -711,7 +719,11 @@ def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str,
             raw_news = yf.Ticker(sym).news or []
             parsed: list[dict[str, str]] = []
             for item in raw_news[:5]:
-                content = item.get("content") if isinstance(item, dict) and isinstance(item.get("content"), dict) else item
+                content = (
+                    item.get("content")
+                    if isinstance(item, dict) and isinstance(item.get("content"), dict)
+                    else item
+                )
                 title = str((content or {}).get("title") or "").strip()
                 pub_date = str((content or {}).get("pubDate") or "")[:16].replace("T", " ")
                 provider = ""
@@ -1025,8 +1037,14 @@ def _render_selected_stock_panel(
 
         with st.expander(f"✏️ 编辑 {sym} 出生日 / 备注 或移除标的"):
             with st.form(key=f"edit_meta_form_{sym}"):
-                new_bday = st.text_input("出生/成立日 (YYYY-MM-DD)", value="" if bday_val == "未设置" else bday_val)
-                new_note = st.text_input("个股备注", value="" if note_val == "无备注" else note_val)
+                new_bday = st.text_input(
+                    "出生/成立日 (YYYY-MM-DD)",
+                    value="" if bday_val == "未设置" else bday_val,
+                )
+                new_note = st.text_input(
+                    "个股备注",
+                    value="" if note_val == "无备注" else note_val,
+                )
                 c_save, c_del = st.columns(2)
                 saved = c_save.form_submit_button("💾 保存档案", use_container_width=True)
                 deleted = c_del.form_submit_button("🗑️ 从列表移除", use_container_width=True)
@@ -1164,4 +1182,154 @@ def render_market_watch_page() -> None:
         rsi14 = float(r.get("rsi") or 50.0)
         opt_exp = str((opt_map.get(sym) or {}).get("nearest_expiry") or "—")
 
-        if pct <= CRASH_ALERT
+        if pct <= CRASH_ALERT_THRESHOLD_PCT:
+            chg_cls = "cell-crash"
+        elif chg >= 0:
+            chg_cls = "cell-pos"
+        else:
+            chg_cls = "cell-neg"
+
+        if rsi14 >= 70.0:
+            rsi_cls = "cell-rsi-warn"
+        elif rsi14 <= 35.0:
+            rsi_cls = "cell-rsi-low"
+        else:
+            rsi_cls = ""
+
+        body_html.append(
+            f"<tr>"
+            f"<td>{sym}</td>"
+            f"<td>{earn}</td>"
+            f"<td>{src}</td>"
+            f"<td>{today_px:.2f}</td>"
+            f"<td>{prev_px:.2f}</td>"
+            f"<td class='{chg_cls}'>{chg:+.2f}</td>"
+            f"<td class='{chg_cls}'>{pct:+.2f}%</td>"
+            f"<td>{ma20:.2f}</td>"
+            f"<td>{ma50:.2f}</td>"
+            f"<td>{ma200:.2f}</td>"
+            f"<td>{pe_txt}</td>"
+            f"<td>{hi52:.2f}</td>"
+            f"<td>{lo52:.2f}</td>"
+            f"<td class='{rsi_cls}'>{rsi14:.1f}</td>"
+            f"<td>{opt_exp}</td>"
+            f"</tr>"
+        )
+
+    table_html = (
+        "<div class='mw-table-wrap'><table class='cq-mw-table'><thead><tr>"
+        "<th>CODE</th><th>财报日</th><th>SRC</th><th>TODAY</th><th>PREV</th>"
+        "<th>CHG</th><th>% CHG</th><th>MA20</th><th>MA50</th><th>MA200</th>"
+        "<th>PE</th><th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>期权到期日</th>"
+        "</tr></thead><tbody>"
+        + "".join(body_html)
+        + "</tbody></table></div>"
+    )
+    st.markdown(table_html, unsafe_allow_html=True)
+
+    st.markdown(
+        "<div style='margin-top:10px; font-size:13px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 新闻监控」：</div>",
+        unsafe_allow_html=True,
+    )
+    cols_per_row = min(len(tickers), 6) if tickers else 1
+    for i in range(0, len(tickers), cols_per_row):
+        b_cols = st.columns(cols_per_row, gap="small")
+        for idx, sym in enumerate(tickers[i : i + cols_per_row]):
+            is_sel = sym == st.session_state.get("selected_ticker")
+            label = f"● {sym}" if is_sel else sym
+            if b_cols[idx].button(label, key=f"mw_pick_{sym}", use_container_width=True):
+                st.session_state.selected_ticker = sym
+                st.rerun()
+
+    selected_sym = str(st.session_state.get("selected_ticker") or (tickers[0] if tickers else "NVDA"))
+    _render_selected_stock_panel(selected_sym, row_map, opt_map, use_live=use_live, nonce=nonce)
+
+
+# ==================== 预留接口：第 2 & 第 3 页面 ====================
+
+def render_stock_analysis_page(
+    symbol: str,
+    factor_radar_hook: Callable[[str], dict[str, Any]] | None = None,
+) -> None:
+    """第 2 页面预留接口：STOCK ANALYTIC + 14 FACTOR RADAR 因素。"""
+    st.markdown(f'<div class="cq-section-title">Stock Analysis — {symbol}</div>', unsafe_allow_html=True)
+    st.info("预留页面接口已就绪（含 14-Factor Radar 接入点），完成 Market Watch 后下一步接入。")
+    if factor_radar_hook is not None:
+        st.json(factor_radar_hook(symbol))
+
+
+def render_options_intelligence_page(symbol: str) -> None:
+    """第 3 页面预留接口：Options Intelligence。"""
+    st.markdown(f'<div class="cq-section-title">Options Intelligence — {symbol}</div>', unsafe_allow_html=True)
+    st.info("预留页面接口已就绪（Put/Call Wall、Max Pain、OI / GEX 链分析），后续阶段接入。")
+
+
+# ==================== 顶部导航栏与主入口 ====================
+
+def _render_top_nav() -> None:
+    now_str = datetime.now().strftime("%b %d, %Y %H:%M:%S")
+    st.markdown(
+        f"""
+        <div class="cq-header-bar">
+            <div class="cq-brand">{APP_TITLE}</div>
+            <div class="cq-sync">Auto-Sync 10m · {now_str} · NQ+YH → gex-oi-snapshots</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    nav_items = ["1. Market Watch", "2. Stock Analysis", "3. Options Intelligence"]
+    current_page = str(st.session_state.get("active_page") or nav_items[0])
+
+    c1, c2, c3, c4, c5 = st.columns([2.0, 2.0, 2.0, 1.3, 1.0], gap="small")
+    for col_box, page_name in zip([c1, c2, c3], nav_items):
+        with col_box:
+            btn_label = f"▶ {page_name}" if current_page == page_name else page_name
+            if st.button(btn_label, key=f"nav_btn_{page_name}", use_container_width=True):
+                st.session_state.active_page = page_name
+                st.rerun()
+
+    with c4:
+        live_val = st.toggle(
+            "启用行情接口",
+            value=bool(st.session_state.get("live_api_enabled", True)),
+            key="top_live_api_toggle",
+        )
+        if live_val != bool(st.session_state.get("live_api_enabled", True)):
+            st.session_state.live_api_enabled = live_val
+            st.rerun()
+
+    with c5:
+        if st.button("退出", key="top_logout_btn", use_container_width=True):
+            st.session_state.authenticated = False
+            st.rerun()
+
+
+def main() -> None:
+    st.set_page_config(
+        page_title=APP_TITLE,
+        page_icon="📈",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+    inject_terminal_styles()
+    init_state()
+
+    if not _render_login_gate():
+        return
+
+    _render_top_nav()
+
+    page = str(st.session_state.get("active_page") or "1. Market Watch")
+    selected_sym = str(st.session_state.get("selected_ticker") or "NVDA")
+
+    if page == "1. Market Watch":
+        render_market_watch_page()
+    elif page == "2. Stock Analysis":
+        render_stock_analysis_page(selected_sym, factor_radar_hook=None)
+    elif page == "3. Options Intelligence":
+        render_options_intelligence_page(selected_sym)
+
+
+if __name__ == "__main__":
+    main()
