@@ -3220,13 +3220,7 @@ def main():
 
 if __name__ == "__main__":
     main()
-看看这个代码齐全吗
-            annotations_list.append(dict(
-                x=x_center, y=(y0_p + y1_p) / 2.0, xref="paper", yref="paper",
-                text=f"<b>{cell_txt}</b>" if is_bold else cell_txt,
-                showarrow=False, xanchor="center", yanchor="middle",
-                font=dict(size=14.5, color=txt_c),
-            ))
+    
 
     start_lbl = f"{cycle_12m_rows[ordered_keys[0]][0]}({cycle_12m_rows[ordered_keys[0]][1]})"
     end_lbl = f"{cycle_12m_rows[ordered_keys[-1]][0]}({cycle_12m_rows[ordered_keys[-1]][1]})"
