@@ -790,6 +790,38 @@ def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, 
     }
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def translate_en_to_zh(text: str) -> str:
+    """免费翻译接口将英文新闻标题转为简体中文（带缓存与原文回退）。"""
+    clean_text = str(text or "").strip()
+    if not clean_text:
+        return ""
+    # 若本身已包含较多中文字符则无需翻译
+    zh_chars = sum(1 for ch in clean_text if "\u4e00" <= ch <= "\u9fff")
+    if zh_chars >= 4:
+        return clean_text
+
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        f"?client=gtx&sl=auto&tl=zh-CN&dt=t&q={quote(clean_text)}"
+    )
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    }
+    try:
+        req = Request(url, headers=headers)
+        with urlopen(req, timeout=3.5) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return clean_text
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = "".join(str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0])
+            return translated.strip() or clean_text
+    except Exception:
+        pass
+    return clean_text
+
+
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str, str]]:
     _ = nonce
@@ -804,16 +836,18 @@ def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str,
                     if isinstance(item, dict) and isinstance(item.get("content"), dict)
                     else item
                 )
-                title = str((content or {}).get("title") or "").strip()
+                title_en = str((content or {}).get("title") or "").strip()
                 pub_date = str((content or {}).get("pubDate") or "")[:16].replace("T", " ")
                 provider = ""
                 prov_obj = (content or {}).get("provider")
                 if isinstance(prov_obj, dict):
                     provider = str(prov_obj.get("displayName") or "")
-                if title:
+                if title_en:
+                    title_zh = translate_en_to_zh(title_en)
                     parsed.append(
                         {
-                            "title": title,
+                            "title_zh": title_zh,
+                            "title_en": title_en,
                             "time": pub_date or "近期",
                             "source": provider or "Yahoo Finance",
                         }
@@ -825,7 +859,8 @@ def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str,
 
     return [
         {
-            "title": f"{sym} 盘面与期权到期仓位监控中（每10分钟自动同步至 gex-oi-snapshots）",
+            "title_zh": f"{sym} 盘面与期权到期仓位监控中（每10分钟自动同步至 gex-oi-snapshots）",
+            "title_en": "",
             "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "source": "双轨监控",
         }
@@ -1219,13 +1254,19 @@ def _render_selected_stock_panel(
     with col_news:
         news_list = fetch_ticker_news(sym, use_live=use_live, nonce=nonce)
         news_html_parts = [
-            "<div class='cq-info-card'><div class='cq-info-label'>最新个股新闻监控</div>"
+            "<div class='cq-info-card'><div class='cq-info-label'>最新个股新闻监控（已译中文）</div>"
         ]
         for n in news_list:
+            en_sub = (
+                f"<div style='color:#94a3b8; font-size:14.5px; margin-top:3px;'>{n['title_en']}</div>"
+                if n.get("title_en") and n.get("title_en") != n.get("title_zh")
+                else ""
+            )
             news_html_parts.append(
                 f"<div class='cq-news-row'>"
-                f"<div style='color:#f8fafc; font-weight:600;'>{n['title']}</div>"
-                f"<div style='color:#64748b; margin-top:4px;'>{n['source']} · {n['time']}</div>"
+                f"<div style='color:#f8fafc; font-weight:700;'>{n['title_zh']}</div>"
+                f"{en_sub}"
+                f"<div style='color:#64748b; font-size:14.5px; margin-top:4px;'>{n['source']} · {n['time']}</div>"
                 f"</div>"
             )
         news_html_parts.append("</div>")
@@ -1360,7 +1401,7 @@ def render_market_watch_page() -> None:
     st.markdown(table_html, unsafe_allow_html=True)
 
     st.markdown(
-        "<div style='margin-top:12px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 新闻监控」：</div>",
+        "<div style='margin-top:12px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 中文新闻监控」：</div>",
         unsafe_allow_html=True,
     )
     cols_per_row = min(len(tickers), 6) if tickers else 1
