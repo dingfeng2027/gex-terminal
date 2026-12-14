@@ -2737,5 +2737,18 @@ def render_market_watch():
 if "page" not in st.session_state:
     st.session_state.page = "Market Watch"
 if st.session_state.get("page", "Market Watch") == "Market Watch":
+# ==================== 状态兜底初始化 ====================
+_DEFAULT_STATE = {
+    "use_live_api": True,
+    "tickers": DEFAULT_TICKERS.copy(),  # 使用你在文件开头定义的 DEFAULT_TICKERS
+    "selected_ticker": "NVDA",
+}
+for _k, _v in _DEFAULT_STATE.items():
+    if _k not in st.session_state:
+        st.session_state[_k] = _v
+
+# 原来的第 2741 行调用：
+render_market_watch()
+
 
     render_market_watch()
