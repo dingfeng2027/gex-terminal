@@ -2729,5 +2729,8 @@ def render_market_watch():
 
 
 # 主入口中调用 Market Watch 的位置：
-if st.session_state.page == "Market Watch":
+if "page" not in st.session_state:
+    st.session_state.page = "Market Watch"
+if st.session_state.get("page", "Market Watch") == "Market Watch":
+
     render_market_watch()
