@@ -2671,7 +2671,7 @@ def render_market_watch():
     key="mw_live_chk",
 )
 
-    if live_toggle != st.session_state.use_live_api:
+  if live_toggle != st.session_state.get("use_live_api", True):
         st.session_state.use_live_api = live_toggle
         st.cache_data.clear()
         bump_calc_nonce()
