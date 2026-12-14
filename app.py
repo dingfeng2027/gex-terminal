@@ -214,8 +214,8 @@ def _render_login_gate() -> bool:
     st.markdown(
         f"""
         <div class="cq-login-box">
-            <div class="cq-brand" style="margin-bottom:6px;">{APP_TITLE}</div>
-            <div style="color:#94a3b8; font-size:14px; margin-bottom:14px;">
+            <div class="cq-brand" style="margin-bottom:8px;">{APP_TITLE}</div>
+            <div style="color:#94a3b8; font-size:18.2px; margin-bottom:16px;">
                 终端已启用访问密码保护，请输入密码登录。
             </div>
         </div>
@@ -832,7 +832,7 @@ def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str,
     ]
 
 
-# ==================== 全屏与样式定义（修复顶部标题裁切与左右留白） ====================
+# ==================== 全屏与样式定义（所有字体放大 30%） ====================
 
 def inject_terminal_styles() -> None:
     st.markdown(
@@ -841,12 +841,15 @@ def inject_terminal_styles() -> None:
         html, body, .stApp {
             background-color: #040d21 !important;
             color: #f8fafc !important;
+            font-size: 18.2px !important;
             margin: 0 !important;
             padding: 0 !important;
             width: 100vw !important;
             overflow-x: hidden !important;
         }
-        /* 隐藏 Streamlit 顶部自带空白占位栏，避免遮挡 CAPITAL QUANT v2 标题 */
+        p, span, div, label, li, button, input, textarea, select, code {
+            font-size: inherit;
+        }
         header[data-testid="stHeader"],
         div[data-testid="stToolbar"],
         div[data-testid="stDecoration"],
@@ -855,7 +858,6 @@ def inject_terminal_styles() -> None:
             display: none !important;
             height: 0 !important;
         }
-        /* 强制主内容区 100% 全屏宽铺满，顶部保留安全边距 */
         section.main > div.block-container,
         div[data-testid="stMainBlockContainer"],
         div[data-testid="stAppViewBlockContainer"],
@@ -869,12 +871,12 @@ def inject_terminal_styles() -> None:
             margin: 0 !important;
         }
         .cq-login-box {
-            max-width: 440px;
+            max-width: 560px;
             margin: 56px auto 12px auto;
             background-color: #071633;
             border: 1px solid #1e3a8a;
             border-radius: 10px;
-            padding: 22px 24px 12px 24px;
+            padding: 26px 28px 14px 28px;
             text-align: center;
         }
         .cq-header-bar {
@@ -887,44 +889,50 @@ def inject_terminal_styles() -> None:
             line-height: 1.25;
         }
         .cq-brand {
-            font-size: 28px;
+            font-size: 36.4px !important;
             font-weight: 800;
             letter-spacing: 0.5px;
             color: #f8fafc;
             line-height: 1.2;
         }
         .cq-sync {
-            font-size: 13px;
+            font-size: 16.9px !important;
             color: #94a3b8;
             font-family: monospace;
         }
         .cq-section-title {
-            font-size: 26px;
+            font-size: 33.8px !important;
             font-weight: 800;
             color: #f8fafc;
             margin: 6px 0 10px 0;
             line-height: 1.25;
         }
+        .cq-section-sub {
+            font-size: 18.2px !important;
+            color: #38bdf8;
+            font-weight: 600;
+        }
         .cq-crash-banner {
             background: linear-gradient(90deg, #450a0a 0%, #7f1d1d 100%);
-            border: 1.5px solid #ef4444;
+            border: 2px solid #ef4444;
             border-radius: 8px;
-            padding: 12px 16px;
+            padding: 14px 18px;
             margin-bottom: 12px;
             color: #fef2f2;
+            font-size: 18.2px !important;
         }
         .cq-crash-title {
-            font-size: 16px;
+            font-size: 20.8px !important;
             font-weight: 800;
             color: #fca5a5;
-            margin-bottom: 4px;
+            margin-bottom: 6px;
         }
         .cq-snap-bar {
             background-color: #07193b;
             border: 1px solid #1e3a8a;
             border-radius: 6px;
-            padding: 7px 12px;
-            font-size: 12px;
+            padding: 9px 14px;
+            font-size: 15.6px !important;
             color: #93c5fd;
             margin-top: 6px;
             font-family: monospace;
@@ -933,19 +941,21 @@ def inject_terminal_styles() -> None:
             background-color: #071633;
             border: 1px solid #162e59;
             border-radius: 8px;
-            padding: 14px 16px;
+            padding: 16px 18px;
             margin-top: 10px;
+            font-size: 18.2px !important;
         }
         .cq-info-label {
             color: #93c5fd;
-            font-size: 12px;
+            font-size: 15.6px !important;
             text-transform: uppercase;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
+            font-weight: 700;
         }
         .cq-news-row {
-            padding: 8px 0;
+            padding: 10px 0;
             border-bottom: 1px solid #11254a;
-            font-size: 14px;
+            font-size: 18.2px !important;
         }
         .cq-news-row:last-child {
             border-bottom: none;
@@ -961,17 +971,18 @@ def inject_terminal_styles() -> None:
         table.cq-mw-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 14px;
+            font-size: 18.2px !important;
             font-variant-numeric: tabular-nums;
         }
         table.cq-mw-table thead th {
             background-color: #07193b;
             color: #cbd5e1;
             font-weight: 700;
-            padding: 10px 10px;
+            padding: 12px 12px;
             text-align: right;
             border-bottom: 1px solid #1b3563;
             white-space: nowrap;
+            font-size: 18.2px !important;
         }
         table.cq-mw-table thead th:nth-child(1),
         table.cq-mw-table thead th:nth-child(2),
@@ -980,11 +991,12 @@ def inject_terminal_styles() -> None:
             text-align: left;
         }
         table.cq-mw-table tbody td {
-            padding: 9px 10px;
+            padding: 11px 12px;
             text-align: right;
             border-bottom: 1px solid #0d1f40;
             color: #e2e8f0;
             white-space: nowrap;
+            font-size: 18.2px !important;
         }
         table.cq-mw-table tbody td:nth-child(1) {
             text-align: left;
@@ -1040,10 +1052,26 @@ def inject_terminal_styles() -> None:
             border: 1px solid #1d4ed8;
             border-radius: 6px;
             font-weight: 700;
+            font-size: 18.2px !important;
+            min-height: 46px;
         }
         div[data-testid="stButton"] > button:hover {
             background-color: #13387a;
             border-color: #3b82f6;
+        }
+        div[data-testid="stTextInput"] input {
+            font-size: 18.2px !important;
+            min-height: 46px;
+        }
+        div[data-testid="stToggle"] label p {
+            font-size: 18.2px !important;
+        }
+        div[data-testid="stMarkdownContainer"] p,
+        div[data-testid="stMarkdownContainer"] li {
+            font-size: 18.2px !important;
+        }
+        div[data-testid="stMarkdownContainer"] h3 {
+            font-size: 23.4px !important;
         }
         </style>
         """,
@@ -1125,13 +1153,13 @@ def _render_selected_stock_panel(
             <div class="cq-info-card">
                 <div class="cq-info-label">关于个股 / 成立基准 / 备注</div>
                 <div style="margin-bottom:8px; color:#e2e8f0;">{row.get('about', '')}</div>
-                <div style="font-size:13px; color:#94a3b8;">
+                <div style="color:#94a3b8;">
                     <b>行情源：</b>{row.get('src', 'FB')} &nbsp;·&nbsp;
                     <b>财报日：</b>{row.get('earnings_date', '—')}<br/>
                     <b>出生/成立日：</b>{bday_val} &nbsp;·&nbsp;
                     <b>RSI(14)：</b>{row.get('rsi', 50.0):.1f}
                 </div>
-                <div style="font-size:13px; color:#cbd5e1; margin-top:6px;">
+                <div style="color:#cbd5e1; margin-top:6px;">
                     <b>交易备注：</b>{note_val}
                 </div>
             </div>
@@ -1170,17 +1198,17 @@ def _render_selected_stock_panel(
             f"""
             <div class="cq-info-card">
                 <div class="cq-info-label">Yahoo Finance 期权到期、OI 与 GEX 概览</div>
-                <div style="font-size:14px; color:#f8fafc; margin-bottom:6px;">
+                <div style="color:#f8fafc; margin-bottom:6px;">
                     <b>最近到期日：</b><code>{opt.get('nearest_expiry', '—')}</code> &nbsp;·&nbsp;
                     <b>总 OI：</b>{int(opt.get('total_oi') or 0):,}
                 </div>
-                <div style="font-size:13px; color:#cbd5e1; margin-bottom:6px;">
+                <div style="color:#cbd5e1; margin-bottom:6px;">
                     <b>Call Wall：</b>{cw_txt} &nbsp;|&nbsp;
                     <b>Put Wall：</b>{pw_txt}<br/>
                     <b>GEX 代理：</b>{gex_txt} &nbsp;|&nbsp;
                     <b>P/C OI：</b>{pcr_txt}
                 </div>
-                <div style="font-size:12px; color:#94a3b8; word-break:break-word;">
+                <div style="color:#94a3b8; word-break:break-word;">
                     <b>近期到期日序列：</b>{exp_list_txt}
                 </div>
             </div>
@@ -1197,7 +1225,7 @@ def _render_selected_stock_panel(
             news_html_parts.append(
                 f"<div class='cq-news-row'>"
                 f"<div style='color:#f8fafc; font-weight:600;'>{n['title']}</div>"
-                f"<div style='color:#64748b; font-size:12px; margin-top:2px;'>{n['source']} · {n['time']}</div>"
+                f"<div style='color:#64748b; margin-top:4px;'>{n['source']} · {n['time']}</div>"
                 f"</div>"
             )
         news_html_parts.append("</div>")
@@ -1209,7 +1237,7 @@ def _render_selected_stock_panel(
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_market_watch_page() -> None:
     st.markdown(
-        '<div class="cq-section-title">Market Watch <span style="font-size:14px; color:#38bdf8; font-weight:600;">· 每10分钟自动更新 · NASDAQ + Yahoo 双轨 · 每日存快照</span></div>',
+        '<div class="cq-section-title">Market Watch <span class="cq-section-sub">· 每10分钟自动更新 · NASDAQ + Yahoo 双轨 · 每日存快照</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -1332,7 +1360,7 @@ def render_market_watch_page() -> None:
     st.markdown(table_html, unsafe_allow_html=True)
 
     st.markdown(
-        "<div style='margin-top:10px; font-size:13px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 新闻监控」：</div>",
+        "<div style='margin-top:12px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 新闻监控」：</div>",
         unsafe_allow_html=True,
     )
     cols_per_row = min(len(tickers), 6) if tickers else 1
