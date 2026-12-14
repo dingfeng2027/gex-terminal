@@ -2603,3 +2603,131 @@ def build_12m_holiday_cycle_fig(
     fig_12m.update_xaxes(tickmode="array", tickvals=[], ticktext=[], showticklabels=False, linecolor="#cbd5e1")
     fig_12m.update_yaxes(range=[0, 114], title="周期指数", title_font=dict(size=15, color="#334155"), tickfont=dict(size=15, color="#0f172a"), gridcolor="#e2e8f0", griddash="dash")
     return fig_12m
+def _element_tag_cn(sym: str) -> str:
+    el = STOCK_ELEMENT_DB.get(str(sym or "").upper().strip(), "火")
+    is_low = str(sym or "").upper().strip() in {"VUAG.L", "EQQQ.L", "NG.L", "BRK-B"}
+    return f"{el}·{'低' if is_low else '高'}"
+
+
+def _cycle_status_cn(sym: str, chg_pct: float, rsi_v: float) -> tuple[str, str]:
+    el = STOCK_ELEMENT_DB.get(str(sym or "").upper().strip(), "火")
+    m_num = datetime.today().month
+    gz_y = _effective_ganzhi_year(datetime.today())
+    m_gan, m_zhi = _month_ganzhi(gz_y, m_num)
+    if rsi_v >= 72:
+        return f"{m_gan}{m_zhi}月·防冲高", "#f87171"
+    if chg_pct <= -3.5:
+        return f"{m_gan}{m_zhi}月·防回撤", "#fb923c"
+    if el in ("火", "木") and m_num in (1, 2, 3, 10):
+        return f"{m_gan}{m_zhi}月·顺势", "#4ade80"
+    return f"{m_gan}{m_zhi}月·顺势", "#38bdf8"
+
+
+def _render_breaking_news_alert_bar(
+    tickers: list[str], drop_thresh: float, rsi_ob_thresh: float, refresh_nonce: int,
+) -> None:
+    alerts: list[str] = []
+    for sym in tickers[:15]:
+        m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=refresh_nonce)
+        px = float(m.get("price", 0.0) or 0.0)
+        prev = float(m.get("prev", px) or px)
+        chg = ((px - prev) / prev * 100.0) if prev > 0 else 0.0
+        rsi_v = float(m.get("rsi", 50.0) or 50.0)
+        if chg <= drop_thresh:
+            alerts.append(f"<b>{sym}</b> 跌幅 {chg:+.2f}%（现价 ${px:.2f}）")
+        if rsi_v >= rsi_ob_thresh:
+            alerts.append(f"<b>{sym}</b> RSI {rsi_v:.1f} 偏高（现价 ${px:.2f}）")
+
+    if alerts:
+        joined_a = " ｜ ".join(alerts[:4])
+        st.markdown(
+            f"<div class='alert-popup-bar'><div class='alert-popup-title'>🚨 盘面异动 / 风险提示弹窗</div>"
+            f"<div class='alert-popup-body'>{joined_a}</div></div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            f"<div class='alert-calm-bar'>✅ <b>盘面状态平稳</b>：监控标的涨跌幅与 RSI 均在设定阈值内（跌幅预警线 {drop_thresh:+.1f}% · RSI 超买线 {rsi_ob_thresh:.0f}）。</div>",
+            unsafe_allow_html=True,
+        )
+@st.fragment(run_every=REFRESH_INTERVAL_SEC)
+def render_market_watch():
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
+    c1, c2, c3, c4 = st.columns([2.4, 1.1, 1.1, 1.4])
+    new_sym = c1.text_input("添加监控代码", placeholder="输入代码如 NVDA, SMCI, PLTR...", label_visibility="collapsed", key="mw_add_input").strip().upper()
+    if c2.button("＋ 添加标的", key="mw_add_btn", use_container_width=True):
+        if new_sym:
+            if new_sym not in st.session_state.tickers:
+                st.session_state.tickers.append(new_sym)
+            select_ticker_with_natal_first(new_sym, target_page="Stock Analysis")
+            st.rerun()
+    if c3.button("🔄 刷新行情", key="mw_refresh_btn", use_container_width=True):
+        st.cache_data.clear()
+        bump_calc_nonce()
+        st.rerun()
+    live_toggle = c4.checkbox("双源实时行情", value=st.session_state.use_live_api, key="mw_live_chk")
+    if live_toggle != st.session_state.use_live_api:
+        st.session_state.use_live_api = live_toggle
+        st.cache_data.clear()
+        bump_calc_nonce()
+        st.rerun()
+
+    drop_thresh = float(st.session_state.get("alert_drop_pct", -3.5))
+    rsi_ob_thresh = float(st.session_state.get("alert_rsi_overbought", 70.0))
+    _render_breaking_news_alert_bar(st.session_state.tickers, drop_thresh, rsi_ob_thresh, nonce)
+
+    rows_html = ""
+    for sym in st.session_state.tickers:
+        m = fetch_stock_metrics(sym, live=st.session_state.use_live_api, refresh_nonce=nonce)
+        px = float(m["price"])
+        prev = float(m["prev"])
+        chg = ((px - prev) / prev * 100.0) if prev else 0.0
+        ma20, ma50, ma200 = float(m["ma20"]), float(m["ma50"]), float(m["ma200"])
+        pe_txt = f"{float(m['pe']):.1f}" if _parse_float_clean(m.get("pe")) is not None else "—"
+        hi52, lo52 = float(m["high52"]), float(m["low52"])
+        rsi_v = float(m["rsi"])
+        chg_col = "#4ade80" if chg >= 0 else "#f87171"
+        rsi_col = "#f87171" if rsi_v >= 70 else ("#4ade80" if rsi_v <= 30 else "#f8fafc")
+        el_tag = _element_tag_cn(sym)
+        cyc_txt, cyc_col = _cycle_status_cn(sym, chg, rsi_v)
+
+        rows_html += (
+            f"<tr>"
+            f"<td style='color:#60a5fa;'>{sym}</td>"
+            f"<td>${prev:.2f}</td>"
+            f"<td>${px:.2f}</td>"
+            f"<td style='color:{chg_col};'>{chg:+.2f}%</td>"
+            f"<td>${ma20:.2f}</td>"
+            f"<td>${ma50:.2f}</td>"
+            f"<td>${ma200:.2f}</td>"
+            f"<td>{pe_txt}</td>"
+            f"<td>${hi52:.1f}/${lo52:.1f}</td>"
+            f"<td style='color:{rsi_col};'>{rsi_v:.1f}</td>"
+            f"<td style='color:#cbd5e1;'>{el_tag}</td>"
+            f"<td style='color:{cyc_col};'>{cyc_txt}</td>"
+            f"</tr>"
+        )
+
+    st.markdown(
+        f"<div class='mw-table-wrap'><table class='mw-grid'><thead><tr>"
+        f"<th style='width:8%;'>代码</th><th style='width:8%;'>昨收</th><th style='width:8%;'>现价</th>"
+        f"<th style='width:7%;'>涨跌</th><th style='width:8%;'>MA20</th><th style='width:8%;'>MA50</th>"
+        f"<th style='width:8%;'>MA200</th><th style='width:6%;'>PE</th><th style='width:12%;'>52W高/低</th>"
+        f"<th style='width:6%;'>RSI</th><th style='width:8%;'>五行/波</th><th style='width:15%;'>节气周期</th>"
+        f"</tr></thead><tbody>{rows_html}</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+
+    n_per_row = 5
+    t_list = st.session_state.tickers
+    for r_start in range(0, len(t_list), n_per_row):
+        b_cols = st.columns(n_per_row)
+        for idx_c, sym in enumerate(t_list[r_start:r_start + n_per_row]):
+            if b_cols[idx_c].button(f"📊 {sym}", key=f"mw_open_{sym}", use_container_width=True):
+                select_ticker_with_natal_first(sym, target_page="Stock Analysis")
+                st.rerun()
+
+
+# 主入口中调用 Market Watch 的位置：
+if st.session_state.page == "Market Watch":
+    render_market_watch()
