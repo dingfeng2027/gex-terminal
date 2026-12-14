@@ -2670,10 +2670,11 @@ def render_market_watch():
     value=st.session_state.get("use_live_api", True),
     key="mw_live_chk",
 )
-if live_toggle != st.session_state.get("use_live_api", True):
-        st.session_state.use_live_api = live_toggle
-        st.cache_data.clear()
-        bump_calc_nonce()
+def render_market_watch():
+    # 假设这里是 4 个空格缩进
+    live_toggle = st.toggle("启用实时行情", value=st.session_state.get("use_live_api", True))
+    if live_toggle != st.session_state.get("use_live_api", True):  # 必须和上一行的 live_toggle 严格对齐
+        st.session_state.use_live_api = live_toggle                # 比上一行多 4 个空格（共 8 个）
         st.rerun()
 
     drop_thresh = float(st.session_state.get("alert_drop_pct", -3.5))
