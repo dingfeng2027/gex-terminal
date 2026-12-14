@@ -2584,7 +2584,8 @@ def build_12m_holiday_cycle_fig(
             x_center = (i_m + 0.5) / n_m
             if i_m < n_m - 1:
                 shapes_list.append(dict(type="line", xref="paper", yref="paper", x0=(i_m + 1.0) / n_m, x1=(i_m + 1.0) / n_m, y0=y0_p, y1=y1_p, line=dict(color="#cbd5e1", width=1.0)))
-            cell_txt = cycle_12m_rows[k_m][field_idx]From datetime import datetime
+            cell_txt = cycle_12m_rows[k_m][field_idx]
+            from datetime import datetime
 import hashlib
 import hmac
 import os
