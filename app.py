@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import hmac
 import json
@@ -47,6 +47,18 @@ DEFAULT_TICKERS: list[str] = [
     "META",
     "TSLA",
 ]
+
+# 常见标的内置成立基准日期（仅在用户未手动填写“出生/成立日”时作为参考底盘）
+KNOWN_FOUNDING_DATES: dict[str, str] = {
+    "AAPL": "1976-04-01",
+    "MSFT": "1975-04-04",
+    "GOOGL": "1998-09-04",
+    "AMZN": "1994-07-05",
+    "META": "2004-02-04",
+    "NVDA": "1993-04-05",
+    "TSLA": "2003-07-01",
+    "NG.L": "1990-01-01",
+}
 
 FALLBACK_QUOTES: dict[str, dict[str, Any]] = {
     "VUAG.L": {
@@ -185,6 +197,53 @@ FALLBACK_QUOTES: dict[str, dict[str, Any]] = {
         "about": "电动车、储能 Megapack 与自动驾驶/机器人高弹性标的。",
     },
 }
+
+
+# ==================== 生肖五行推算（支持立春分界 + 自定义日期） ====================
+
+_ZODIAC_LIST = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
+_ZODIAC_WUXING = {
+    "鼠": "水",
+    "牛": "土",
+    "虎": "木",
+    "兔": "木",
+    "龙": "土",
+    "蛇": "火",
+    "马": "火",
+    "羊": "土",
+    "猴": "金",
+    "鸡": "金",
+    "狗": "土",
+    "猪": "水",
+}
+
+
+def _parse_date_yyyy_mm_dd(val: str) -> date | None:
+    s = str(val or "").strip()
+    if not s:
+        return None
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):
+        try:
+            return datetime.strptime(s[:10], fmt).date()
+        except Exception:
+            continue
+    return None
+
+
+def calc_zodiac_wuxing(symbol: str, custom_bday: str = "") -> str:
+    """根据用户输入的出生/成立日（或内置基准日）计算生肖与五行，格式如：龙·土。"""
+    sym = str(symbol or "").upper().strip()
+    dt = _parse_date_yyyy_mm_dd(custom_bday)
+    if dt is None and sym in KNOWN_FOUNDING_DATES:
+        dt = _parse_date_yyyy_mm_dd(KNOWN_FOUNDING_DATES[sym])
+    if dt is None:
+        return "—"
+
+    # 简化立春分界（2月4日前归入上一干支年）
+    solar_year = dt.year - 1 if (dt.month, dt.day) < (2, 4) else dt.year
+    zodiac = _ZODIAC_LIST[(solar_year - 1900) % 12]
+    wuxing = _ZODIAC_WUXING.get(zodiac, "—")
+    return f"{zodiac}·{wuxing}"
 
 
 # ==================== 登录认证 ====================
@@ -359,9 +418,10 @@ def init_state() -> None:
 def save_daily_gex_oi_snapshot(
     rows: list[dict[str, Any]],
     opt_map: dict[str, dict[str, Any]],
+    zodiac_map: dict[str, str],
     force: bool = False,
 ) -> tuple[bool, str]:
-    """将双轨行情与期权链快照按日写入 gex-oi-snapshots 目录（JSON + CSV + latest.json）。"""
+    """将双轨行情、期权链与生肖五行快照按日写入 gex-oi-snapshots 目录。"""
     if not rows:
         return False, "无快照数据可写入"
 
@@ -396,6 +456,7 @@ def save_daily_gex_oi_snapshot(
                 "hi52": float(r.get("hi52") or 0.0),
                 "lo52": float(r.get("lo52") or 0.0),
                 "rsi_14": float(r.get("rsi") or 50.0),
+                "zodiac_wuxing": zodiac_map.get(sym, "—"),
                 "opt_src": opt.get("src", "OPT-N/A"),
                 "nearest_expiry": opt.get("nearest_expiry", "—"),
                 "expirations": opt.get("expirations", []),
@@ -408,7 +469,7 @@ def save_daily_gex_oi_snapshot(
         )
 
     sig = "|".join(
-        f"{x['symbol']}:{x['today']}:{x['nearest_expiry']}:{x['total_oi']}" for x in records
+        f"{x['symbol']}:{x['today']}:{x['zodiac_wuxing']}:{x['total_oi']}" for x in records
     )
     if not force and st.session_state.get("last_snapshot_sig") == sig:
         return False, st.session_state.get("last_snapshot_path") or SNAPSHOT_ROOT_DIR
@@ -790,35 +851,73 @@ def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, 
     }
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+def _try_google_translate(text: str, host: str = "translate.googleapis.com") -> str | None:
+    url = (
+        f"https://{host}/translate_a/single"
+        f"?client=gtx&sl=auto&tl=zh-CN&dt=t&q={quote(text)}"
+    )
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "*/*",
+    }
+    try:
+        req = Request(url, headers=headers)
+        with urlopen(req, timeout=4.5) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = "".join(
+                str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]
+            ).strip()
+            if translated and translated.lower() != text.lower():
+                return translated
+    except Exception:
+        return None
+    return None
+
+
+def _try_mymemory_translate(text: str) -> str | None:
+    url = f"https://api.mymemory.translated.net/get?q={quote(text)}&langpair=en|zh-CN"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        "Accept": "application/json",
+    }
+    try:
+        req = Request(url, headers=headers)
+        with urlopen(req, timeout=4.5) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return None
+            payload = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        resp_data = payload.get("responseData") if isinstance(payload, dict) else None
+        if isinstance(resp_data, dict):
+            translated = str(resp_data.get("translatedText") or "").strip()
+            if translated and "MYMEMORY WARNING" not in translated.upper() and translated.lower() != text.lower():
+                return translated
+    except Exception:
+        return None
+    return None
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
 def translate_en_to_zh(text: str) -> str:
-    """免费翻译接口将英文新闻标题转为简体中文（带缓存与原文回退）。"""
+    """多节点免费翻译（Google gtx -> Google clients5 -> MyMemory），确保新闻稳定转为简体中文。"""
     clean_text = str(text or "").strip()
     if not clean_text:
         return ""
-    # 若本身已包含较多中文字符则无需翻译
     zh_chars = sum(1 for ch in clean_text if "\u4e00" <= ch <= "\u9fff")
     if zh_chars >= 4:
         return clean_text
 
-    url = (
-        "https://translate.googleapis.com/translate_a/single"
-        f"?client=gtx&sl=auto&tl=zh-CN&dt=t&q={quote(clean_text)}"
-    )
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-    }
-    try:
-        req = Request(url, headers=headers)
-        with urlopen(req, timeout=3.5) as resp:
-            if getattr(resp, "status", 200) != 200:
-                return clean_text
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        if isinstance(data, list) and data and isinstance(data[0], list):
-            translated = "".join(str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0])
-            return translated.strip() or clean_text
-    except Exception:
-        pass
+    for host in ("translate.googleapis.com", "clients5.google.com"):
+        res = _try_google_translate(clean_text, host=host)
+        if res:
+            return res
+
+    mm_res = _try_mymemory_translate(clean_text)
+    if mm_res:
+        return mm_res
+
     return clean_text
 
 
@@ -1049,7 +1148,8 @@ def inject_terminal_styles() -> None:
         }
         table.cq-mw-table tbody td:nth-child(15) {
             text-align: left;
-            color: #93c5fd;
+            color: #fbbf24;
+            font-weight: 700;
         }
         .cell-pos {
             background-color: #15803d;
@@ -1168,6 +1268,7 @@ def _render_selected_stock_panel(
     selected_sym: str,
     row_map: dict[str, dict[str, Any]],
     opt_map: dict[str, dict[str, Any]],
+    zodiac_map: dict[str, str],
     use_live: bool,
     nonce: int,
 ) -> None:
@@ -1176,21 +1277,22 @@ def _render_selected_stock_panel(
     opt = opt_map.get(sym) or {}
     birthdays = st.session_state.get("ticker_birthdays") or {}
     notes = st.session_state.get("ticker_notes") or {}
+    zw_txt = zodiac_map.get(sym, "—")
 
-    st.markdown(f"### 📌 个股档案、期权到期与新闻监控 — `{sym}`（{row.get('name', sym)}）")
+    st.markdown(f"### 📌 个股档案、生肖五行与新闻监控 — `{sym}`（{row.get('name', sym)}）")
     col_about, col_opt, col_news = st.columns([1.05, 1.0, 1.05], gap="medium")
 
     with col_about:
-        bday_val = birthdays.get(sym, "未设置")
+        bday_val = birthdays.get(sym) or KNOWN_FOUNDING_DATES.get(sym) or "未设置"
         note_val = notes.get(sym, "无备注")
         st.markdown(
             f"""
             <div class="cq-info-card">
-                <div class="cq-info-label">关于个股 / 成立基准 / 备注</div>
+                <div class="cq-info-label">关于个股 / 生肖五行 / 备注</div>
                 <div style="margin-bottom:8px; color:#e2e8f0;">{row.get('about', '')}</div>
                 <div style="color:#94a3b8;">
-                    <b>行情源：</b>{row.get('src', 'FB')} &nbsp;·&nbsp;
-                    <b>财报日：</b>{row.get('earnings_date', '—')}<br/>
+                    <b>生肖五行：</b><span style="color:#fbbf24; font-weight:700;">{zw_txt}</span> &nbsp;·&nbsp;
+                    <b>行情源：</b>{row.get('src', 'FB')}<br/>
                     <b>出生/成立日：</b>{bday_val} &nbsp;·&nbsp;
                     <b>RSI(14)：</b>{row.get('rsi', 50.0):.1f}
                 </div>
@@ -1254,7 +1356,7 @@ def _render_selected_stock_panel(
     with col_news:
         news_list = fetch_ticker_news(sym, use_live=use_live, nonce=nonce)
         news_html_parts = [
-            "<div class='cq-info-card'><div class='cq-info-label'>最新个股新闻监控（已译中文）</div>"
+            "<div class='cq-info-card'><div class='cq-info-label'>最新个股新闻监控（中文翻译）</div>"
         ]
         for n in news_list:
             en_sub = (
@@ -1313,6 +1415,7 @@ def render_market_watch_page() -> None:
     use_live = bool(st.session_state.get("live_api_enabled", True))
     nonce = int(st.session_state.get("refresh_nonce", 0))
     tickers: list[str] = list(st.session_state.get("tickers") or DEFAULT_TICKERS)
+    birthdays: dict[str, str] = dict(st.session_state.get("ticker_birthdays") or {})
 
     rows: list[dict[str, Any]] = [
         fetch_dual_rail_quote(sym, use_live=use_live, nonce=nonce) for sym in tickers
@@ -1326,7 +1429,12 @@ def render_market_watch_page() -> None:
         for r in rows
     }
 
-    saved_now, snap_path = save_daily_gex_oi_snapshot(rows, opt_map, force=False)
+    zodiac_map: dict[str, str] = {
+        r["symbol"]: calc_zodiac_wuxing(r["symbol"], custom_bday=birthdays.get(r["symbol"], ""))
+        for r in rows
+    }
+
+    saved_now, snap_path = save_daily_gex_oi_snapshot(rows, opt_map, zodiac_map, force=False)
     cur_snap_path = snap_path if saved_now else (st.session_state.get("last_snapshot_path") or snap_path)
     st.markdown(
         f'<div class="cq-snap-bar">💾 gex-oi-snapshots 同步状态：{"已写入最新快照" if saved_now else "当日快照已就绪"} · <code>{cur_snap_path}</code></div>',
@@ -1353,7 +1461,7 @@ def render_market_watch_page() -> None:
         hi52 = float(r.get("hi52") or 0.0)
         lo52 = float(r.get("lo52") or 0.0)
         rsi14 = float(r.get("rsi") or 50.0)
-        opt_exp = str((opt_map.get(sym) or {}).get("nearest_expiry") or "—")
+        zw_cell = zodiac_map.get(sym, "—")
 
         if pct <= CRASH_ALERT_THRESHOLD_PCT:
             chg_cls = "cell-crash"
@@ -1385,7 +1493,7 @@ def render_market_watch_page() -> None:
             f"<td>{hi52:.2f}</td>"
             f"<td>{lo52:.2f}</td>"
             f"<td class='{rsi_cls}'>{rsi14:.1f}</td>"
-            f"<td>{opt_exp}</td>"
+            f"<td>{zw_cell}</td>"
             f"</tr>"
         )
 
@@ -1393,7 +1501,7 @@ def render_market_watch_page() -> None:
         "<div class='mw-table-wrap'><table class='cq-mw-table'><thead><tr>"
         "<th>CODE</th><th>财报日</th><th>SRC</th><th>TODAY</th><th>PREV</th>"
         "<th>CHG</th><th>% CHG</th><th>MA20</th><th>MA50</th><th>MA200</th>"
-        "<th>PE</th><th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>期权到期日</th>"
+        "<th>PE</th><th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>生肖五行</th>"
         "</tr></thead><tbody>"
         + "".join(body_html)
         + "</tbody></table></div>"
@@ -1401,7 +1509,7 @@ def render_market_watch_page() -> None:
     st.markdown(table_html, unsafe_allow_html=True)
 
     st.markdown(
-        "<div style='margin-top:12px; color:#94a3b8;'>点击下方个股查看「关于信息 · 期权到期/GEX · 中文新闻监控」：</div>",
+        "<div style='margin-top:12px; color:#94a3b8;'>点击下方个股查看「关于信息 · 生肖五行与期权 · 中文新闻监控」：</div>",
         unsafe_allow_html=True,
     )
     cols_per_row = min(len(tickers), 6) if tickers else 1
@@ -1415,7 +1523,7 @@ def render_market_watch_page() -> None:
                 st.rerun()
 
     selected_sym = str(st.session_state.get("selected_ticker") or (tickers[0] if tickers else "NVDA"))
-    _render_selected_stock_panel(selected_sym, row_map, opt_map, use_live=use_live, nonce=nonce)
+    _render_selected_stock_panel(selected_sym, row_map, opt_map, zodiac_map, use_live=use_live, nonce=nonce)
 
 
 # ==================== 预留接口：第 2 & 第 3 页面 ====================
