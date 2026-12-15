@@ -22,7 +22,6 @@ pull_and_filter_real_expirations = getattr(_ce, "pull_and_filter_real_expiration
 render_entry_exit_execution_chart = getattr(_ce, "render_entry_exit_execution_chart", lambda *a, **kw: None)
 render_ticker_step_controls = getattr(_ce, "render_ticker_step_controls", lambda *a, **kw: None)
 step1_resolve_individual_stock_fundamentals = getattr(_ce, "step1_resolve_individual_stock_fundamentals", lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()})
-)
 
 
 def _shift_year_month(base_dt: date, month_offset: int) -> date:
