@@ -614,6 +614,21 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         or st.session_state.get("selected_ticker")
         or "NVDA"
     ).upper().strip()
+
+    _render_ticker_selector_bar(sym)
+
+    for _fn_name in (
+        "fetch_dual_rail_quote",
+        "fetch_stock_metrics",
+        "compute_14_factors_bundle",
+        "fetch_earnings_dates_info",
+        "pull_and_filter_real_expirations",
+    ):
+        if _fn_name not in globals() or not callable(globals().get(_fn_name)):
+            _cand = getattr(_ce, _fn_name, None) or st.session_state.get(_fn_name)
+            if callable(_cand):
+                globals()[_fn_name] = _cand
+
     now_dt = datetime.today()
     nonce = int(st.session_state.get("calc_refresh_nonce", 0) or st.session_state.get("refresh_nonce", 0) or 0)
     use_live = bool(
@@ -654,6 +669,24 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         for k in ("ma20", "ma50", "ma200", "hi52", "lo52", "rsi", "pe", "earnings_date", "src"):
             if q_row.get(k) not in (None, ""):
                 m[k] = q_row.get(k)
+
+    if isinstance(m, dict) and m:
+        for _p_key in ("currentPrice", "regularMarketPrice", "last_price", "close", "price"):
+            if m.get("price") in (None, "") and m.get(_p_key) not in (None, ""):
+                m["price"] = m.get(_p_key)
+                break
+        for _alias_map in [
+            ("rev_growth", ("rev_growth", "revenue_growth", "revenueGrowth", "revGrowth")),
+            ("earn_growth", ("earn_growth", "earnings_growth", "earningsGrowth", "epsGrowth")),
+            ("roe", ("roe", "returnOnEquity", "return_on_equity")),
+            ("fcf_margin", ("fcf_margin", "freeCashflow", "free_cash_flow", "fcfMargin")),
+        ]:
+            _dst, _srcs = _alias_map
+            if m.get(_dst) in (None, "", 0, 0.0):
+                for _sk in _srcs:
+                    if m.get(_sk) not in (None, "", 0, 0.0):
+                        m[_dst] = m.get(_sk)
+                        break
 
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
 
@@ -799,10 +832,14 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
             for k_alias, mt_k in [
                 ("rev_growth", "rev_growth"),
                 ("revenue_growth", "rev_growth"),
+                ("revenueGrowth", "rev_growth"),
                 ("earn_growth", "earn_growth"),
                 ("earnings_growth", "earn_growth"),
+                ("earningsGrowth", "earn_growth"),
                 ("roe", "roe"),
+                ("returnOnEquity", "roe"),
                 ("fcf_margin", "fcf_margin"),
+                ("freeCashflow", "fcf_margin"),
                 ("vol_ratio", "vol_ratio"),
             ]:
                 if src_d.get(k_alias) not in (None, "", 0, 0.0) and _to_num(mt.get(mt_k), 0.0) == 0.0:
