@@ -1608,7 +1608,7 @@ def main() -> None:
         render_market_watch_page()
     elif page == "2. Stock Analysis":
     elif page == "2. Stock Analysis":
-            use_live_flag = bool(st.session_state.get("use_live", True))
+        use_live_flag = bool(st.session_state.get("use_live", True))
             nonce_val = int(st.session_state.get("refresh_nonce", 0) or 0)
             quote_row = {}
             if "fetch_dual_rail_quote" in globals() and callable(globals()["fetch_dual_rail_quote"]):
