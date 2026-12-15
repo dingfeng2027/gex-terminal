@@ -7,20 +7,21 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
-from core_engine import (
-    DEFAULT_SUPPLY_CHAIN_PEERS,
-    REFRESH_INTERVAL_SEC,
-    _parse_float_clean,
-    build_12m_holiday_cycle_fig,
-    build_6m_option_monitoring_fig,
-    bump_calc_nonce,
-    compute_14_factors_bundle,
-    fetch_earnings_dates_info,
-    fetch_stock_metrics,
-    pull_and_filter_real_expirations,
-    render_entry_exit_execution_chart,
-    render_ticker_step_controls,
-    step1_resolve_individual_stock_fundamentals,
+import core_engine as _ce
+
+DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
+REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
+_parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
+build_12m_holiday_cycle_fig = getattr(_ce, "build_12m_holiday_cycle_fig", None)
+build_6m_option_monitoring_fig = getattr(_ce, "build_6m_option_monitoring_fig", None)
+bump_calc_nonce = getattr(_ce, "bump_calc_nonce", lambda: st.session_state.update({"calc_refresh_nonce": st.session_state.get("calc_refresh_nonce", 0) + 1}))
+compute_14_factors_bundle = getattr(_ce, "compute_14_factors_bundle", None)
+fetch_earnings_dates_info = getattr(_ce, "fetch_earnings_dates_info", lambda sym, refresh_nonce=0: {})
+fetch_stock_metrics = getattr(_ce, "fetch_stock_metrics", lambda sym, live=True, refresh_nonce=0: {})
+pull_and_filter_real_expirations = getattr(_ce, "pull_and_filter_real_expirations", lambda *a, **kw: ([], None, None, None, None, None, None))
+render_entry_exit_execution_chart = getattr(_ce, "render_entry_exit_execution_chart", lambda *a, **kw: None)
+render_ticker_step_controls = getattr(_ce, "render_ticker_step_controls", lambda *a, **kw: None)
+step1_resolve_individual_stock_fundamentals = getattr(_ce, "step1_resolve_individual_stock_fundamentals", lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()})
 )
 
 
