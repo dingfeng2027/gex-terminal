@@ -847,6 +847,11 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         text=[f"{v:.1f}%" for v in [mt["rev_growth"], mt["earn_growth"], mt["roe"], mt["fcf_margin"]]],
         textposition="outside",
     ))
+    stock_name = str(
+        (bundle.get("name") if isinstance(bundle, dict) else "")
+        or (m.get("name") if isinstance(m, dict) else "")
+        or sym
+    )
     _render_single_factor_card(
         1, "基本面因子（营收 / 盈利 / ROE / FCF）", scores["f1_fund"], sym, stock_name, spot, prev, f1,
         f"{sym} 营收增速 {mt['rev_growth']:.1f}%、ROE {mt['roe']:.1f}%，基本面评分 {scores['f1_fund']:.1f}。",
