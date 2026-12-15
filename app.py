@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 import pandas as pd
 import streamlit as st
-
+from page_14_factor_radar import render_14_factor_radar_page
 try:
     import yfinance as yf
 
@@ -1608,6 +1608,7 @@ def main() -> None:
         render_market_watch_page()
     elif page == "2. Stock Analysis":
         render_stock_analysis_page(selected_sym, factor_radar_hook=None)
+        render_14_factor_radar_page()
     elif page == "3. Options Intelligence":
         render_options_intelligence_page(selected_sym)
 
