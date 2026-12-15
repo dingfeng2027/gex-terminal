@@ -1023,6 +1023,26 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         chart_key=f"p2_f7_{sym}",
     )
 
+    _fallback_fig = go.Figure()
+    if "f8_data" not in locals() or not isinstance(locals()["f8_data"], dict):
+        f8_data = {}
+    f8_data.setdefault("fig", _fallback_fig)
+    f8_data.setdefault("trend_label", win_status)
+    f8_data.setdefault("src_tag", opt_src_label)
+    f8_data.setdefault(
+        "summary_text",
+        f"{sym} Call Wall ${cw_val:.2f} / Put Wall ${pw_val:.2f} · 期权因子评分 {scores.get('f8_opt', 55.0):.1f}",
+    )
+    f8_data.setdefault(
+        "banner_html",
+        (
+            f"<div style='padding:8px 12px;border-radius:8px;background:rgba(56,189,248,0.10);"
+            f"border:1px solid rgba(56,189,248,0.28);font-size:13px;'>"
+            f"<b>{sym} 期权结构监控</b>：{opt_src_label} · Call Wall <b>${cw_val:.2f}</b> / "
+            f"Put Wall <b>${pw_val:.2f}</b>"
+            f"</div>"
+        ),
+    )
     # 08 6个月期权多空墙
     _render_single_factor_card(
         8, f"期权多空墙因子（6个月走势监控 · {f8_data['trend_label']}）", scores["f8_opt"], sym, stock_name, spot, prev, f8_data["fig"],
