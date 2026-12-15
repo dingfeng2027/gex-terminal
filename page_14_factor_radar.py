@@ -605,17 +605,42 @@ def _render_ticker_selector_bar(sym: str) -> None:
 
 
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
-def render_14_factor_radar_page() -> None:
-    sym = str(st.session_state.get("selected_ticker") or "NVDA").upper().strip()
+def render_14_factor_radar_page(*args, **kwargs) -> None:
+    sym = str(
+        kwargs.get("symbol")
+        or st.session_state.get("selected_ticker")
+        or "NVDA"
+    ).upper().strip()
     now_dt = datetime.today()
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    use_live = bool(st.session_state.get("use_live_api", st.session_state.get("live_api_enabled", True)))
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0) or st.session_state.get("refresh_nonce", 0) or 0)
+    use_live = bool(st.session_state.get("use_live_api", st.session_state.get("live_api_enabled", st.session_state.get("use_live", True))))
 
     natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
-    m = fetch_stock_metrics(sym, live=use_live, refresh_nonce=nonce) or {}
+
+    q_row = (
+        kwargs.get("quote_data")
+        or st.session_state.get(f"dual_rail_quote_{sym}")
+        or st.session_state.get("latest_dual_rail_quote")
+        or {}
+    )
+    if not q_row and "fetch_dual_rail_quote" in globals() and callable(globals()["fetch_dual_rail_quote"]):
+        try:
+            q_row = globals()["fetch_dual_rail_quote"](sym, use_live, nonce) or {}
+        except Exception:
+            q_row = {}
+
+    m = {}
+    if callable(globals().get("fetch_stock_metrics")):
+        try:
+            m = globals()["fetch_stock_metrics"](sym, live=use_live, refresh_nonce=nonce) or {}
+        except Exception:
+            m = {}
+
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
-    spot = float(m.get("price", 150.0) or 150.0)
-    prev = float(m.get("prev", spot) or spot)
+    raw_spot = q_row.get("today") if q_row.get("today") not in (None, "") else m.get("price", 150.0)
+    spot = float(raw_spot if raw_spot not in (None, "") else 150.0)
+    raw_prev = q_row.get("prev") if q_row.get("prev") not in (None, "") else m.get("prev", spot)
+    prev = float(raw_prev if raw_prev not in (None, "") else spot)
     ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
 
     start_after_key, min_start_key = _compute_dynamic_exp_keys(now_dt.date())
