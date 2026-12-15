@@ -8,6 +8,11 @@ from plotly.subplots import make_subplots
 import streamlit as st
 import core_engine as _ce
 
+try:
+    import yfinance as yf
+except Exception:
+    yf = None
+
 DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
 REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
 _parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
@@ -38,6 +43,174 @@ QUICK_TICKERS = [
     "NVDA", "GOOGL", "AMZN", "MSFT", "META", "AAPL", "TSLA",
     "TSM", "AMD", "SMCI", "MPWR", "MRVL", "VUAG.L", "EQQQ",
 ]
+
+
+def _pick_row_series(df: pd.DataFrame | None, candidates: list[str]) -> pd.Series | None:
+    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
+        return None
+    idx_map = {str(i).strip().lower(): i for i in df.index}
+    for cand in candidates:
+        key = cand.strip().lower()
+        if key in idx_map:
+            s = pd.to_numeric(df.loc[idx_map[key]], errors="coerce").dropna()
+            if len(s) > 0:
+                return s
+    for cand in candidates:
+        key = cand.strip().lower()
+        for low_k, orig_i in idx_map.items():
+            if key in low_k:
+                s = pd.to_numeric(df.loc[orig_i], errors="coerce").dropna()
+                if len(s) > 0:
+                    return s
+    return None
+
+
+def _calc_yoy_from_series(s: pd.Series | None) -> float | None:
+    if s is None or len(s) < 5:
+        return None
+    cur_v = float(s.iloc[0])
+    prev_yoy_v = float(s.iloc[4])
+    if abs(prev_yoy_v) > 1e-6:
+        return round(((cur_v - prev_yoy_v) / abs(prev_yoy_v)) * 100.0, 1)
+    return None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _yf_direct_snapshot(sym: str) -> dict:
+    """拉取实时行情、历史K线、财报基本面指标与期权链。"""
+    if yf is None:
+        return {}
+    out: dict = {}
+    try:
+        tk = yf.Ticker(sym)
+        hist = tk.history(period="6mo", interval="1d", auto_adjust=False)
+        if hist is not None and not hist.empty:
+            hist = hist.reset_index()
+            if "Date" not in hist.columns and "Datetime" in hist.columns:
+                hist["Date"] = hist["Datetime"]
+            out["hist_df"] = hist
+            closes = pd.to_numeric(hist["Close"], errors="coerce").dropna()
+            vols = pd.to_numeric(hist["Volume"], errors="coerce").dropna() if "Volume" in hist.columns else pd.Series(dtype=float)
+            if len(closes) >= 1:
+                out["price"] = round(float(closes.iloc[-1]), 2)
+                out["prev"] = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else out["price"]
+                out["ma20"] = round(float(closes.tail(20).mean()), 2)
+                out["ma50"] = round(float(closes.tail(50).mean()), 2)
+                out["ma200"] = round(float(closes.tail(200).mean()), 2)
+                out["hi52"] = round(float(closes.max()), 2)
+                out["lo52"] = round(float(closes.min()), 2)
+                if len(closes) >= 15:
+                    delta = closes.diff()
+                    gain = delta.clip(lower=0).rolling(14).mean()
+                    loss = (-delta.clip(upper=0)).rolling(14).mean()
+                    rs = gain / loss.replace(0, np.nan)
+                    rsi_s = 100.0 - (100.0 / (1.0 + rs))
+                    if pd.notna(rsi_s.iloc[-1]):
+                        out["rsi"] = round(float(rsi_s.iloc[-1]), 1)
+                rets = closes.pct_change().dropna()
+                if len(rets) >= 5:
+                    out["annual_vol"] = round(float(rets.std() * np.sqrt(252.0)), 4)
+            if len(vols) >= 5 and float(vols.tail(20).mean()) > 0:
+                out["vol_ratio"] = round(float(vols.iloc[-1] / vols.tail(20).mean()), 2)
+
+        info = {}
+        try:
+            info = tk.info or {}
+        except Exception:
+            info = {}
+
+        if isinstance(info, dict) and info:
+            if info.get("shortName") or info.get("longName"):
+                out["name"] = info.get("shortName") or info.get("longName")
+            if info.get("currentPrice") or info.get("regularMarketPrice"):
+                out["price"] = round(float(info.get("currentPrice") or info.get("regularMarketPrice")), 2)
+            if info.get("previousClose") or info.get("regularMarketPreviousClose"):
+                out["prev"] = round(float(info.get("previousClose") or info.get("regularMarketPreviousClose")), 2)
+            if info.get("trailingPE") or info.get("forwardPE"):
+                out["pe"] = round(float(info.get("trailingPE") or info.get("forwardPE")), 2)
+            if info.get("targetMeanPrice"):
+                out["tgt_px"] = round(float(info.get("targetMeanPrice")), 2)
+            if info.get("fiftyTwoWeekHigh"):
+                out["hi52"] = round(float(info.get("fiftyTwoWeekHigh")), 2)
+            if info.get("fiftyTwoWeekLow"):
+                out["lo52"] = round(float(info.get("fiftyTwoWeekLow")), 2)
+            if info.get("revenueGrowth") is not None:
+                out["rev_growth"] = round(float(info.get("revenueGrowth")) * 100.0, 1)
+            if info.get("earningsGrowth") is not None:
+                out["earn_growth"] = round(float(info.get("earningsGrowth")) * 100.0, 1)
+            if info.get("returnOnEquity") is not None:
+                out["roe"] = round(float(info.get("returnOnEquity")) * 100.0, 1)
+            fcf = info.get("freeCashflow")
+            rev = info.get("totalRevenue")
+            if fcf is not None and rev and float(rev) > 0:
+                out["fcf_margin"] = round(float(fcf) / float(rev) * 100.0, 1)
+
+        # 财报三张表兜底（当 tk.info 缺省或为 0 时直接从季报计算）
+        try:
+            q_inc = tk.quarterly_income_stmt
+            q_bs = tk.quarterly_balance_sheet
+            q_cf = tk.quarterly_cashflow
+
+            rev_s = _pick_row_series(q_inc, ["Total Revenue", "Operating Revenue", "Revenue"])
+            ni_s = _pick_row_series(q_inc, ["Net Income", "Net Income Common Stockholders"])
+            eq_s = _pick_row_series(q_bs, ["Stockholders Equity", "Total Equity Gross Minority Interest", "Common Stock Equity"])
+            fcf_s = _pick_row_series(q_cf, ["Free Cash Flow"])
+            if fcf_s is None:
+                ocf_s = _pick_row_series(q_cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"])
+                capex_s = _pick_row_series(q_cf, ["Capital Expenditure", "Capital Expenditures"])
+                if ocf_s is not None and capex_s is not None:
+                    fcf_s = ocf_s - capex_s.abs()
+
+            if out.get("rev_growth") in (None, 0.0):
+                rev_yoy = _calc_yoy_from_series(rev_s)
+                if rev_yoy is not None:
+                    out["rev_growth"] = rev_yoy
+
+            if out.get("earn_growth") in (None, 0.0):
+                ni_yoy = _calc_yoy_from_series(ni_s)
+                if ni_yoy is not None:
+                    out["earn_growth"] = ni_yoy
+
+            if out.get("roe") in (None, 0.0) and ni_s is not None and eq_s is not None:
+                ni_ttm = float(ni_s.iloc[: min(4, len(ni_s))].sum())
+                eq_cur = float(eq_s.iloc[0])
+                if abs(eq_cur) > 1e-6:
+                    out["roe"] = round((ni_ttm / eq_cur) * 100.0, 1)
+
+            if out.get("fcf_margin") in (None, 0.0) and fcf_s is not None and rev_s is not None:
+                fcf_cur = float(fcf_s.iloc[0])
+                rev_cur = float(rev_s.iloc[0])
+                if abs(rev_cur) > 1e-6:
+                    out["fcf_margin"] = round((fcf_cur / rev_cur) * 100.0, 1)
+        except Exception:
+            pass
+
+        try:
+            exps = list(tk.options or [])
+            cols_yf = []
+            for exp_s in exps[:6]:
+                ch = tk.option_chain(exp_s)
+                cdf, pdf = ch.calls, ch.puts
+                cw = float(cdf.loc[cdf["openInterest"].idxmax(), "strike"]) if (cdf is not None and not cdf.empty and cdf["openInterest"].notna().any()) else None
+                pw = float(pdf.loc[pdf["openInterest"].idxmax(), "strike"]) if (pdf is not None and not pdf.empty and pdf["openInterest"].notna().any()) else None
+                c_oi = float(cdf["openInterest"].fillna(0).sum()) if (cdf is not None and not cdf.empty) else 0.0
+                p_oi = float(pdf["openInterest"].fillna(0).sum()) if (pdf is not None and not pdf.empty) else 0.0
+                iv_m = float(cdf["impliedVolatility"].dropna().median()) if (cdf is not None and not cdf.empty and cdf["impliedVolatility"].notna().any()) else 0.0
+                cols_yf.append({
+                    "exp": exp_s,
+                    "call_wall": cw,
+                    "put_wall": pw,
+                    "call_oi": c_oi,
+                    "put_oi": p_oi,
+                    "iv": iv_m,
+                })
+            if cols_yf:
+                out["cols_data"] = cols_yf
+        except Exception:
+            pass
+    except Exception:
+        pass
+    return out
 
 
 def _shift_year_month(base_dt: date, month_offset: int) -> date:
@@ -280,7 +453,7 @@ def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFr
             x=labels,
             y=stock_1y,
             mode="lines+markers",
-            name=f"{symbol} 1年股价走势 ($)",
+            name=f"{symbol} 区间股价走势 ($)",
             line=dict(color="#38bdf8", width=3.0),
             marker=dict(size=8, color="#38bdf8"),
         ),
@@ -301,7 +474,7 @@ def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFr
 
     readout = (
         f"当前利率参考 {rates_curve[-1]:.2f}%（近3月 {rate_chg_last3m:+.2f}%，近1年 {rate_chg_1y:+.2f}%）｜"
-        f"{symbol} 1年区间涨跌 {stock_chg_1y:+.1f}%｜{regime_txt}"
+        f"{symbol} 区间涨跌 {stock_chg_1y:+.1f}%｜{regime_txt}"
     )
     summary = (
         f"利息上涨通常抬高无风险利率与折现率、压制估值倍数；利息下跌通常降低融资与折现成本、利好估值修复。"
@@ -357,25 +530,26 @@ def _build_volatility_amplitude_ladder(
     )
 
     tiers = [
-        ("期权冲破幅度", f"+{opt_breakout_up:.2f}%", round(spot * (1.0 + opt_breakout_up / 100.0), 2), "#4ade80", "出场/止盈参考"),
-        ("利好消息升幅", f"+{bull_news_up:.2f}%", round(spot * (1.0 + bull_news_up / 100.0), 2), "#38bdf8", "冲高分批减仓"),
-        ("正常日内升幅", f"+{normal_intraday_up:.2f}%", round(spot * (1.0 + normal_intraday_up / 100.0), 2), "#a3e635", "日内常规拉升"),
-        ("正常日内波动", f"-{normal_intraday_dn:.2f}%", round(spot * (1.0 - normal_intraday_dn / 100.0), 2), "#facc15", "日常轻仓挂单"),
-        ("中度波动", f"-{moderate_dn:.2f}%", round(spot * (1.0 - moderate_dn / 100.0), 2), "#fb923c", "18周进场第1档"),
-        ("大幅波动", f"-{large_dn:.2f}%", round(spot * (1.0 - large_dn / 100.0), 2), "#f87171", "18周进场第2档"),
-        ("插针幅度", f"-{wick_spike_dn:.2f}%", round(spot * (1.0 - wick_spike_dn / 100.0), 2), "#e11d48", "深水下影接单"),
-        ("黑天鹅事件", f"-{black_swan_dn:.2f}%", round(spot * (1.0 - black_swan_dn / 100.0), 2), "#991b1b", "极端尾部风控"),
+        ("期权冲破", f"+{opt_breakout_up:.2f}%", round(spot * (1.0 + opt_breakout_up / 100.0), 2), "#4ade80", "出场/止盈", "top right"),
+        ("利好升幅", f"+{bull_news_up:.2f}%", round(spot * (1.0 + bull_news_up / 100.0), 2), "#38bdf8", "冲高减仓", "bottom right"),
+        ("日内升幅", f"+{normal_intraday_up:.2f}%", round(spot * (1.0 + normal_intraday_up / 100.0), 2), "#a3e635", "常规拉升", "top left"),
+        ("日内波动", f"-{normal_intraday_dn:.2f}%", round(spot * (1.0 - normal_intraday_dn / 100.0), 2), "#facc15", "日常轻仓", "top left"),
+        ("中度波动", f"-{moderate_dn:.2f}%", round(spot * (1.0 - moderate_dn / 100.0), 2), "#fb923c", "18周第1档", "bottom left"),
+        ("大幅波动", f"-{large_dn:.2f}%", round(spot * (1.0 - large_dn / 100.0), 2), "#f87171", "18周第2档", "top left"),
+        ("插针幅度", f"-{wick_spike_dn:.2f}%", round(spot * (1.0 - wick_spike_dn / 100.0), 2), "#e11d48", "深水下影", "bottom left"),
+        ("黑天鹅", f"-{black_swan_dn:.2f}%", round(spot * (1.0 - black_swan_dn / 100.0), 2), "#991b1b", "极端风控", "top left"),
     ]
 
     fig = go.Figure()
-    for name_t, pct_s, px_v, col_t, role_t in tiers:
+    for name_t, pct_s, px_v, col_t, role_t, ann_pos in tiers:
         fig.add_hline(
             y=px_v,
             line_dash="dash" if "波动" in name_t or "升幅" in name_t else "dot",
             line_color=col_t,
-            line_width=2.0,
-            annotation_text=f"{name_t} ({pct_s}) -> ${px_v:.2f} [{role_t}]",
-            annotation_position="top left",
+            line_width=1.8,
+            annotation_text=f"{name_t} {pct_s} (${px_v:.2f}·{role_t})",
+            annotation_position=ann_pos,
+            annotation_font=dict(size=12, color=col_t),
         )
 
     if not hist_df.empty and "Close" in hist_df.columns:
@@ -402,7 +576,7 @@ def _build_volatility_amplitude_ladder(
             f"<div style='text-align:right;'><div style='font-size:16px; font-weight:800; color:{col_t};'>{pct_s}</div>"
             f"<div style='font-size:15px; font-weight:700; color:#ffffff;'>${px_v:.2f}</div></div>"
             f"</div>"
-            for name_t, pct_s, px_v, col_t, role_t in tiers
+            for name_t, pct_s, px_v, col_t, role_t, _ in tiers
         ]
     )
     right_panel_html = (
@@ -484,7 +658,6 @@ def _sync_18w_window_payload_for_p3(
 
 
 def _build_traffic_lights_and_readout_html(score: float, readout_text: str) -> str:
-    """在每个图表标题后面渲染 红/黄/绿 三盏进场灯 + 当前读取情况。"""
     if score >= 62.0:
         light_state = "GREEN"
         status_label = "绿灯·适合进场"
@@ -547,8 +720,8 @@ def _render_single_factor_card(
         paper_bgcolor="#07193d",
         plot_bgcolor="#091d42",
         font=dict(size=17, color="#f8fafc"),
-        height=430,
-        margin=dict(l=18, r=18, t=30, b=40),
+        height=440,
+        margin=dict(l=18, r=18, t=32, b=40),
         xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
         yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
     )
@@ -591,17 +764,34 @@ def _render_single_factor_card(
 def _render_ticker_selector_bar(sym: str) -> None:
     options = list(dict.fromkeys([sym] + QUICK_TICKERS))
     cur_idx = options.index(sym) if sym in options else 0
+    sel_key = f"p2_quick_ticker_sel_{sym}"
+    inp_key = f"p2_custom_ticker_inp_{sym}"
+
+    def _on_pick_change() -> None:
+        new_sym = str(st.session_state.get(sel_key) or "").upper().strip()
+        if new_sym and new_sym != sym:
+            st.session_state["p2_active_ticker"] = new_sym
+            st.session_state["selected_ticker"] = new_sym
+            bump_calc_nonce()
 
     c_sel, c_inp, c_btn = st.columns([2.0, 2.2, 1.2])
     with c_sel:
-        picked = st.selectbox("快捷切换标的", options=options, index=cur_idx, key=f"p2_quick_ticker_sel_{sym}")
+        st.selectbox(
+            "快捷切换标的（选择即切换）",
+            options=options,
+            index=cur_idx,
+            key=sel_key,
+            on_change=_on_pick_change,
+        )
     with c_inp:
-        typed = st.text_input("或输入股票/ETF代码", value=sym, key=f"p2_custom_ticker_inp_{sym}").upper().strip()
+        typed = st.text_input("或输入股票/ETF代码", value="", placeholder=f"当前: {sym}，输入新代码如 NVDA", key=inp_key).upper().strip()
     with c_btn:
         st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
         if st.button("切换标的", key=f"p2_switch_ticker_btn_{sym}", width="stretch"):
+            picked = str(st.session_state.get(sel_key) or "").upper().strip()
             target_sym = typed if typed else picked
             if target_sym and target_sym != sym:
+                st.session_state["p2_active_ticker"] = target_sym
                 st.session_state["selected_ticker"] = target_sym
                 bump_calc_nonce()
                 st.rerun()
@@ -610,11 +800,13 @@ def _render_ticker_selector_bar(sym: str) -> None:
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page(*args, **kwargs) -> None:
     sym = str(
-        kwargs.get("symbol")
+        st.session_state.get("p2_active_ticker")
         or st.session_state.get("selected_ticker")
+        or kwargs.get("symbol")
         or "NVDA"
     ).upper().strip()
 
+    st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
     _render_ticker_selector_bar(sym)
 
     for _fn_name in (
@@ -641,9 +833,8 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
 
     q_row = (
-        kwargs.get("quote_data")
+        (kwargs.get("quote_data") if str(kwargs.get("symbol") or "").upper().strip() == sym else None)
         or st.session_state.get(f"dual_rail_quote_{sym}")
-        or st.session_state.get("latest_dual_rail_quote")
         or {}
     )
     if not q_row and "fetch_dual_rail_quote" in globals() and callable(globals()["fetch_dual_rail_quote"]):
@@ -658,6 +849,14 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
             m = globals()["fetch_stock_metrics"](sym, live=use_live, refresh_nonce=nonce) or {}
         except Exception:
             m = {}
+
+    yf_snap = _yf_direct_snapshot(sym) if use_live else {}
+    if isinstance(yf_snap, dict) and yf_snap:
+        for k, v in yf_snap.items():
+            if k in ("hist_df", "cols_data"):
+                continue
+            if m.get(k) in (None, "", 0, 0.0) and v not in (None, ""):
+                m[k] = v
 
     if isinstance(q_row, dict) and q_row:
         if q_row.get("today") not in (None, ""):
@@ -725,10 +924,14 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     except Exception:
         cols_data = []
 
+    if not cols_data and isinstance(yf_snap.get("cols_data"), list):
+        cols_data = yf_snap["cols_data"]
+
     cw_val = round(spot * 1.06, 2)
     pw_val = round(spot * 0.94, 2)
     opt_src_label = "期权墙参考"
-    win_status = "双轨实时模式" if (isinstance(q_row, dict) and q_row.get("today") not in (None, "")) else "观察窗口（兜底模式）"
+    has_live_px = bool((isinstance(q_row, dict) and q_row.get("today") not in (None, "")) or yf_snap.get("price"))
+    win_status = "双轨实时模式" if has_live_px else "观察窗口（兜底模式）"
 
     if isinstance(cols_data, (list, tuple)) and len(cols_data) > 0:
         c_walls, p_walls = [], []
@@ -792,12 +995,21 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
                 "f13_vol": 55.0, "f14_ev": 58.0,
             },
             "metrics": {
-                "rev_growth": 0.0, "earn_growth": 0.0, "roe": 0.0, "fcf_margin": 0.0,
-                "pe": 20.0, "tgt_px": round(spot * 1.08, 2), "vol_ratio": 1.0,
-                "ma20": spot, "ma50": spot, "ma200": spot, "rsi": 50.0,
-                "lo52": round(spot * 0.85, 2), "hi52": round(spot * 1.15, 2),
+                "rev_growth": _to_num(m.get("rev_growth"), 0.0),
+                "earn_growth": _to_num(m.get("earn_growth"), 0.0),
+                "roe": _to_num(m.get("roe"), 0.0),
+                "fcf_margin": _to_num(m.get("fcf_margin"), 0.0),
+                "pe": pe_val,
+                "tgt_px": _to_num(m.get("tgt_px"), round(spot * 1.08, 2)),
+                "vol_ratio": _to_num(m.get("vol_ratio"), 1.0),
+                "ma20": ma20,
+                "ma50": ma50,
+                "ma200": ma200,
+                "rsi": rsi14,
+                "lo52": lo52,
+                "hi52": hi52,
             },
-            "hist_df": pd.DataFrame(),
+            "hist_df": yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame(),
             "news_items": [{"title": f"{sym} 暂无最新头条", "score": 0.0}],
             "peers_list": list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])),
             "peer_rows": [],
@@ -813,19 +1025,21 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     mt = dict(bundle.get("metrics") or {})
     for mk, mv in {
         "rev_growth": 0.0, "earn_growth": 0.0, "roe": 0.0, "fcf_margin": 0.0,
-        "pe": 20.0, "tgt_px": round(spot * 1.08, 2), "vol_ratio": 1.0,
-        "ma20": spot, "ma50": spot, "ma200": spot, "rsi": 50.0,
-        "lo52": round(spot * 0.85, 2), "hi52": round(spot * 1.15, 2),
+        "pe": pe_val, "tgt_px": _to_num(m.get("tgt_px"), round(spot * 1.08, 2)), "vol_ratio": _to_num(m.get("vol_ratio"), 1.0),
+        "ma20": ma20, "ma50": ma50, "ma200": ma200, "rsi": rsi14,
+        "lo52": lo52, "hi52": hi52,
     }.items():
         mt.setdefault(mk, mv)
 
-    mt["ma20"] = _to_num(m.get("ma20"), mt.get("ma20", spot))
-    mt["ma50"] = _to_num(m.get("ma50"), mt.get("ma50", spot))
-    mt["ma200"] = _to_num(m.get("ma200"), mt.get("ma200", spot))
-    mt["rsi"] = _to_num(m.get("rsi"), mt.get("rsi", 50.0))
-    mt["pe"] = _to_num(m.get("pe"), mt.get("pe", 20.0))
-    mt["lo52"] = _to_num(m.get("lo52"), mt.get("lo52", round(spot * 0.85, 2)))
-    mt["hi52"] = _to_num(m.get("hi52"), mt.get("hi52", round(spot * 1.15, 2)))
+    mt["ma20"] = _to_num(m.get("ma20"), mt.get("ma20", ma20))
+    mt["ma50"] = _to_num(m.get("ma50"), mt.get("ma50", ma50))
+    mt["ma200"] = _to_num(m.get("ma200"), mt.get("ma200", ma200))
+    mt["rsi"] = _to_num(m.get("rsi"), mt.get("rsi", rsi14))
+    mt["pe"] = _to_num(m.get("pe"), mt.get("pe", pe_val))
+    mt["tgt_px"] = _to_num(m.get("tgt_px"), mt.get("tgt_px", round(spot * 1.08, 2)))
+    mt["vol_ratio"] = _to_num(m.get("vol_ratio"), mt.get("vol_ratio", 1.0))
+    mt["lo52"] = _to_num(m.get("lo52"), mt.get("lo52", lo52))
+    mt["hi52"] = _to_num(m.get("hi52"), mt.get("hi52", hi52))
 
     for src_d in (m, natal, er_info):
         if isinstance(src_d, dict):
@@ -847,6 +1061,10 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
                     if abs(val_f) <= 1.5 and mt_k in ("rev_growth", "earn_growth", "roe", "fcf_margin"):
                         val_f = round(val_f * 100.0, 1)
                     mt[mt_k] = round(val_f, 1)
+
+    if any(_to_num(mt.get(x), 0.0) != 0.0 for x in ("rev_growth", "earn_growth", "roe", "fcf_margin")):
+        fund_raw = 50.0 + _to_num(mt.get("rev_growth"), 0.0) * 0.4 + _to_num(mt.get("roe"), 0.0) * 0.35 + _to_num(mt.get("fcf_margin"), 0.0) * 0.25
+        scores["f1_fund"] = round(float(np.clip(fund_raw, 20.0, 92.0)), 1)
 
     opt_call_oi = 0.0
     opt_put_oi = 0.0
@@ -896,8 +1114,8 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
 
     hist_df = (
         bundle.get("hist_df")
-        if isinstance(bundle, dict) and isinstance(bundle.get("hist_df"), pd.DataFrame)
-        else pd.DataFrame()
+        if isinstance(bundle, dict) and isinstance(bundle.get("hist_df"), pd.DataFrame) and not bundle.get("hist_df").empty
+        else (yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame())
     )
 
     f8_data = _build_6m_option_wall_trend(
