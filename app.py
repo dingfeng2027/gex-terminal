@@ -1621,7 +1621,7 @@ def main() -> None:
             st.session_state[f"dual_rail_quote_{selected_sym}"] = quote_row
 
         render_stock_analysis_page(selected_sym, factor_radar_hook=None)
-        render_14_factor_radar_page(symbol=selected_sym, quote_data=quote_row)
+        render_14_factor_radar_page()
     elif page == "3. Options Intelligence":
         render_options_intelligence_page(selected_sym)
 
