@@ -1607,8 +1607,21 @@ def main() -> None:
     if page == "1. Market Watch":
         render_market_watch_page()
     elif page == "2. Stock Analysis":
-        render_stock_analysis_page(selected_sym, factor_radar_hook=None)
-        render_14_factor_radar_page()
+      elif page == "2. Stock Analysis":
+            use_live_flag = bool(st.session_state.get("use_live", True))
+            nonce_val = int(st.session_state.get("refresh_nonce", 0) or 0)
+            quote_row = {}
+            if "fetch_dual_rail_quote" in globals() and callable(globals()["fetch_dual_rail_quote"]):
+                try:
+                    quote_row = fetch_dual_rail_quote(selected_sym, use_live_flag, nonce_val) or {}
+                except Exception:
+                    quote_row = {}
+            if quote_row:
+                st.session_state["latest_dual_rail_quote"] = quote_row
+                st.session_state[f"dual_rail_quote_{selected_sym}"] = quote_row
+
+            render_stock_analysis_page(selected_sym, factor_radar_hook=None)
+            render_14_factor_radar_page(symbol=selected_sym, quote_data=quote_row)
     elif page == "3. Options Intelligence":
         render_options_intelligence_page(selected_sym)
 
