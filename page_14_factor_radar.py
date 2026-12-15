@@ -906,6 +906,11 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
 
     # 04 筹码资金
     f4 = go.Figure()
+    hist_df = (
+        bundle.get("hist_df")
+        if isinstance(bundle, dict) and isinstance(bundle.get("hist_df"), pd.DataFrame)
+        else pd.DataFrame()
+    )
     if not hist_df.empty and "Volume" in hist_df.columns:
         dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
         vols = pd.to_numeric(hist_df["Volume"], errors="coerce").fillna(0)
