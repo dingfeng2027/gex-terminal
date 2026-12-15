@@ -782,53 +782,65 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     }.items():
         mt.setdefault(mk, mv)
 
-    hist_df = bundle.get("hist_df") if isinstance(bundle.get("hist_df"), pd.DataFrame) else pd.DataFrame()
-    stock_name = str(bundle.get("name") or sym)
-    cur_li = dict(bundle.get("cur_lunar") or {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"})
+    # 1) 把双轨行情 q_row / m 中的真实均线、RSI、PE、52周高低点写入 mt
+    mt["ma20"] = _to_num(m.get("ma20"), mt.get("ma20", spot))
+    mt["ma50"] = _to_num(m.get("ma50"), mt.get("ma50", spot))
+    mt["ma200"] = _to_num(m.get("ma200"), mt.get("ma200", spot))
+    mt["rsi"] = _to_num(m.get("rsi"), mt.get("rsi", 50.0))
+    mt["pe"] = _to_num(m.get("pe"), mt.get("pe", 20.0))
+    mt["lo52"] = _to_num(m.get("lo52"), mt.get("lo52", round(spot * 0.85, 2)))
+    mt["hi52"] = _to_num(m.get("hi52"), mt.get("hi52", round(spot * 1.15, 2)))
 
-    f8_data = _build_6m_option_wall_trend(
-        symbol=sym,
-        spot=spot,
-        cols_data=cols_data,
-        d2_cw=bundle.get("d2_cw"),
-        d2_pw=bundle.get("d2_pw"),
-        ref_date=now_dt.date(),
-    )
-    scores["f8_opt"] = f8_data["score"]
+    # 若 fetch_stock_metrics / natal / er_info 带了基本面或期权字段，顺便提取
+    for src_d in (m, natal, er_info):
+        if isinstance(src_d, dict):
+            for k_alias, mt_k in [
+                ("rev_growth", "rev_growth"),
+                ("revenue_growth", "rev_growth"),
+                ("earn_growth", "earn_growth"),
+                ("earnings_growth", "earn_growth"),
+                ("roe", "roe"),
+                ("fcf_margin", "fcf_margin"),
+                ("vol_ratio", "vol_ratio"),
+            ]:
+                if src_d.get(k_alias) not in (None, "", 0, 0.0) and _to_num(mt.get(mt_k), 0.0) == 0.0:
+                    val_f = _to_num(src_d.get(k_alias), 0.0)
+                    # 若是小数形式（如 0.18 表示 18%），按百分比展示
+                    if abs(val_f) <= 1.5 and mt_k in ("rev_growth", "earn_growth", "roe", "fcf_margin"):
+                        val_f = round(val_f * 100.0, 1)
+                    mt[mt_k] = round(val_f, 1)
 
-    f15_data = _build_1y_us_rates_vs_stock_fig(sym, spot, hist_df, now_dt.date())
-    f16_data = _build_volatility_amplitude_ladder(sym, spot, ann_vol, hist_df, float(f8_data["call_wall"]))
+    # 2) 把真实期权链 cols_data 统计写入 bundle 和期权相关因子 scores
+    opt_call_oi = 0.0
+    opt_put_oi = 0.0
+    opt_iv_list = []
+    if isinstance(cols_data, (list, tuple)) and len(cols_data) > 0:
+        for col in cols_data:
+            if not isinstance(col, dict):
+                continue
+            opt_call_oi += _to_num(col.get("call_oi") or col.get("total_call_oi"), 0.0)
+            opt_put_oi += _to_num(col.get("put_oi") or col.get("total_put_oi"), 0.0)
+            iv_v = _to_num(col.get("iv") or col.get("implied_volatility"), 0.0)
+            if iv_v > 0:
+                opt_iv_list.append(iv_v * 100.0 if iv_v <= 2.0 else iv_v)
 
-    _sync_18w_window_payload_for_p3(
-        symbol=sym,
-        spot=spot,
-        bundle=bundle,
-        er_info=er_info,
-        f8_data=f8_data,
-        cols_data=cols_data,
-        vol_ladder_levels=f16_data["payload_18w_levels"],
-    )
+    bundle["d2_cw"] = cw_val
+    bundle["d2_pw"] = pw_val
+    bundle["d2_src"] = opt_src_label
+    bundle["window_status"] = win_status
 
-    _render_ticker_selector_bar(sym)
+    if (opt_call_oi + opt_put_oi) > 0:
+        pcr_val = opt_put_oi / max(opt_call_oi, 1.0)
+        opt_score = round(max(20.0, min(90.0, 75.0 - (pcr_val - 0.85) * 30.0)), 1)
+        scores["f8_opt"] = opt_score
+        bundle["opt_pcr"] = round(pcr_val, 2)
+        bundle["opt_call_oi"] = int(opt_call_oi)
+        bundle["opt_put_oi"] = int(opt_put_oi)
 
-    top_l, top_r = st.columns([1.3, 4.7])
-    with top_l:
-        render_ticker_step_controls(sym, key_prefix="p2_f14_step")
-    with top_r:
-        st.markdown(
-            f"<div class='module-container' style='border-color:#38bdf8;'>"
-            f"<div class='card-header' style='color:#38bdf8;'>📊 {sym}（{stock_name}）21项因子与进出场监控仪表盘</div>"
-            f"<div style='font-size:20px; color:#e2e8f0;'>"
-            f"现价 <b>${spot:.2f}</b> · 14因子均分 <b>{float(bundle.get('composite_score', 58.0)):.1f}</b> · "
-            f"6月期权：<b>{f8_data['trend_label']}</b> · {bundle.get('window_status', '观察窗口')} · "
-            f"阶梯挂单 <b>{float(bundle.get('b1_pct', -2.5)):+.1f}% / {float(bundle.get('b2_pct', -5.0)):+.1f}% / {float(bundle.get('b3_pct', -8.0)):+.1f}%</b>"
-            f"</div></div>",
-            unsafe_allow_html=True,
-        )
-
-    # 第 00 项：进出场执行图表
-    render_entry_exit_execution_chart(sym, spot, m_data=m, cols_data=cols_data)
-
+    if opt_iv_list:
+        avg_iv = round(float(sum(opt_iv_list) / len(opt_iv_list)), 1)
+        bundle["opt_iv"] = avg_iv
+        scores["f13_vol"] = round(max(20.0, min(90.0, 82.0 - max(avg_iv - 25.0, 0.0) * 1.1)), 1)
     # 01 基本面
     f1 = go.Figure(go.Bar(
         x=["营收增速(%)", "盈利增速(%)", "ROE(%)", "自由现金流率(%)"],
