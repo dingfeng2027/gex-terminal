@@ -1540,7 +1540,7 @@ def render_stock_analysis_page(
         st.json(factor_radar_hook(symbol))
 
 
-   def _legacy_render_options_intelligence_page(symbol: str) -> None:
+def _legacy_render_options_intelligence_page(symbol: str) -> None:
     """第 3 页面预留接口：Options Intelligence。"""
     st.markdown(f'<div class="cq-section-title">Options Intelligence — {symbol}</div>', unsafe_allow_html=True)
     st.info("预留页面接口已就绪（Put/Call Wall、Max Pain、OI / GEX 链分析），后续阶段接入。")
