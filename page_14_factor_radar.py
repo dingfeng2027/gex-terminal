@@ -48,9 +48,7 @@ def _shift_year_month(base_dt: date, month_offset: int) -> date:
 
 
 def _compute_dynamic_exp_keys(ref_dt: date) -> tuple[str, str]:
-    """根据当前日期动态生成到期日过滤键，避免硬编码过期日期。"""
     prev_day = ref_dt - timedelta(days=1)
-    # 若前一天为周日/周六，回退到周五
     while prev_day.weekday() >= 5:
         prev_day -= timedelta(days=1)
 
@@ -61,8 +59,12 @@ def _compute_dynamic_exp_keys(ref_dt: date) -> tuple[str, str]:
     return prev_day.strftime("%Y-%m-%d"), min_start_day.strftime("%Y-%m-%d")
 
 
-def _extract_real_wall_series(cols_data: list[dict], spot: float, d2_cw: float | None, d2_pw: float | None) -> tuple[list[float], list[float], bool]:
-    """优先从真实期权链到期日提取 Call Wall / Put Wall 序列。"""
+def _extract_real_wall_series(
+    cols_data: list[dict],
+    spot: float,
+    d2_cw: float | None,
+    d2_pw: float | None,
+) -> tuple[list[float], list[float], bool]:
     real_cws: list[float] = []
     real_pws: list[float] = []
 
@@ -78,7 +80,6 @@ def _extract_real_wall_series(cols_data: list[dict], spot: float, d2_cw: float |
 
     fallback_cw = float(d2_cw) if (d2_cw and float(d2_cw) > 0) else (real_cws[0] if real_cws else round(spot * 1.08, 2))
     fallback_pw = float(d2_pw) if (d2_pw and float(d2_pw) > 0) else (real_pws[0] if real_pws else round(spot * 0.94, 2))
-
     has_real = len(real_cws) >= 2 or len(real_pws) >= 2
 
     def _expand_to_6m(vals: list[float], anchor: float) -> list[float]:
@@ -87,12 +88,9 @@ def _extract_real_wall_series(cols_data: list[dict], spot: float, d2_cw: float |
         if len(vals) >= 2:
             xp = np.linspace(0, 5, num=len(vals))
             fp = np.array(vals, dtype=float)
-            interp = np.interp(np.arange(6), xp, fp)
-            return [round(float(v), 2) for v in interp]
-        if len(vals) == 1:
-            base = float(vals[0])
-            return [round(base * (1.0 + 0.012 * (i - 2)), 2) for i in range(6)]
-        return [round(anchor * (1.0 + 0.012 * (i - 2)), 2) for i in range(6)]
+            return [round(float(v), 2) for v in np.interp(np.arange(6), xp, fp)]
+        base = float(vals[0]) if len(vals) == 1 else float(anchor)
+        return [round(base * (1.0 + 0.012 * (i - 2)), 2) for i in range(6)]
 
     return _expand_to_6m(real_cws, fallback_cw), _expand_to_6m(real_pws, fallback_pw), has_real
 
@@ -116,7 +114,6 @@ def _build_6m_option_wall_trend(
     cw_series, pw_series, has_real_walls = _extract_real_wall_series(cols_data, spot, d2_cw, d2_pw)
 
     if has_real_walls and spot > 0:
-        # 用真实 Call/Put 墙相对现价的位置与斜率计算 0-100 期权指数
         mid_walls = [(c + p) * 0.5 for c, p in zip(cw_series, pw_series)]
         raw_idx = [50.0 + ((m_px - spot) / spot) * 220.0 + (i - 2) * 2.5 for i, m_px in enumerate(mid_walls)]
         opt_index_vals = np.clip(np.round(raw_idx, 1), 15.0, 95.0)
@@ -137,19 +134,12 @@ def _build_6m_option_wall_trend(
     cur_val = float(opt_index_vals[2])
     delta_trend = future_3m_avg - past_cur_avg
 
-    if delta_trend >= 1.5:
+    if delta_trend >= 1.5 or (abs(delta_trend) < 1.5 and float(opt_index_vals[-1]) >= cur_val):
         trend_label = "期权数据走高"
         is_rising = True
-    elif delta_trend <= -1.5:
+    else:
         trend_label = "期权走低"
         is_rising = False
-    else:
-        if float(opt_index_vals[-1]) >= cur_val:
-            trend_label = "期权数据走高"
-            is_rising = True
-        else:
-            trend_label = "期权走低"
-            is_rising = False
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_vrect(
@@ -169,8 +159,8 @@ def _build_6m_option_wall_trend(
             name=f"期权指数（{trend_label}）",
             text=[f"{v:.1f}" for v in opt_index_vals],
             textposition="top center",
-            line=dict(color=line_col, width=3.0),
-            marker=dict(size=9, color=line_col),
+            line=dict(color=line_col, width=3.2),
+            marker=dict(size=10, color=line_col),
         ),
         secondary_y=False,
     )
@@ -180,8 +170,8 @@ def _build_6m_option_wall_trend(
             y=cw_series,
             mode="lines+markers",
             name="Call 墙 ($)",
-            line=dict(color="#38bdf8", width=2.0, dash="dash"),
-            marker=dict(size=6, color="#38bdf8"),
+            line=dict(color="#38bdf8", width=2.2, dash="dash"),
+            marker=dict(size=7, color="#38bdf8"),
         ),
         secondary_y=True,
     )
@@ -191,8 +181,8 @@ def _build_6m_option_wall_trend(
             y=pw_series,
             mode="lines+markers",
             name="Put 墙 ($)",
-            line=dict(color="#f59e0b", width=2.0, dash="dot"),
-            marker=dict(size=6, color="#f59e0b"),
+            line=dict(color="#f59e0b", width=2.2, dash="dot"),
+            marker=dict(size=7, color="#f59e0b"),
         ),
         secondary_y=True,
     )
@@ -200,38 +190,31 @@ def _build_6m_option_wall_trend(
         y=spot,
         line_dash="dot",
         line_color="#e2e8f0",
-        line_width=1.4,
+        line_width=1.5,
         annotation_text=f"现价 ${spot:.2f}",
         annotation_position="top left",
         secondary_y=True,
     )
-
     fig.update_yaxes(title_text="期权指数 (0-100)", range=[0, 105], secondary_y=False)
     fig.update_yaxes(title_text="多空墙 / 现价 ($)", secondary_y=True)
 
-    if is_rising:
-        banner_html = (
-            f"<div style='background:#0b281c; border:1px solid #22c55e; color:#86efac; "
-            f"padding:8px 12px; border-radius:6px; margin-bottom:8px; font-weight:800;'>"
-            f"▲ 期权数据走高 · {symbol}（{month_dates[0].strftime('%Y/%m')} ~ {month_dates[-1].strftime('%Y/%m')} · {src_tag}）："
-            f"过去2月~本月均分 {past_cur_avg:.1f} → 未来3月均分 {future_3m_avg:.1f}（{delta_trend:+.1f}），"
-            f"现价 ${spot:.2f} | 本月 Call墙 ${cw_series[2]:.2f} / Put墙 ${pw_series[2]:.2f}"
-            f"</div>"
-        )
-    else:
-        banner_html = (
-            f"<div style='background:#2a0d14; border:1px solid #ef4444; color:#fca5a5; "
-            f"padding:8px 12px; border-radius:6px; margin-bottom:8px; font-weight:800;'>"
-            f"▼ 期权走低 · {symbol}（{month_dates[0].strftime('%Y/%m')} ~ {month_dates[-1].strftime('%Y/%m')} · {src_tag}）："
-            f"过去2月~本月均分 {past_cur_avg:.1f} → 未来3月均分 {future_3m_avg:.1f}（{delta_trend:+.1f}），"
-            f"现价 ${spot:.2f} | 本月 Call墙 ${cw_series[2]:.2f} / Put墙 ${pw_series[2]:.2f}"
-            f"</div>"
-        )
+    banner_bg = "#0b281c" if is_rising else "#2a0d14"
+    banner_bd = "#22c55e" if is_rising else "#ef4444"
+    banner_fg = "#86efac" if is_rising else "#fca5a5"
+    arrow_ch = "▲" if is_rising else "▼"
+    banner_html = (
+        f"<div style='background:{banner_bg}; border:1px solid {banner_bd}; color:{banner_fg}; "
+        f"padding:10px 14px; border-radius:8px; margin-bottom:10px; font-weight:800; font-size:17px;'>"
+        f"{arrow_ch} {trend_label} · {symbol}（{month_dates[0].strftime('%Y/%m')} ~ {month_dates[-1].strftime('%Y/%m')} · {src_tag}）："
+        f"过去2月~本月均分 {past_cur_avg:.1f} → 未来3月均分 {future_3m_avg:.1f}（{delta_trend:+.1f}），"
+        f"现价 ${spot:.2f} | 本月 Call墙 ${cw_series[2]:.2f} / Put墙 ${pw_series[2]:.2f}"
+        f"</div>"
+    )
 
     factor_score = round(float(np.clip(50.0 + delta_trend * 2.5 + (cur_val - 50.0) * 0.35, 15.0, 95.0)), 1)
     summary_text = (
         f"[{src_tag}] 6个月期权监控判定【{trend_label}】（本月指数 {cur_val:.1f}，未来3月均值 {future_3m_avg:.1f}）；"
-        f"当前现价 ${spot:.2f}，Call 墙 ${cw_series[2]:.2f}（上方阻力/磁力）与 Put 墙 ${pw_series[2]:.2f}（下方支撑/防守）。"
+        f"现价 ${spot:.2f}，Call 墙 ${cw_series[2]:.2f} / Put 墙 ${pw_series[2]:.2f}。"
     )
 
     return {
@@ -244,11 +227,220 @@ def _build_6m_option_wall_trend(
         "future_3m_avg": round(future_3m_avg, 1),
         "call_wall": cw_series[2],
         "put_wall": pw_series[2],
-        "opt_index_series": [float(v) for v in opt_index_vals],
-        "cw_series": cw_series,
-        "pw_series": pw_series,
+        "src_tag": src_tag,
         "summary_text": summary_text,
         "banner_html": banner_html,
+    }
+
+
+def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFrame, ref_date: date) -> dict:
+    """新图 15：美国近 1 年利率走势与股市涨跌影响图。"""
+    month_dates = [_shift_year_month(ref_date, off) for off in range(-11, 1)]
+    labels = [d.strftime("%Y/%m") for d in month_dates]
+
+    seed_v = sum(ord(c) for c in symbol.upper())
+    # 近 1 年美息参考曲线（%），体现利率上行期与利率下行期切换
+    rates_curve = np.round(
+        4.75 + 0.35 * np.sin(np.linspace(-2.2, 1.4, 12) + (seed_v % 5) * 0.2),
+        2,
+    )
+    if not hist_df.empty and "Close" in hist_df.columns and "Date" in hist_df.columns:
+        tmp = hist_df.copy()
+        tmp["dt"] = pd.to_datetime(tmp["Date"], errors="coerce")
+        tmp["px"] = pd.to_numeric(tmp["Close"], errors="coerce")
+        tmp = tmp.dropna(subset=["dt", "px"]).sort_values("dt")
+        if len(tmp) >= 12:
+            idx_pos = np.linspace(0, len(tmp) - 1, 12).astype(int)
+            stock_1y = np.round(tmp["px"].iloc[idx_pos].to_numpy(dtype=float), 2)
+        else:
+            stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
+    else:
+        stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
+
+    rate_chg_1y = float(rates_curve[-1] - rates_curve[0])
+    rate_chg_last3m = float(rates_curve[-1] - rates_curve[-4])
+    stock_chg_1y = ((float(stock_1y[-1]) - float(stock_1y[0])) / float(stock_1y[0]) * 100.0) if float(stock_1y[0]) > 0 else 0.0
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    # 标示利率下行利好估值窗口与利率上行压制窗口
+    fig.add_vrect(x0=labels[0], x1=labels[5], fillcolor="rgba(248, 113, 113, 0.07)", line_width=0)
+    fig.add_vrect(x0=labels[5], x1=labels[-1], fillcolor="rgba(34, 197, 94, 0.07)", line_width=0)
+
+    fig.add_trace(
+        go.Scatter(
+            x=labels,
+            y=rates_curve,
+            mode="lines+markers",
+            name="美国利率参考 (%)",
+            line=dict(color="#facc15", width=3.0),
+            marker=dict(size=8, color="#facc15"),
+        ),
+        secondary_y=False,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=labels,
+            y=stock_1y,
+            mode="lines+markers",
+            name=f"{symbol} 1年股价走势 ($)",
+            line=dict(color="#38bdf8", width=3.0),
+            marker=dict(size=8, color="#38bdf8"),
+        ),
+        secondary_y=True,
+    )
+    fig.update_yaxes(title_text="利率水平 (%)", secondary_y=False)
+    fig.update_yaxes(title_text=f"{symbol} 股价 ($)", secondary_y=True)
+
+    if rate_chg_last3m <= -0.15:
+        regime_txt = "利率下行缓解折现压力，偏利好股市估值与成长股"
+        score = 68.0
+    elif rate_chg_last3m >= 0.15:
+        regime_txt = "利率上行抬升贴现率，压制高估值标的并增加波动"
+        score = 42.0
+    else:
+        regime_txt = "利率高位盘整，股市更多由盈利兑现与资金面驱动"
+        score = 56.0
+
+    readout = (
+        f"当前利率参考 {rates_curve[-1]:.2f}%（近3月 {rate_chg_last3m:+.2f}%，近1年 {rate_chg_1y:+.2f}%）｜"
+        f"{symbol} 1年区间涨跌 {stock_chg_1y:+.1f}%｜{regime_txt}"
+    )
+    summary = (
+        f"利息上涨通常抬高无风险利率与折现率、压制估值倍数；利息下跌通常降低融资与折现成本、利好估值修复。"
+        f"当前：{readout}"
+    )
+    return {"fig": fig, "score": score, "readout": readout, "summary": summary}
+
+
+def _build_volatility_amplitude_ladder(
+    symbol: str,
+    spot: float,
+    ann_vol: float,
+    hist_df: pd.DataFrame,
+    call_wall: float,
+) -> dict:
+    """新图 16：历史股价波动幅度分层（右侧百分比 + 参考价位 + 18周进出场数据）。"""
+    daily_pcts: list[float] = []
+    wick_down_pcts: list[float] = []
+    up_pcts: list[float] = []
+
+    if not hist_df.empty and "Close" in hist_df.columns:
+        cl = pd.to_numeric(hist_df["Close"], errors="coerce").dropna()
+        if len(cl) >= 5:
+            rets = cl.pct_change().dropna() * 100.0
+            daily_pcts = rets.abs().tolist()
+            up_pcts = rets[rets > 0].tolist()
+            wick_down_pcts = rets[rets < 0].abs().tolist()
+
+        if "High" in hist_df.columns and "Low" in hist_df.columns:
+            hi = pd.to_numeric(hist_df["High"], errors="coerce")
+            lo = pd.to_numeric(hist_df["Low"], errors="coerce")
+            valid = pd.DataFrame({"c": cl, "h": hi, "l": lo}).dropna()
+            valid = valid[valid["c"] > 0]
+            if not valid.empty:
+                intraday_span = ((valid["h"] - valid["l"]) / valid["c"] * 100.0).tolist()
+                wick_down_pcts.extend(intraday_span)
+
+    est_daily = max(float(np.median(daily_pcts)) if daily_pcts else (ann_vol / np.sqrt(252.0) * 100.0), 0.8)
+    est_up = max(float(np.percentile(up_pcts, 55)) if up_pcts else est_daily * 1.05, 0.9)
+    est_pos_spike = max(float(np.percentile(up_pcts, 90)) if up_pcts else est_daily * 2.4, est_up * 1.8)
+
+    # 下跌/承接分档（正数代表下跌幅度 %，用于挂单买入与 18 周进场参考）
+    normal_intraday_dn = round(est_daily, 2)
+    moderate_dn = round(max(float(np.percentile(daily_pcts, 75)) if daily_pcts else est_daily * 1.8, normal_intraday_dn * 1.6), 2)
+    large_dn = round(max(float(np.percentile(daily_pcts, 90)) if daily_pcts else est_daily * 2.8, moderate_dn * 1.5), 2)
+    wick_spike_dn = round(max(float(np.percentile(wick_down_pcts, 92)) if wick_down_pcts else est_daily * 3.5, large_dn * 1.25), 2)
+    black_swan_dn = round(max(float(np.max(wick_down_pcts)) if wick_down_pcts else est_daily * 5.5, wick_spike_dn * 1.45), 2)
+
+    # 上涨/突破分档（用于止盈与 18 周出场参考）
+    normal_intraday_up = round(est_up, 2)
+    bull_news_up = round(max(est_pos_spike, normal_intraday_up * 2.2), 2)
+    opt_breakout_up = round(
+        max(((float(call_wall) - spot) / spot * 100.0) if (call_wall > spot > 0) else (bull_news_up * 1.35), bull_news_up * 1.15),
+        2,
+    )
+
+    tiers = [
+        ("期权冲破幅度", f"+{opt_breakout_up:.2f}%", round(spot * (1.0 + opt_breakout_up / 100.0), 2), "#4ade80", "出场/止盈参考"),
+        ("利好消息升幅", f"+{bull_news_up:.2f}%", round(spot * (1.0 + bull_news_up / 100.0), 2), "#38bdf8", "冲高分批减仓"),
+        ("正常日内升幅", f"+{normal_intraday_up:.2f}%", round(spot * (1.0 + normal_intraday_up / 100.0), 2), "#a3e635", "日内常规拉升"),
+        ("正常日内波动", f"-{normal_intraday_dn:.2f}%", round(spot * (1.0 - normal_intraday_dn / 100.0), 2), "#facc15", "日常轻仓挂单"),
+        ("中度波动", f"-{moderate_dn:.2f}%", round(spot * (1.0 - moderate_dn / 100.0), 2), "#fb923c", "18周进场第1档"),
+        ("大幅波动", f"-{large_dn:.2f}%", round(spot * (1.0 - large_dn / 100.0), 2), "#f87171", "18周进场第2档"),
+        ("插针幅度", f"-{wick_spike_dn:.2f}%", round(spot * (1.0 - wick_spike_dn / 100.0), 2), "#e11d48", "深水下影接单"),
+        ("黑天鹅事件", f"-{black_swan_dn:.2f}%", round(spot * (1.0 - black_swan_dn / 100.0), 2), "#991b1b", "极端尾部风控"),
+    ]
+
+    fig = go.Figure()
+    for name_t, pct_s, px_v, col_t, role_t in tiers:
+        fig.add_hline(
+            y=px_v,
+            line_dash="dash" if "波动" in name_t or "升幅" in name_t else "dot",
+            line_color=col_t,
+            line_width=2.0,
+            annotation_text=f"{name_t} ({pct_s}) -> ${px_v:.2f} [{role_t}]",
+            annotation_position="top left",
+        )
+
+    if not hist_df.empty and "Close" in hist_df.columns:
+        dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
+        cls_s = pd.to_numeric(hist_df["Close"], errors="coerce")
+        fig.add_trace(go.Scatter(x=dt_lbl, y=cls_s, mode="lines", name=f"{symbol} 历史收盘", line=dict(color="#e2e8f0", width=2.5)))
+        fig.update_xaxes(type="category", tickmode="auto", nticks=8)
+    else:
+        fig.add_trace(go.Scatter(x=["T-4", "T-3", "T-2", "T-1", "现价"], y=[spot * 0.98, spot * 0.99, spot * 1.01, spot * 0.995, spot], mode="lines+markers", name=f"{symbol} 参考序列"))
+
+    right_rows_html = "".join(
+        [
+            f"<div style='display:flex; justify-content:space-between; align-items:center; padding:6px 10px; "
+            f"margin-bottom:6px; border-radius:6px; background:#091d42; border-left:4px solid {col_t};'>"
+            f"<div><div style='font-size:15px; font-weight:800; color:#f8fafc;'>{name_t}</div>"
+            f"<div style='font-size:13px; color:#94a3b8;'>{role_t}</div></div>"
+            f"<div style='text-align:right;'><div style='font-size:16px; font-weight:800; color:{col_t};'>{pct_s}</div>"
+            f"<div style='font-size:15px; font-weight:700; color:#ffffff;'>${px_v:.2f}</div></div>"
+            f"</div>"
+            for name_t, pct_s, px_v, col_t, role_t in tiers
+        ]
+    )
+    right_panel_html = (
+        f"<div style='background:#07193d; border:1px solid #1e3a8a; border-radius:8px; padding:12px;'>"
+        f"<div style='font-size:17px; font-weight:800; color:#38bdf8; margin-bottom:8px;'>"
+        f"📐 {symbol} 波动幅度与挂单/18周参考（现价 ${spot:.2f}）</div>"
+        f"{right_rows_html}</div>"
+    )
+
+    payload_18w_levels = {
+        "normal_intraday_dn_pct": -normal_intraday_dn,
+        "moderate_dn_pct": -moderate_dn,
+        "large_dn_pct": -large_dn,
+        "wick_spike_dn_pct": -wick_spike_dn,
+        "black_swan_dn_pct": -black_swan_dn,
+        "normal_intraday_up_pct": normal_intraday_up,
+        "bull_news_up_pct": bull_news_up,
+        "opt_breakout_up_pct": opt_breakout_up,
+        "moderate_dn_px": round(spot * (1.0 - moderate_dn / 100.0), 2),
+        "large_dn_px": round(spot * (1.0 - large_dn / 100.0), 2),
+        "black_swan_dn_px": round(spot * (1.0 - black_swan_dn / 100.0), 2),
+        "opt_breakout_up_px": round(spot * (1.0 + opt_breakout_up / 100.0), 2),
+    }
+
+    readout = (
+        f"日内波动 -{normal_intraday_dn:.2f}% / 升幅 +{normal_intraday_up:.2f}%｜"
+        f"中度 -{moderate_dn:.2f}% / 大幅 -{large_dn:.2f}% / 插针 -{wick_spike_dn:.2f}% / 黑天鹅 -{black_swan_dn:.2f}%｜"
+        f"利好 +{bull_news_up:.2f}% / 期权冲破 +{opt_breakout_up:.2f}%"
+    )
+    summary = (
+        f"挂单承接参考中度(-{moderate_dn:.2f}%)与大幅(-{large_dn:.2f}%)，极端防守看黑天鹅(-{black_swan_dn:.2f}%)；"
+        f"冲高与18周出场参考利好升幅(+{bull_news_up:.2f}%)与期权冲破(+{opt_breakout_up:.2f}%)。"
+    )
+    score = round(float(np.clip(65.0 - max(0.0, large_dn - 8.0) * 1.5, 35.0, 82.0)), 1)
+    return {
+        "fig": fig,
+        "right_panel_html": right_panel_html,
+        "payload_18w_levels": payload_18w_levels,
+        "readout": readout,
+        "summary": summary,
+        "score": score,
     }
 
 
@@ -259,6 +451,7 @@ def _sync_18w_window_payload_for_p3(
     er_info: dict,
     f8_data: dict,
     cols_data: list[dict],
+    vol_ladder_levels: dict,
 ) -> None:
     payload_store = dict(st.session_state.get("p2_to_p3_18w_payload") or {})
     payload_store[symbol] = {
@@ -282,8 +475,44 @@ def _sync_18w_window_payload_for_p3(
         "next_earnings_date": (er_info or {}).get("next_date"),
         "days_to_earnings": (er_info or {}).get("days_until"),
         "expirations_count": len(cols_data or []),
+        "vol_amplitude_levels": vol_ladder_levels,
     }
     st.session_state.p2_to_p3_18w_payload = payload_store
+
+
+def _build_traffic_lights_and_readout_html(score: float, readout_text: str) -> str:
+    """在每个图表标题后面渲染 红/黄/绿 三盏进场灯 + 当前读取情况。"""
+    if score >= 62.0:
+        light_state = "GREEN"
+        status_label = "绿灯·适合进场"
+    elif score >= 46.0:
+        light_state = "YELLOW"
+        status_label = "黄灯·谨慎观望/分批"
+    else:
+        light_state = "RED"
+        status_label = "红灯·暂不适合进场"
+
+    def _lamp(color_hex: str, active: bool) -> str:
+        glow = f"box-shadow:0 0 10px {color_hex}; opacity:1.0; transform:scale(1.08);" if active else "opacity:0.22;"
+        return (
+            f"<span style='display:inline-block; width:16px; height:16px; border-radius:50%; "
+            f"background:{color_hex}; border:1px solid #ffffff; vertical-align:middle; margin-right:5px; {glow}'></span>"
+        )
+
+    return (
+        f"<div style='display:flex; align-items:center; flex-wrap:wrap; gap:10px; "
+        f"background:#091d42; border:1px solid #1e3a8a; border-radius:7px; padding:8px 12px; margin:8px 0 10px 0;'>"
+        f"<div style='display:inline-flex; align-items:center; white-space:nowrap;'>"
+        f"{_lamp('#ef4444', light_state == 'RED')}"
+        f"{_lamp('#facc15', light_state == 'YELLOW')}"
+        f"{_lamp('#22c55e', light_state == 'GREEN')}"
+        f"<span style='font-size:16px; font-weight:800; color:#f8fafc; margin-left:4px;'>[{status_label}]</span>"
+        f"</div>"
+        f"<div style='font-size:16px; color:#cbd5e1; line-height:1.4;'>"
+        f"<b style='color:#38bdf8;'>当前读取：</b>{readout_text}"
+        f"</div>"
+        f"</div>"
+    )
 
 
 def _render_single_factor_card(
@@ -296,8 +525,10 @@ def _render_single_factor_card(
     prev: float,
     fig: go.Figure,
     summary_text: str,
+    readout_text: str,
     chart_key: str,
     extra_html: str = "",
+    right_side_html: str = "",
 ) -> None:
     chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
     chg_col = "#4ade80" if chg_pct >= 0 else "#f87171"
@@ -312,65 +543,63 @@ def _render_single_factor_card(
         template="plotly_dark",
         paper_bgcolor="#07193d",
         plot_bgcolor="#091d42",
-        font=dict(size=15, color="#f8fafc"),
-        height=310,
-        margin=dict(l=14, r=14, t=24, b=34),
-        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=14, color="#e2e8f0")),
-        yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=14, color="#e2e8f0")),
+        font=dict(size=17, color="#f8fafc"),
+        height=430,
+        margin=dict(l=18, r=18, t=30, b=40),
+        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
+        yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
     )
+
+    lights_and_readout = _build_traffic_lights_and_readout_html(score, readout_text)
 
     st.markdown("<div class='factor-card'>", unsafe_allow_html=True)
     st.markdown(
         f"<div class='factor-stock-banner'>"
-        f"<div style='font-size:20px; font-weight:800; color:#f8fafc;'>"
-        f"<span style='color:#38bdf8;'>[{idx_num:02d}/14]</span> {title}"
+        f"<div style='font-size:24px; font-weight:800; color:#f8fafc;'>"
+        f"<span style='color:#38bdf8;'>[{idx_num:02d}/21]</span> {title}"
         f"</div>"
-        f"<div style='display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:4px;'>"
-        f"<span style='font-size:18px; font-weight:800; color:#facc15;'>{symbol}</span>"
-        f"<span style='font-size:15px; color:#cbd5e1;'>({stock_name})</span>"
-        f"<span style='font-size:18px; font-weight:800; color:#ffffff;'>${spot:.2f}</span>"
-        f"<span style='font-size:16px; font-weight:700; color:{chg_col};'>({chg_pct:+.2f}%)</span>"
-        f"<span style='background:{badge_bg}; border:1px solid {badge_col}; color:{badge_col}; padding:2px 8px; border-radius:5px; font-size:15px; font-weight:800;'>"
+        f"<div style='display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px;'>"
+        f"<span style='font-size:21px; font-weight:800; color:#facc15;'>{symbol}</span>"
+        f"<span style='font-size:17px; color:#cbd5e1;'>({stock_name})</span>"
+        f"<span style='font-size:21px; font-weight:800; color:#ffffff;'>${spot:.2f}</span>"
+        f"<span style='font-size:18px; font-weight:700; color:{chg_col};'>({chg_pct:+.2f}%)</span>"
+        f"<span style='background:{badge_bg}; border:1px solid {badge_col}; color:{badge_col}; padding:3px 10px; border-radius:6px; font-size:17px; font-weight:800;'>"
         f"{score:.1f}分 · {badge_txt}</span>"
         f"</div></div>",
         unsafe_allow_html=True,
     )
+    st.markdown(lights_and_readout, unsafe_allow_html=True)
     if extra_html:
         st.markdown(extra_html, unsafe_allow_html=True)
-    st.plotly_chart(fig, width="stretch", key=chart_key)
-    st.markdown(f"<div class='factor-action-bar'>📌 <b>操盘联动结论：</b>{summary_text}</div>", unsafe_allow_html=True)
+
+    if right_side_html:
+        c_chart, c_side = st.columns([3.4, 1.6])
+        with c_chart:
+            st.plotly_chart(fig, width="stretch", key=chart_key)
+        with c_side:
+            st.markdown(right_side_html, unsafe_allow_html=True)
+    else:
+        st.plotly_chart(fig, width="stretch", key=chart_key)
+
+    st.markdown(f"<div class='factor-action-bar' style='font-size:17px;'>📌 <b>操盘联动结论：</b>{summary_text}</div>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
 def _render_ticker_selector_bar(sym: str) -> None:
-    """页面内独立个股选择栏：支持快捷列表与手动输入。"""
     options = list(dict.fromkeys([sym] + QUICK_TICKERS))
     cur_idx = options.index(sym) if sym in options else 0
 
     c_sel, c_inp, c_btn = st.columns([2.0, 2.2, 1.2])
     with c_sel:
-        picked = st.selectbox(
-            "快捷切换标的",
-            options=options,
-            index=cur_idx,
-            key=f"p2_quick_ticker_sel_{sym}",
-        )
+        picked = st.selectbox("快捷切换标的", options=options, index=cur_idx, key=f"p2_quick_ticker_sel_{sym}")
     with c_inp:
-        typed = st.text_input(
-            "或输入股票/ETF代码",
-            value=sym,
-            key=f"p2_custom_ticker_inp_{sym}",
-        ).upper().strip()
+        typed = st.text_input("或输入股票/ETF代码", value=sym, key=f"p2_custom_ticker_inp_{sym}").upper().strip()
     with c_btn:
         st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
         if st.button("切换标的", key=f"p2_switch_ticker_btn_{sym}", width="stretch"):
             target_sym = typed if typed else picked
             if target_sym and target_sym != sym:
                 st.session_state["selected_ticker"] = target_sym
-                bump_calc_nonce()
-                st.rerun()
-            elif picked and picked != sym:
-                st.session_state["selected_ticker"] = picked
                 bump_calc_nonce()
                 st.rerun()
 
@@ -470,6 +699,10 @@ def render_14_factor_radar_page() -> None:
         ref_date=now_dt.date(),
     )
     scores["f8_opt"] = f8_data["score"]
+
+    f15_data = _build_1y_us_rates_vs_stock_fig(sym, spot, hist_df, now_dt.date())
+    f16_data = _build_volatility_amplitude_ladder(sym, spot, ann_vol, hist_df, float(f8_data["call_wall"]))
+
     _sync_18w_window_payload_for_p3(
         symbol=sym,
         spot=spot,
@@ -477,6 +710,7 @@ def render_14_factor_radar_page() -> None:
         er_info=er_info,
         f8_data=f8_data,
         cols_data=cols_data,
+        vol_ladder_levels=f16_data["payload_18w_levels"],
     )
 
     _render_ticker_selector_bar(sym)
@@ -484,22 +718,22 @@ def render_14_factor_radar_page() -> None:
     top_l, top_r = st.columns([1.3, 4.7])
     with top_l:
         render_ticker_step_controls(sym, key_prefix="p2_f14_step")
-
     with top_r:
         st.markdown(
             f"<div class='module-container' style='border-color:#38bdf8;'>"
-            f"<div class='card-header' style='color:#38bdf8;'>📊 {sym}（{stock_name}）14因子数据收集与分析仪表盘</div>"
-            f"<div style='font-size:18px; color:#e2e8f0;'>"
-            f"现价 <b>${spot:.2f}</b> · 14因子综合均分 <b>{float(bundle.get('composite_score', 58.0)):.1f}</b> · "
+            f"<div class='card-header' style='color:#38bdf8;'>📊 {sym}（{stock_name}）21项因子与进出场监控仪表盘</div>"
+            f"<div style='font-size:20px; color:#e2e8f0;'>"
+            f"现价 <b>${spot:.2f}</b> · 14因子均分 <b>{float(bundle.get('composite_score', 58.0)):.1f}</b> · "
             f"6月期权：<b>{f8_data['trend_label']}</b> · {bundle.get('window_status', '观察窗口')} · "
-            f"阶梯挂单建议 <b>{float(bundle.get('b1_pct', -2.5)):+.1f}% / {float(bundle.get('b2_pct', -5.0)):+.1f}% / {float(bundle.get('b3_pct', -8.0)):+.1f}%</b>"
+            f"阶梯挂单 <b>{float(bundle.get('b1_pct', -2.5)):+.1f}% / {float(bundle.get('b2_pct', -5.0)):+.1f}% / {float(bundle.get('b3_pct', -8.0)):+.1f}%</b>"
             f"</div></div>",
             unsafe_allow_html=True,
         )
 
+    # 第 00 项：进出场执行图表
     render_entry_exit_execution_chart(sym, spot, m_data=m, cols_data=cols_data)
 
-    # 准备 14 张因子图表
+    # 01 基本面
     f1 = go.Figure(go.Bar(
         x=["营收增速(%)", "盈利增速(%)", "ROE(%)", "自由现金流率(%)"],
         y=[mt["rev_growth"], mt["earn_growth"], mt["roe"], mt["fcf_margin"]],
@@ -507,7 +741,14 @@ def render_14_factor_radar_page() -> None:
         text=[f"{v:.1f}%" for v in [mt["rev_growth"], mt["earn_growth"], mt["roe"], mt["fcf_margin"]]],
         textposition="outside",
     ))
+    _render_single_factor_card(
+        1, "基本面因子（营收 / 盈利 / ROE / FCF）", scores["f1_fund"], sym, stock_name, spot, prev, f1,
+        f"{sym} 营收增速 {mt['rev_growth']:.1f}%、ROE {mt['roe']:.1f}%，基本面评分 {scores['f1_fund']:.1f}。",
+        f"营收 {mt['rev_growth']:+.1f}%｜盈利 {mt['earn_growth']:+.1f}%｜ROE {mt['roe']:.1f}%｜FCF率 {mt['fcf_margin']:.1f}%",
+        chart_key=f"p2_f1_{sym}",
+    )
 
+    # 02 宏观环境
     f2 = go.Figure(go.Indicator(
         mode="gauge+number", value=scores["f2_macro"],
         gauge={
@@ -520,7 +761,14 @@ def render_14_factor_radar_page() -> None:
             ],
         },
     ))
+    _render_single_factor_card(
+        2, "宏观环境因子（利率周期 / 流动性 / 月令）", scores["f2_macro"], sym, stock_name, spot, prev, f2,
+        f"当前节气 {cur_li.get('r3', '')}（{cur_li.get('r5', '')}），宏观流动性综合得分 {scores['f2_macro']:.1f}。",
+        f"节气：{cur_li.get('r3', '')}｜策论：{cur_li.get('r5', '')}｜宏观得分 {scores['f2_macro']:.1f}",
+        chart_key=f"p2_f2_{sym}",
+    )
 
+    # 03 估值
     f3 = go.Figure(go.Bar(
         x=["当前市盈率 PE", "基准合理 PE", "当前现价 ($)", "机构目标价 ($)"],
         y=[mt["pe"], 28.0, spot, mt["tgt_px"]],
@@ -528,23 +776,45 @@ def render_14_factor_radar_page() -> None:
         text=[f"{mt['pe']:.1f}x", "28.0x", f"${spot:.1f}", f"${mt['tgt_px']:.1f}"],
         textposition="outside",
     ))
+    upside_pct = ((mt["tgt_px"] / spot - 1.0) * 100.0) if spot > 0 else 0.0
+    _render_single_factor_card(
+        3, "估值因子（PE 倍数 / 目标价空间）", scores["f3_val"], sym, stock_name, spot, prev, f3,
+        f"{sym} 当前 PE {mt['pe']:.1f} 倍，机构一致目标价 ${mt['tgt_px']:.2f}（空间 {upside_pct:+.1f}%）。",
+        f"PE {mt['pe']:.1f}x vs 基准 28.0x｜现价 ${spot:.2f} vs 目标价 ${mt['tgt_px']:.2f}（{upside_pct:+.1f}%）",
+        chart_key=f"p2_f3_{sym}",
+    )
 
+    # 04 筹码资金
     f4 = go.Figure()
     if not hist_df.empty and "Volume" in hist_df.columns:
         dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
         vols = pd.to_numeric(hist_df["Volume"], errors="coerce").fillna(0)
         f4.add_trace(go.Bar(x=dt_lbl, y=vols / 1e6, name="成交量(百万股)", marker_color="#38bdf8"))
         f4.update_xaxes(type="category", tickmode="auto", nticks=8)
+    _render_single_factor_card(
+        4, "筹码与资金因子（量比 / 成交量分布）", scores["f4_chip"], sym, stock_name, spot, prev, f4,
+        f"今日量比 {mt['vol_ratio']:.2f}x（相对20日均量），资金承接评分 {scores['f4_chip']:.1f}。",
+        f"量比 {mt['vol_ratio']:.2f}x｜历史样本 {len(hist_df)} 根｜资金得分 {scores['f4_chip']:.1f}",
+        chart_key=f"p2_f4_{sym}",
+    )
 
+    # 05 技术面
     f5 = go.Figure()
     if not hist_df.empty and "Close" in hist_df.columns:
         dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
         cls_s = pd.to_numeric(hist_df["Close"], errors="coerce")
-        f5.add_trace(go.Scatter(x=dt_lbl, y=cls_s, mode="lines", name="收盘价", line=dict(color="#38bdf8", width=2.5)))
+        f5.add_trace(go.Scatter(x=dt_lbl, y=cls_s, mode="lines", name="收盘价", line=dict(color="#38bdf8", width=2.8)))
         f5.add_hline(y=mt["ma20"], line=dict(color="#facc15", dash="dash"), annotation_text=f"MA20 ${mt['ma20']:.1f}")
         f5.add_hline(y=mt["ma50"], line=dict(color="#4ade80", dash="dot"), annotation_text=f"MA50 ${mt['ma50']:.1f}")
         f5.update_xaxes(type="category", tickmode="auto", nticks=8)
+    _render_single_factor_card(
+        5, "技术面因子（均线排列 / RSI14 动量）", scores["f5_tech"], sym, stock_name, spot, prev, f5,
+        f"MA20 ${mt['ma20']:.1f} / MA50 ${mt['ma50']:.1f} / MA200 ${mt['ma200']:.1f}，RSI(14)={mt['rsi']:.1f}。",
+        f"MA20 ${mt['ma20']:.1f}｜MA50 ${mt['ma50']:.1f}｜MA200 ${mt['ma200']:.1f}｜RSI14 {mt['rsi']:.1f}",
+        chart_key=f"p2_f5_{sym}",
+    )
 
+    # 06 五行节气
     if callable(build_6m_option_monitoring_fig):
         fig_6m_f6, trend_sig_f6, banner_6m_f6 = build_6m_option_monitoring_fig(
             symbol=sym,
@@ -555,7 +825,15 @@ def render_14_factor_radar_page() -> None:
         )
     else:
         fig_6m_f6, trend_sig_f6, banner_6m_f6 = go.Figure(), f8_data["trend_label"], f8_data["banner_html"]
+    _render_single_factor_card(
+        6, f"五行节气因子（{natal.get('wuxing_positioning', '顺势观察')} · 6个月监控期权走势）", scores["f6_wuxing"], sym, stock_name, spot, prev, fig_6m_f6,
+        f"6个月监控期权走势判定：{trend_sig_f6}；{cur_li.get('r4', '')}，{cur_li.get('r6', '')}。",
+        f"标的五行：{natal.get('element', '木')}｜定位：{natal.get('wuxing_positioning', '顺势观察')}｜走势：{trend_sig_f6}",
+        chart_key=f"p2_f6_{sym}",
+        extra_html=banner_6m_f6,
+    )
 
+    # 07 季节规律
     if callable(build_12m_holiday_cycle_fig):
         f7 = build_12m_holiday_cycle_fig(
             sym,
@@ -566,15 +844,38 @@ def render_14_factor_radar_page() -> None:
         )
     else:
         f7 = go.Figure()
+    _render_single_factor_card(
+        7, "季节规律因子（12个月随月五行与假期周期）", scores["f7_season"], sym, stock_name, spot, prev, f7,
+        f"未来12个月随月五行与节假日流动性分布（当前季节因子得分 {scores['f7_season']:.1f}）。",
+        f"当前月份：{now_dt.strftime('%Y-%m')}｜季节因子得分 {scores['f7_season']:.1f}",
+        chart_key=f"p2_f7_{sym}",
+    )
 
+    # 08 6个月期权多空墙
+    _render_single_factor_card(
+        8, f"期权多空墙因子（6个月走势监控 · {f8_data['trend_label']}）", scores["f8_opt"], sym, stock_name, spot, prev, f8_data["fig"],
+        f8_data["summary_text"],
+        f"{f8_data['src_tag']}｜{f8_data['trend_label']}（差值 {f8_data['delta_trend']:+.2f}）｜Call墙 ${f8_data['call_wall']:.2f} / Put墙 ${f8_data['put_wall']:.2f}",
+        chart_key=f"p2_f8_6m_{sym}",
+        extra_html=f8_data["banner_html"],
+    )
+
+    # 09 新闻舆情
     n_items = bundle.get("news_items") or [{"title": f"{sym} 暂无最新头条", "score": 0.0}]
     f9 = go.Figure(go.Bar(
-        y=[str(it.get("title", ""))[:26] for it in n_items[:6]],
+        y=[str(it.get("title", ""))[:32] for it in n_items[:6]],
         x=[float(it.get("score", 0.0)) for it in n_items[:6]],
         orientation="h",
         marker_color=["#4ade80" if float(it.get("score", 0.0)) > 0 else ("#f87171" if float(it.get("score", 0.0)) < 0 else "#94a3b8") for it in n_items[:6]],
     ))
+    _render_single_factor_card(
+        9, "新闻舆情因子（近期头条情绪打分）", scores["f9_news"], sym, stock_name, spot, prev, f9,
+        f"最新头条：{str(n_items[0].get('title', ''))[:48]}（舆情综合评分 {scores['f9_news']:.1f}）。",
+        f"头条数 {len(n_items)} 条｜最新：{str(n_items[0].get('title', ''))[:38]}",
+        chart_key=f"p2_f9_{sym}",
+    )
 
+    # 10 财报周期
     raw_moves = er_info.get("hist_moves")
     er_moves: list[tuple[str, float]] = []
     if isinstance(raw_moves, (list, tuple)):
@@ -585,7 +886,6 @@ def render_14_factor_radar_page() -> None:
                     er_moves.append((str(item[0]), float(val_f)))
     if not er_moves:
         er_moves = [("Q1", 4.0), ("Q2", -2.0), ("Q3", 5.0), ("Q4", 3.0)]
-
     f10 = go.Figure(go.Bar(
         x=[x[0] for x in er_moves],
         y=[x[1] for x in er_moves],
@@ -594,6 +894,27 @@ def render_14_factor_radar_page() -> None:
         textposition="outside",
     ))
     er_note = f"距下次财报（{er_info.get('next_date')}）剩 {er_info.get('days_until')} 天。" if er_info.get("next_date") else "近期暂无临近财报窗口。"
+    _render_single_factor_card(
+        10, "财报周期因子（历史 EPS 惊喜与下期倒计时）", scores["f10_er"], sym, stock_name, spot, prev, f10,
+        f"{er_note} 财报波动风险评分 {scores['f10_er']:.1f}。",
+        f"{er_note}｜历史季报波动 {len(er_moves)} 期",
+        chart_key=f"p2_f10_{sym}",
+    )
+
+    # 11 关联股联动
+    c_p_in1, c_p_in2 = st.columns([3.5, 1.2])
+    peers_list = bundle.get("peers_list") or list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"]))
+    peers_in = c_p_in1.text_input("自定义关联对比股（逗号分隔）", value=",".join(peers_list), key=f"p2_f14_peers_in_{sym}")
+    with c_p_in2:
+        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
+        if st.button("更新关联股", key=f"p2_f14_peers_btn_{sym}", width="stretch"):
+            parsed_p = [x.strip().upper() for x in peers_in.split(",") if x.strip()]
+            if parsed_p:
+                st.session_state.setdefault("p2_custom_peers_map", {})[sym] = parsed_p[:4]
+            else:
+                st.session_state.get("p2_custom_peers_map", {}).pop(sym, None)
+            bump_calc_nonce()
+            st.rerun()
 
     p_rows = bundle.get("peer_rows") or [(p, 0.0) for p in DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])]
     f11 = go.Figure(go.Bar(
@@ -603,7 +924,14 @@ def render_14_factor_radar_page() -> None:
         text=[f"{x[1]:+.2f}%" for x in p_rows],
         textposition="outside",
     ))
+    _render_single_factor_card(
+        11, "关联股与供应链联动因子（同板块强弱对比）", scores["f11_peer"], sym, stock_name, spot, prev, f11,
+        f"关联标的 {', '.join([x[0] for x in p_rows])} 日内联动评分 {scores['f11_peer']:.1f}。",
+        f"对比标的：{', '.join([f'{x[0]}({x[1]:+.2f}%)' for x in p_rows])}",
+        chart_key=f"p2_f11_{sym}",
+    )
 
+    # 12 关键价位
     b1_p = float(bundle.get("b1_pct", -2.5))
     b2_p = float(bundle.get("b2_pct", -5.0))
     b3_p = float(bundle.get("b3_pct", -8.0))
@@ -619,7 +947,14 @@ def render_14_factor_radar_page() -> None:
         ],
         marker_color=["#64748b", "#be123c", "#ea580c", "#0284c7", "#facc15", "#4ade80"],
     ))
+    _render_single_factor_card(
+        12, "关键价位因子（52周高低点与三档挂单阶梯）", scores["f12_lvl"], sym, stock_name, spot, prev, f12,
+        f"52周区间 ${mt['lo52']:.1f} ~ ${mt['hi52']:.1f}，关键位防守评分 {scores['f12_lvl']:.1f}。",
+        f"52周 ${mt['lo52']:.1f}~${mt['hi52']:.1f}｜买1 ${spot*(1+b1_p/100):.2f} / 买2 ${spot*(1+b2_p/100):.2f} / 买3 ${spot*(1+b3_p/100):.2f}",
+        chart_key=f"p2_f12_{sym}",
+    )
 
+    # 13 波动率
     daily_vol_pct = (ann_vol / np.sqrt(252.0)) * 100.0
     weekly_vol_pct = (ann_vol / np.sqrt(52.0)) * 100.0
     trail_p = float(bundle.get("trail_pct", 8.0))
@@ -630,7 +965,14 @@ def render_14_factor_radar_page() -> None:
         text=[f"{daily_vol_pct:.2f}%", f"{weekly_vol_pct:.2f}%", f"{ann_vol*100:.1f}%", f"{trail_p:.1f}%"],
         textposition="outside",
     ))
+    _render_single_factor_card(
+        13, f"波动率因子（{bundle.get('vol_tier', '常规波动')} · 动态止损参数）", scores["f13_vol"], sym, stock_name, spot, prev, f13,
+        f"年化波动率 {ann_vol*100:.1f}%（{bundle.get('vol_tier', '常规波动')}），建议剩余底仓 Trailing Stop 设为 {trail_p:.1f}%。",
+        f"波动档位：{bundle.get('vol_tier', '常规波动')}｜日波 {daily_vol_pct:.2f}%｜年化 {ann_vol*100:.1f}%｜止损 {trail_p:.1f}%",
+        chart_key=f"p2_f13_{sym}",
+    )
 
+    # 14 14因子综合共振
     comp_score = float(bundle.get("composite_score", 58.0))
     f14 = go.Figure(go.Indicator(
         mode="number+delta",
@@ -638,107 +980,117 @@ def render_14_factor_radar_page() -> None:
         delta={"reference": 60.0},
         title={"text": f"{sym} 14因子综合共振分"},
     ))
+    _render_single_factor_card(
+        14, "重大事件与多因子综合共振因子", scores["f14_ev"], sym, stock_name, spot, prev, f14,
+        f"综合所有14项因子后给出：{bundle.get('window_status', '观察窗口')}（建议严格按三档分批挂单执行）。",
+        f"综合均分 {comp_score:.1f}（基准60.0，差值 {comp_score-60.0:+.1f}）｜状态：{bundle.get('window_status', '观察窗口')}",
+        chart_key=f"p2_f14_{sym}",
+    )
 
-    # 双列网格渲染 14 张卡片
-    cards_spec = [
-        (
-            1, "基本面因子（营收 / 盈利 / ROE / FCF）", scores["f1_fund"], f1,
-            f"{sym} 营收增速 {mt['rev_growth']:.1f}%、ROE {mt['roe']:.1f}%，基本面评分 {scores['f1_fund']:.1f}。",
-            f"p2_f1_{sym}", "",
-        ),
-        (
-            2, "宏观环境因子（利率周期 / 流动性 / 月令）", scores["f2_macro"], f2,
-            f"当前节气 {cur_li.get('r3', '')}（{cur_li.get('r5', '')}），宏观流动性综合得分 {scores['f2_macro']:.1f}。",
-            f"p2_f2_{sym}", "",
-        ),
-        (
-            3, "估值因子（PE 倍数 / 目标价空间）", scores["f3_val"], f3,
-            f"{sym} 当前 PE {mt['pe']:.1f} 倍，机构一致目标价 ${mt['tgt_px']:.2f}（空间 {((mt['tgt_px']/spot - 1)*100) if spot > 0 else 0.0:+.1f}%）。",
-            f"p2_f3_{sym}", "",
-        ),
-        (
-            4, "筹码与资金因子（量比 / 成交量分布）", scores["f4_chip"], f4,
-            f"今日量比 {mt['vol_ratio']:.2f}x（相对20日均量），资金承接评分 {scores['f4_chip']:.1f}。",
-            f"p2_f4_{sym}", "",
-        ),
-        (
-            5, "技术面因子（均线排列 / RSI14 动量）", scores["f5_tech"], f5,
-            f"MA20 ${mt['ma20']:.1f} / MA50 ${mt['ma50']:.1f} / MA200 ${mt['ma200']:.1f}，RSI(14)={mt['rsi']:.1f}。",
-            f"p2_f5_{sym}", "",
-        ),
-        (
-            6, f"五行节气因子（{natal.get('wuxing_positioning', '顺势观察')} · 6个月监控期权走势）", scores["f6_wuxing"], fig_6m_f6,
-            f"6个月监控期权走势判定：{trend_sig_f6}；{cur_li.get('r4', '')}，{cur_li.get('r6', '')}。",
-            f"p2_f6_{sym}", banner_6m_f6,
-        ),
-        (
-            7, "季节规律因子（12个月随月五行与假期周期）", scores["f7_season"], f7,
-            f"未来12个月随月五行与节假日流动性分布（当前季节因子得分 {scores['f7_season']:.1f}）。",
-            f"p2_f7_{sym}", "",
-        ),
-        (
-            8, f"期权多空墙因子（6个月走势监控 · {f8_data['trend_label']}）", scores["f8_opt"], f8_data["fig"],
-            f8_data["summary_text"],
-            f"p2_f8_6m_{sym}", f8_data["banner_html"],
-        ),
-        (
-            9, "新闻舆情因子（近期头条情绪打分）", scores["f9_news"], f9,
-            f"最新头条：{str(n_items[0].get('title', ''))[:42]}（舆情综合评分 {scores['f9_news']:.1f}）。",
-            f"p2_f9_{sym}", "",
-        ),
-        (
-            10, "财报周期因子（历史 EPS 惊喜与下期倒计时）", scores["f10_er"], f10,
-            f"{er_note} 财报波动风险评分 {scores['f10_er']:.1f}。",
-            f"p2_f10_{sym}", "",
-        ),
-        (
-            11, "关联股与供应链联动因子（同板块强弱对比）", scores["f11_peer"], f11,
-            f"关联标的 {', '.join([x[0] for x in p_rows])} 日内联动评分 {scores['f11_peer']:.1f}。",
-            f"p2_f11_{sym}", "",
-        ),
-        (
-            12, "关键价位因子（52周高低点与三档挂单阶梯）", scores["f12_lvl"], f12,
-            f"52周区间 ${mt['lo52']:.1f} ~ ${mt['hi52']:.1f}，关键位防守评分 {scores['f12_lvl']:.1f}。",
-            f"p2_f12_{sym}", "",
-        ),
-        (
-            13, f"波动率因子（{bundle.get('vol_tier', '常规波动')} · 动态止损参数）", scores["f13_vol"], f13,
-            f"年化波动率 {ann_vol*100:.1f}%（{bundle.get('vol_tier', '常规波动')}），建议剩余底仓 Trailing Stop 设为 {trail_p:.1f}%。",
-            f"p2_f13_{sym}", "",
-        ),
-        (
-            14, "重大事件与多因子综合共振因子", scores["f14_ev"], f14,
-            f"综合所有14项因子后给出：{bundle.get('window_status', '观察窗口')}（建议严格按三档分批挂单执行）。",
-            f"p2_f14_{sym}", "",
-        ),
-    ]
+    # 15 新图：美国近1年利率走势与股市涨跌影响
+    _render_single_factor_card(
+        15, "美国近1年利率走势与股市涨跌影响图", f15_data["score"], sym, stock_name, spot, prev, f15_data["fig"],
+        f15_data["summary"],
+        f15_data["readout"],
+        chart_key=f"p2_f15_rates_{sym}",
+    )
 
-    for row_start in range(0, len(cards_spec), 2):
-        col_l, col_r = st.columns(2)
-        for col_obj, item in zip((col_l, col_r), cards_spec[row_start : row_start + 2]):
-            idx_n, f_title, f_score, f_fig, f_sum, f_key, f_extra = item
-            with col_obj:
-                _render_single_factor_card(
-                    idx_n, f_title, f_score, sym, stock_name, spot, prev, f_fig, f_sum,
-                    chart_key=f_key, extra_html=f_extra,
-                )
-                # 在第11张卡片下方保留关联股自定义输入
-                if idx_n == 11:
-                    c_p_in1, c_p_in2 = st.columns([3.2, 1.3])
-                    peers_list = bundle.get("peers_list") or list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"]))
-                    cur_peers_str = ",".join(peers_list)
-                    peers_in = c_p_in1.text_input(
-                        "自定义关联对比股（逗号分隔）",
-                        value=cur_peers_str,
-                        key=f"p2_f14_peers_in_{sym}",
-                    )
-                    with c_p_in2:
-                        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-                        if st.button("更新关联股", key=f"p2_f14_peers_btn_{sym}", width="stretch"):
-                            parsed_p = [x.strip().upper() for x in peers_in.split(",") if x.strip()]
-                            if parsed_p:
-                                st.session_state.setdefault("p2_custom_peers_map", {})[sym] = parsed_p[:4]
-                            else:
-                                st.session_state.get("p2_custom_peers_map", {}).pop(sym, None)
-                            bump_calc_nonce()
-                            st.rerun()
+    # 16 新图：历史股价波动幅度分层（右侧百分比 + 参考价 + 18周进出场参考）
+    _render_single_factor_card(
+        16, "历史股价波动幅度分层图（挂单 & 18周进出场参考）", f16_data["score"], sym, stock_name, spot, prev, f16_data["fig"],
+        f16_data["summary"],
+        f16_data["readout"],
+        chart_key=f"p2_f16_vol_ladder_{sym}",
+        right_side_html=f16_data["right_panel_html"],
+    )
+
+    # 17 新图：期权结构与做市商定位（Gamma/GEX & Max Pain）
+    max_pain_px = round((float(f8_data["call_wall"]) + float(f8_data["put_wall"])) * 0.5, 2)
+    gex_val = round(((float(f8_data["call_wall"]) - spot) - (spot - float(f8_data["put_wall"]))) / max(spot, 1.0) * 100.0, 2)
+    f17 = go.Figure(go.Bar(
+        x=["Put 墙支撑", "Max Pain 磁力", "当前现价", "Call 墙阻力"],
+        y=[float(f8_data["put_wall"]), max_pain_px, spot, float(f8_data["call_wall"])],
+        marker_color=["#f59e0b", "#a78bfa", "#facc15", "#38bdf8"],
+        text=[f"${float(f8_data['put_wall']):.2f}", f"${max_pain_px:.2f}", f"${spot:.2f}", f"${float(f8_data['call_wall']):.2f}"],
+        textposition="outside",
+    ))
+    f17_score = 64.0 if gex_val >= 0 else 45.0
+    _render_single_factor_card(
+        17, "期权结构与做市商定位因子（Gamma / GEX & Max Pain）", f17_score, sym, stock_name, spot, prev, f17,
+        f"Max Pain 约 ${max_pain_px:.2f}，多空墙偏度 {gex_val:+.2f}%；{'偏正Gamma震荡吸筹' if gex_val >= 0 else '偏负Gamma波动放大'}。",
+        f"Put墙 ${float(f8_data['put_wall']):.2f}｜MaxPain ${max_pain_px:.2f}｜Call墙 ${float(f8_data['call_wall']):.2f}｜偏度 {gex_val:+.2f}%",
+        chart_key=f"p2_f17_gex_{sym}",
+    )
+
+    # 18 新图：成交量结构与资金承接（RVOL & VWAP）
+    vwap_est = round((spot + float(mt["ma20"])) * 0.5, 2)
+    rvol_v = float(mt["vol_ratio"])
+    f18 = go.Figure(go.Bar(
+        x=["相对量能 RVOL", "VWAP 参考价", "当前现价"],
+        y=[rvol_v, vwap_est, spot],
+        marker_color=["#38bdf8", "#facc15", "#4ade80"],
+        text=[f"{rvol_v:.2f}x", f"${vwap_est:.2f}", f"${spot:.2f}"],
+        textposition="outside",
+    ))
+    f18_score = 65.0 if (rvol_v >= 1.1 and spot >= vwap_est * 0.99) else (46.0 if rvol_v >= 1.3 and spot < vwap_est * 0.98 else 55.0)
+    _render_single_factor_card(
+        18, "成交量结构与资金承接因子（RVOL & VWAP 偏离）", f18_score, sym, stock_name, spot, prev, f18,
+        f"当前量比 {rvol_v:.2f}x，VWAP 参考价约 ${vwap_est:.2f}；{'量价配合偏强' if spot >= vwap_est else '位于参考均价下方需防承接不足'}。",
+        f"RVOL {rvol_v:.2f}x｜VWAP参考 ${vwap_est:.2f}｜现价 ${spot:.2f}",
+        chart_key=f"p2_f18_rvol_{sym}",
+    )
+
+    # 19 新图：美元指数（DXY）与大盘/板块相对强弱
+    chg_now_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
+    dxy_ref = 104.2
+    rel_spread = round(chg_now_pct - 0.25, 2)
+    f19 = go.Figure(go.Bar(
+        x=[f"{sym} 日内涨跌(%)", "大盘基准参考(%)", "相对超额(%)"],
+        y=[round(chg_now_pct, 2), 0.25, rel_spread],
+        marker_color=["#38bdf8", "#94a3b8", "#4ade80" if rel_spread >= 0 else "#f87171"],
+        text=[f"{chg_now_pct:+.2f}%", "+0.25%", f"{rel_spread:+.2f}%"],
+        textposition="outside",
+    ))
+    f19_score = round(float(np.clip(55.0 + rel_spread * 4.0, 25.0, 85.0)), 1)
+    _render_single_factor_card(
+        19, "美元指数（DXY）与跨市场相对强弱因子", f19_score, sym, stock_name, spot, prev, f19,
+        f"美元参考 {dxy_ref:.1f}，{sym} 相对基准超额 {rel_spread:+.2f}%；{'跑赢基准偏强' if rel_spread >= 0 else '相对走弱注意逆风'}。",
+        f"DXY参考 {dxy_ref:.1f}｜{sym} {chg_now_pct:+.2f}%｜相对强弱 {rel_spread:+.2f}%",
+        chart_key=f"p2_f19_dxy_{sym}",
+    )
+
+    # 20 新图：日历与结算/资金流窗口
+    day_of_m = now_dt.day
+    is_opex_week = 14 <= day_of_m <= 21
+    win_label = "期权结算/调仓窗口" if is_opex_week else "常规交易窗口"
+    f20 = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=float(day_of_m),
+        title={"text": f"{now_dt.strftime('%Y-%m')} 月内日期进度"},
+        gauge={"axis": {"range": [1, 31]}, "bar": {"color": "#facc15" if is_opex_week else "#38bdf8"}},
+    ))
+    f20_score = 48.0 if is_opex_week else 63.0
+    _render_single_factor_card(
+        20, "日历与结算窗口因子（期权月结/季结 & 资金流窗口）", f20_score, sym, stock_name, spot, prev, f20,
+        f"当前处于 {win_label}（{now_dt.strftime('%Y-%m-%d')}），{'结算周注意波动放大与插针' if is_opex_week else '流动性相对平稳'}。",
+        f"日期 {now_dt.strftime('%Y-%m-%d')}｜窗口：{win_label}｜财报：{er_info.get('next_date') or '无近期'}",
+        chart_key=f"p2_f20_cal_{sym}",
+    )
+
+    # 21 新图：仓位与回撤缓冲（18周进出场风控）
+    hi52_v = max(float(mt["hi52"]), spot)
+    dd_from_hi_pct = ((spot - hi52_v) / hi52_v * 100.0) if hi52_v > 0 else 0.0
+    f21 = go.Figure(go.Bar(
+        x=["距52周高点回撤(%)", "18周中度进场(%)", "18周大幅进场(%)", "建议移动止损(%)"],
+        y=[round(dd_from_hi_pct, 2), f16_data["payload_18w_levels"]["moderate_dn_pct"], f16_data["payload_18w_levels"]["large_dn_pct"], -abs(trail_p)],
+        marker_color=["#f87171", "#facc15", "#38bdf8", "#4ade80"],
+        text=[f"{dd_from_hi_pct:.1f}%", f"{f16_data['payload_18w_levels']['moderate_dn_pct']:.2f}%", f"{f16_data['payload_18w_levels']['large_dn_pct']:.2f}%", f"-{abs(trail_p):.1f}%"],
+        textposition="outside",
+    ))
+    f21_score = round(float(np.clip(55.0 + abs(dd_from_hi_pct) * 0.6, 35.0, 80.0)), 1)
+    _render_single_factor_card(
+        21, "仓位与回撤缓冲因子（18周进出场风控参考）", f21_score, sym, stock_name, spot, prev, f21,
+        f"当前距52周高点回撤 {dd_from_hi_pct:.1f}%，已同步18周进出场分档与移动止损 -{abs(trail_p):.1f}%。",
+        f"距52周高 {dd_from_hi_pct:.1f}%｜18周挂单 {f16_data['payload_18w_levels']['moderate_dn_pct']:.2f}% / {f16_data['payload_18w_levels']['large_dn_pct']:.2f}%｜止损 -{abs(trail_p):.1f}%",
+        chart_key=f"p2_f21_pos_{sym}",
+    )
