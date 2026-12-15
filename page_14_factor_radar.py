@@ -859,6 +859,15 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         chart_key=f"p2_f1_{sym}",
     )
 
+    cur_li = (
+        bundle.get("cur_lunar")
+        if isinstance(bundle, dict) and isinstance(bundle.get("cur_lunar"), dict)
+        else {}
+    )
+    cur_li.setdefault("r3", "当前节气")
+    cur_li.setdefault("r5", "顺势观察")
+    cur_li.setdefault("r4", "关注量能")
+    cur_li.setdefault("r6", "控制仓位")
     # 02 宏观环境
     f2 = go.Figure(go.Indicator(
         mode="gauge+number", value=scores["f2_macro"],
