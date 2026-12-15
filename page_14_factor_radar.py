@@ -636,48 +636,119 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         except Exception:
             m = {}
 
+    # 优先把双轨行情 q_row 合并进 m，确保价格、均线、PE、RSI 走真实行情
+    if isinstance(q_row, dict) and q_row:
+        if q_row.get("today") not in (None, ""):
+            m["price"] = q_row.get("today")
+        if q_row.get("prev") not in (None, ""):
+            m["prev"] = q_row.get("prev")
+        if q_row.get("name"):
+            m["name"] = q_row.get("name")
+        for k in ("ma20", "ma50", "ma200", "hi52", "lo52", "rsi", "pe", "earnings_date", "src"):
+            if q_row.get(k) not in (None, ""):
+                m[k] = q_row.get(k)
+
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
-    raw_spot = q_row.get("today") if q_row.get("today") not in (None, "") else m.get("price", 150.0)
-    spot = float(raw_spot if raw_spot not in (None, "") else 150.0)
-    raw_prev = q_row.get("prev") if q_row.get("prev") not in (None, "") else m.get("prev", spot)
-    prev = float(raw_prev if raw_prev not in (None, "") else spot)
-    ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
+
+    def _to_num(val, fallback):
+        try:
+            if val is None or val == "":
+                return float(fallback)
+            f = float(str(val).replace("$", "").replace(",", "").strip())
+            return f if f == f and abs(f) != float("inf") else float(fallback)
+        except Exception:
+            return float(fallback)
+
+    spot = _to_num(m.get("price"), 150.0)
+    prev = _to_num(m.get("prev"), spot)
+    chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
+    ma20 = _to_num(m.get("ma20"), spot * 1.01)
+    ma50 = _to_num(m.get("ma50"), spot * 1.03)
+    ma200 = _to_num(m.get("ma200"), spot * 0.95)
+    hi52 = _to_num(m.get("hi52"), spot * 1.20)
+    lo52 = _to_num(m.get("lo52"), spot * 0.80)
+    rsi14 = _to_num(m.get("rsi"), 50.0)
+    pe_val = _to_num(m.get("pe"), 22.0)
+    ann_vol = _to_num(m.get("annual_vol"), 0.35)
 
     start_after_key, min_start_key = _compute_dynamic_exp_keys(now_dt.date())
-    cols_data, _, _, _, _, _, _ = pull_and_filter_real_expirations(
-        sym,
-        spot,
-        max_cols=8,
-        start_after_day_key=start_after_key,
-        min_start_day_key=min_start_key,
-        annual_vol=ann_vol,
-    )
+    cols_data = []
+    try:
+        cols_data, _, _, _, _, _ = pull_and_filter_real_expirations(
+            sym,
+            spot,
+            max_cols=8,
+            start_after_day_key=start_after_key,
+            min_start_day_key=min_start_key,
+            annual_vol=ann_vol,
+        )
+    except Exception:
+        cols_data = []
+
+    # 从真实期权列 cols_data 提取 Call Wall / Put Wall / 情绪状态
+    cw_val = round(spot * 1.06, 2)
+    pw_val = round(spot * 0.94, 2)
+    opt_src_label = "期权墙参考"
+    win_status = "双轨实时模式" if (isinstance(q_row, dict) and q_row.get("today") not in (None, "")) else "观察窗口（兜底模式）"
+
+    if isinstance(cols_data, (list, tuple)) and len(cols_data) > 0:
+        c_walls, p_walls = [], []
+        for col in cols_data:
+            if isinstance(col, dict):
+                for ck in ("call_wall", "cw", "top_call_strike", "max_call_oi_strike"):
+                    if col.get(ck) not in (None, ""):
+                        c_walls.append(_to_num(col.get(ck), cw_val))
+                        break
+                for pk in ("put_wall", "pw", "top_put_strike", "max_put_oi_strike"):
+                    if col.get(pk) not in (None, ""):
+                        p_walls.append(_to_num(col.get(pk), pw_val))
+                        break
+        if c_walls:
+            cw_val = round(float(sum(c_walls) / len(c_walls)), 2)
+            opt_src_label = "真实期权链"
+        if p_walls:
+            pw_val = round(float(sum(p_walls) / len(p_walls)), 2)
+            opt_src_label = "真实期权链"
+        if c_walls or p_walls:
+            win_status = f"实盘期权结构（{len(cols_data)}档到期）"
 
     bundle = None
-    if callable(compute_14_factors_bundle):
+    if callable(globals().get("compute_14_factors_bundle")):
         try:
-            bundle = compute_14_factors_bundle(sym, m, cols_data, natal, er_info)
+            bundle = globals()["compute_14_factors_bundle"](sym, m, cols_data, natal, er_info)
         except TypeError:
             try:
-                bundle = compute_14_factors_bundle(sym, m, cols_data)
+                bundle = globals()["compute_14_factors_bundle"](sym, m, cols_data)
             except Exception:
                 bundle = None
+        except Exception:
+            bundle = None
+
+    trend_bias = (12.0 if spot >= ma20 else -8.0) + (12.0 if spot >= ma50 else -8.0) + (10.0 if spot >= ma200 else -8.0)
+    rsi_bias = max(-12.0, min(12.0, (55.0 - abs(rsi14 - 55.0)) * 0.3))
+    dyn_score = round(max(25.0, min(90.0, 55.0 + trend_bias * 0.4 + rsi_bias + chg_pct * 1.2)), 1)
 
     if not isinstance(bundle, dict):
         bundle = {
             "name": m.get("name") or sym,
-            "composite_score": 58.0,
-            "window_status": "观察窗口（兜底模式）",
+            "composite_score": dyn_score,
+            "window_status": win_status,
             "b1_pct": -2.5,
             "b2_pct": -5.0,
             "b3_pct": -8.0,
             "trail_pct": 8.0,
-            "vol_tier": "常规波动",
-            "d2_src": "期权墙参考",
-            "d2_cw": round(spot * 1.06, 2),
-            "d2_pw": round(spot * 0.94, 2),
+            "vol_tier": "高波动" if ann_vol >= 0.45 else ("常规波动" if ann_vol >= 0.22 else "低波动"),
+            "d2_src": opt_src_label,
+            "d2_cw": cw_val,
+            "d2_pw": pw_val,
             "cur_lunar": {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"},
             "scores": {
+                "pe_score": round(max(20.0, min(90.0, 80.0 - max(pe_val - 15.0, 0.0) * 1.2)), 1),
+                "rsi_score": round(max(20.0, min(90.0, 100.0 - abs(rsi14 - 55.0) * 1.1)), 1),
+                "ma_score": round(max(20.0, min(90.0, 55.0 + trend_bias)), 1),
+                "range52_score": round(max(20.0, min(90.0, ((spot - lo52) / max(hi52 - lo52, 1e-6)) * 100.0)), 1),
+            },
+        }
                 "f1_fund": 55.0, "f2_macro": 55.0, "f3_val": 55.0, "f4_chip": 55.0,
                 "f5_tech": 55.0, "f6_wuxing": 55.0, "f7_season": 55.0, "f8_opt": 55.0,
                 "f9_news": 55.0, "f10_er": 55.0, "f11_peer": 55.0, "f12_lvl": 55.0,
