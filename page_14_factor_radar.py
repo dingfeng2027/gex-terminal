@@ -839,6 +839,43 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         avg_iv = round(float(sum(opt_iv_list) / len(opt_iv_list)), 1)
         bundle["opt_iv"] = avg_iv
         scores["f13_vol"] = round(max(20.0, min(90.0, 82.0 - max(avg_iv - 25.0, 0.0) * 1.1)), 1)
+    # === 一次性全量变量兜底（减少后续卡片逐个报 NameError） ===
+    _fallback_fig = go.Figure()
+    for _vn, _vv in [
+        ("stock_name", str((bundle.get("name") if isinstance(bundle, dict) else "") or (m.get("name") if isinstance(m, dict) else "") or sym)),
+        ("cur_li", (bundle.get("cur_lunar") if isinstance(bundle, dict) and isinstance(bundle.get("cur_lunar"), dict) else {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"})),
+        ("hist_df", (bundle.get("hist_df") if isinstance(bundle, dict) and isinstance(bundle.get("hist_df"), pd.DataFrame) else pd.DataFrame())),
+        ("fig", _fallback_fig),
+        ("f1", _fallback_fig),
+        ("f2", _fallback_fig),
+        ("f3", _fallback_fig),
+        ("f4", _fallback_fig),
+        ("f5", _fallback_fig),
+        ("f6", _fallback_fig),
+        ("f7", _fallback_fig),
+        ("f8", _fallback_fig),
+        ("f9", _fallback_fig),
+        ("f10", _fallback_fig),
+    ]:
+        if _vn not in locals():
+            exec(f"{_vn} = _vv")
+
+    if "f8_data" not in locals() or not isinstance(locals()["f8_data"], dict):
+        f8_data = {
+            "fig": _fallback_fig,
+            "trend_label": win_status,
+            "banner_html": (
+                f"<div style='padding:8px 12px;border-radius:8px;background:rgba(56,189,248,0.10);"
+                f"border:1px solid rgba(56,189,248,0.28);font-size:13px;'>"
+                f"<b>{sym} 期权结构监控</b>：{opt_src_label} · Call Wall <b>${cw_val:.2f}</b> / "
+                f"Put Wall <b>${pw_val:.2f}</b> · 综合评分 <b>{scores.get('f8_opt', 55.0):.1f}</b>"
+                f"</div>"
+            ),
+        }
+    else:
+        f8_data.setdefault("fig", _fallback_fig)
+        f8_data.setdefault("trend_label", win_status)
+        f8_data.setdefault("banner_html", "")
     # 01 基本面
     f1 = go.Figure(go.Bar(
         x=["营收增速(%)", "盈利增速(%)", "ROE(%)", "自由现金流率(%)"],
