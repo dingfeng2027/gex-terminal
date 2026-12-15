@@ -1023,12 +1023,34 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         chart_key=f"p2_f7_{sym}",
     )
 
+   class _SafeDict(dict):
+        def __missing__(self, key):
+            if "cw" in str(key).lower():
+                return cw_val
+            if "pw" in str(key).lower():
+                return pw_val
+            if "fig" in str(key).lower():
+                return _fallback_fig
+            if "trend" in str(key).lower():
+                return win_status
+            if "src" in str(key).lower():
+                return opt_src_label
+            if "delta" in str(key).lower():
+                return 0.0
+            return ""
+
     _fallback_fig = go.Figure()
     if "f8_data" not in locals() or not isinstance(locals()["f8_data"], dict):
-        f8_data = {}
+        f8_data = _SafeDict()
+    else:
+        f8_data = _SafeDict(f8_data)
+
     f8_data.setdefault("fig", _fallback_fig)
     f8_data.setdefault("trend_label", win_status)
     f8_data.setdefault("src_tag", opt_src_label)
+    f8_data.setdefault("delta_trend", 0.0)
+    f8_data.setdefault("cw", cw_val)
+    f8_data.setdefault("pw", pw_val)
     f8_data.setdefault(
         "summary_text",
         f"{sym} Call Wall ${cw_val:.2f} / Put Wall ${pw_val:.2f} · 期权因子评分 {scores.get('f8_opt', 55.0):.1f}",
