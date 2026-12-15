@@ -949,6 +949,16 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
             natal_branches=natal.get("natal_branches", ()),
         )
     else:
+        f8_data = {
+        "trend_label": win_status,
+        "banner_html": (
+            f"<div style='padding:8px 12px;border-radius:8px;background:rgba(56,189,248,0.10);"
+            f"border:1px solid rgba(56,189,248,0.28);font-size:13px;'>"
+            f"<b>{sym} 期权结构监控</b>：{opt_src_label} · Call Wall <b>${cw_val:.2f}</b> / "
+            f"Put Wall <b>${pw_val:.2f}</b> · 综合评分 <b>{scores.get('f8_opt', 55.0):.1f}</b>"
+            f"</div>"
+        ),
+    }
         fig_6m_f6, trend_sig_f6, banner_6m_f6 = go.Figure(), f8_data["trend_label"], f8_data["banner_html"]
     _render_single_factor_card(
         6, f"五行节气因子（{natal.get('wuxing_positioning', '顺势观察')} · 6个月监控期权走势）", scores["f6_wuxing"], sym, stock_name, spot, prev, fig_6m_f6,
