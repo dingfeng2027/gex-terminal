@@ -6,7 +6,6 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
-
 import core_engine as _ce
 
 DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
@@ -14,18 +13,29 @@ REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
 _parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
 build_12m_holiday_cycle_fig = getattr(_ce, "build_12m_holiday_cycle_fig", None)
 build_6m_option_monitoring_fig = getattr(_ce, "build_6m_option_monitoring_fig", None)
-bump_calc_nonce = getattr(_ce, "bump_calc_nonce", lambda: st.session_state.update({"calc_refresh_nonce": st.session_state.get("calc_refresh_nonce", 0) + 1}))
+bump_calc_nonce = getattr(
+    _ce,
+    "bump_calc_nonce",
+    lambda: st.session_state.update({"calc_refresh_nonce": st.session_state.get("calc_refresh_nonce", 0) + 1}),
+)
 compute_14_factors_bundle = getattr(_ce, "compute_14_factors_bundle", None)
 fetch_earnings_dates_info = getattr(_ce, "fetch_earnings_dates_info", lambda sym, refresh_nonce=0: {})
 fetch_stock_metrics = getattr(_ce, "fetch_stock_metrics", lambda sym, live=True, refresh_nonce=0: {})
-pull_and_filter_real_expirations = getattr(_ce, "pull_and_filter_real_expirations", lambda *a, **kw: ([], None, None, None, None, None, None))
+pull_and_filter_real_expirations = getattr(
+    _ce,
+    "pull_and_filter_real_expirations",
+    lambda *a, **kw: ([], None, None, None, None, None, None),
+)
 render_entry_exit_execution_chart = getattr(_ce, "render_entry_exit_execution_chart", lambda *a, **kw: None)
 render_ticker_step_controls = getattr(_ce, "render_ticker_step_controls", lambda *a, **kw: None)
-step1_resolve_individual_stock_fundamentals = getattr(_ce, "step1_resolve_individual_stock_fundamentals", lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()})
+step1_resolve_individual_stock_fundamentals = getattr(
+    _ce,
+    "step1_resolve_individual_stock_fundamentals",
+    lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()},
+)
 
 
 def _shift_year_month(base_dt: date, month_offset: int) -> date:
-    """按自然月偏移（如 -2、-1、0、+1、+2、+3），统一落在每月 15 日避免跨月日期溢出。"""
     total_m = (base_dt.year * 12 + (base_dt.month - 1)) + int(month_offset)
     y = total_m // 12
     m = total_m % 12 + 1
@@ -40,10 +50,6 @@ def _build_6m_option_wall_trend(
     d2_pw: float | None = None,
     ref_date: date | None = None,
 ) -> dict:
-    """
-    08 期权多空墙因子：6个月走势监控（过去2个月 · 本月 · 未来3个月）。
-    自动判定“期权数据走高”或“期权走低”，并返回图表、评分、操盘结论与提示条。
-    """
     today_d = ref_date or date.today()
     offsets = [-2, -1, 0, 1, 2, 3]
     month_dates = [_shift_year_month(today_d, off) for off in offsets]
@@ -207,10 +213,6 @@ def _sync_18w_window_payload_for_p3(
     f8_data: dict,
     cols_data: list[dict],
 ) -> None:
-    """
-    收集第 2 页 14 因子与 08 期权走势结果，写入独立会话键 `p2_to_p3_18w_payload`，
-    供第 3 页的“18周进出场时间窗口”直接调用，不改动第 1 页状态。
-    """
     payload_store = dict(st.session_state.get("p2_to_p3_18w_payload") or {})
     payload_store[symbol] = {
         "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -293,18 +295,16 @@ def _render_single_factor_card(
     st.markdown("</div>", unsafe_allow_html=True)
 
 
-# ==================== 第 2 页主渲染函数：14因子数据收集与雷达 ====================
-
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page() -> None:
     sym = str(st.session_state.get("selected_ticker") or "NVDA").upper().strip()
     now_dt = datetime.today()
     nonce = int(st.session_state.get("calc_refresh_nonce", 0))
-    use_live = bool(st.session_state.get("use_live_api", True))
+    use_live = bool(st.session_state.get("use_live_api", st.session_state.get("live_api_enabled", True)))
 
-    natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt)
-    m = fetch_stock_metrics(sym, live=use_live, refresh_nonce=nonce)
-    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce)
+    natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
+    m = fetch_stock_metrics(sym, live=use_live, refresh_nonce=nonce) or {}
+    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
     spot = float(m.get("price", 150.0) or 150.0)
     prev = float(m.get("prev", spot) or spot)
     ann_vol = float(m.get("annual_vol", 0.35) or 0.35)
@@ -317,54 +317,69 @@ def render_14_factor_radar_page() -> None:
         min_start_day_key="2026-12-14",
         annual_vol=ann_vol,
     )
-    if callable(compute_14_factors_bundle):
-    try:
-        bundle = compute_14_factors_bundle(sym, m, cols_data, natal, er_info)
-    except TypeError:
-        try:
-            bundle = compute_14_factors_bundle(sym, m, cols_data)
-        except Exception:
-            bundle = None
-else:
+
     bundle = None
+    if callable(compute_14_factors_bundle):
+        try:
+            bundle = compute_14_factors_bundle(sym, m, cols_data, natal, er_info)
+        except TypeError:
+            try:
+                bundle = compute_14_factors_bundle(sym, m, cols_data)
+            except Exception:
+                bundle = None
 
-if not isinstance(bundle, dict):
-    bundle = {
-        "name": m.get("name") or sym,
-        "composite_score": 58.0,
-        "window_status": "观察窗口（兜底模式）",
-        "b1_pct": -2.5,
-        "b2_pct": -5.0,
-        "b3_pct": -8.0,
-        "trail_pct": 8.0,
-        "vol_tier": "常规波动",
-        "d2_src": "期权墙参考",
-        "d2_cw": round(spot * 1.06, 2),
-        "d2_pw": round(spot * 0.94, 2),
-        "cur_lunar": {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"},
-        "scores": {
-            "f1_fund": 55.0, "f2_macro": 55.0, "f3_val": 55.0, "f4_chip": 55.0,
-            "f5_tech": 55.0, "f6_wuxing": 55.0, "f7_season": 55.0, "f8_opt": 55.0,
-            "f9_news": 55.0, "f10_er": 55.0, "f11_peer": 55.0, "f12_lvl": 55.0,
-            "f13_vol": 55.0, "f14_ev": 58.0,
-        },
-        "metrics": {
-            "rev_growth": 0.0, "earn_growth": 0.0, "roe": 0.0, "fcf_margin": 0.0,
-            "pe": 20.0, "tgt_px": round(spot * 1.08, 2), "vol_ratio": 1.0,
-            "ma20": spot, "ma50": spot, "ma200": spot, "rsi": 50.0,
-            "lo52": round(spot * 0.85, 2), "hi52": round(spot * 1.15, 2),
-        },
-        "hist_df": pd.DataFrame(),
-        "news_items": [{"title": f"{sym} 暂无最新头条", "score": 0.0}],
-        "peers_list": list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])),
-        "peer_rows": [],
-    }
+    if not isinstance(bundle, dict):
+        bundle = {
+            "name": m.get("name") or sym,
+            "composite_score": 58.0,
+            "window_status": "观察窗口（兜底模式）",
+            "b1_pct": -2.5,
+            "b2_pct": -5.0,
+            "b3_pct": -8.0,
+            "trail_pct": 8.0,
+            "vol_tier": "常规波动",
+            "d2_src": "期权墙参考",
+            "d2_cw": round(spot * 1.06, 2),
+            "d2_pw": round(spot * 0.94, 2),
+            "cur_lunar": {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"},
+            "scores": {
+                "f1_fund": 55.0, "f2_macro": 55.0, "f3_val": 55.0, "f4_chip": 55.0,
+                "f5_tech": 55.0, "f6_wuxing": 55.0, "f7_season": 55.0, "f8_opt": 55.0,
+                "f9_news": 55.0, "f10_er": 55.0, "f11_peer": 55.0, "f12_lvl": 55.0,
+                "f13_vol": 55.0, "f14_ev": 58.0,
+            },
+            "metrics": {
+                "rev_growth": 0.0, "earn_growth": 0.0, "roe": 0.0, "fcf_margin": 0.0,
+                "pe": 20.0, "tgt_px": round(spot * 1.08, 2), "vol_ratio": 1.0,
+                "ma20": spot, "ma50": spot, "ma200": spot, "rsi": 50.0,
+                "lo52": round(spot * 0.85, 2), "hi52": round(spot * 1.15, 2),
+            },
+            "hist_df": pd.DataFrame(),
+            "news_items": [{"title": f"{sym} 暂无最新头条", "score": 0.0}],
+            "peers_list": list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])),
+            "peer_rows": [],
+        }
+
     scores = dict(bundle.get("scores") or {})
-    mt = bundle["metrics"]
-    hist_df = bundle["hist_df"]
-    stock_name = str(bundle.get("name", sym))
+    for k in [
+        "f1_fund", "f2_macro", "f3_val", "f4_chip", "f5_tech", "f6_wuxing", "f7_season",
+        "f8_opt", "f9_news", "f10_er", "f11_peer", "f12_lvl", "f13_vol", "f14_ev",
+    ]:
+        scores.setdefault(k, 55.0)
 
-    # 先构建 08 期权 6 个月走势监控数据，并同步收集给第 3 页 18 周进出场窗口
+    mt = dict(bundle.get("metrics") or {})
+    for mk, mv in {
+        "rev_growth": 0.0, "earn_growth": 0.0, "roe": 0.0, "fcf_margin": 0.0,
+        "pe": 20.0, "tgt_px": round(spot * 1.08, 2), "vol_ratio": 1.0,
+        "ma20": spot, "ma50": spot, "ma200": spot, "rsi": 50.0,
+        "lo52": round(spot * 0.85, 2), "hi52": round(spot * 1.15, 2),
+    }.items():
+        mt.setdefault(mk, mv)
+
+    hist_df = bundle.get("hist_df") if isinstance(bundle.get("hist_df"), pd.DataFrame) else pd.DataFrame()
+    stock_name = str(bundle.get("name") or sym)
+    cur_li = dict(bundle.get("cur_lunar") or {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"})
+
     f8_data = _build_6m_option_wall_trend(
         symbol=sym,
         spot=spot,
@@ -392,16 +407,15 @@ if not isinstance(bundle, dict):
             f"<div class='module-container' style='border-color:#38bdf8;'>"
             f"<div class='card-header' style='color:#38bdf8;'>📊 {sym}（{stock_name}）14因子数据收集与分析仪表盘</div>"
             f"<div style='font-size:20px; color:#e2e8f0;'>"
-            f"现价 <b>${spot:.2f}</b> · 14因子综合均分 <b>{bundle['composite_score']:.1f}</b> · "
-            f"6月期权：<b>{f8_data['trend_label']}</b> · {bundle['window_status']} · "
-            f"阶梯挂单建议 <b>{bundle['b1_pct']:+.1f}% / {bundle['b2_pct']:+.1f}% / {bundle['b3_pct']:+.1f}%</b>"
+            f"现价 <b>${spot:.2f}</b> · 14因子综合均分 <b>{float(bundle.get('composite_score', 58.0)):.1f}</b> · "
+            f"6月期权：<b>{f8_data['trend_label']}</b> · {bundle.get('window_status', '观察窗口')} · "
+            f"阶梯挂单建议 <b>{float(bundle.get('b1_pct', -2.5)):+.1f}% / {float(bundle.get('b2_pct', -5.0)):+.1f}% / {float(bundle.get('b3_pct', -8.0)):+.1f}%</b>"
             f"</div></div>",
             unsafe_allow_html=True,
         )
 
     render_entry_exit_execution_chart(sym, spot, m_data=m, cols_data=cols_data)
 
-    # 01. 基本面因子
     f1 = go.Figure(go.Bar(
         x=["营收增速(%)", "盈利增速(%)", "ROE(%)", "自由现金流率(%)"],
         y=[mt["rev_growth"], mt["earn_growth"], mt["roe"], mt["fcf_margin"]],
@@ -415,8 +429,6 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f1_{sym}",
     )
 
-    # 02. 宏观环境因子
-    cur_li = bundle["cur_lunar"]
     f2 = go.Figure(go.Indicator(
         mode="gauge+number", value=scores["f2_macro"],
         gauge={
@@ -431,11 +443,10 @@ if not isinstance(bundle, dict):
     ))
     _render_single_factor_card(
         2, "宏观环境因子（利率周期 / 流动性 / 月令）", scores["f2_macro"], sym, stock_name, spot, prev, f2,
-        f"当前节气 {cur_li['r3']}（{cur_li['r5']}），宏观流动性综合得分 {scores['f2_macro']:.1f}。",
+        f"当前节气 {cur_li.get('r3', '')}（{cur_li.get('r5', '')}），宏观流动性综合得分 {scores['f2_macro']:.1f}。",
         chart_key=f"p2_f2_{sym}",
     )
 
-    # 03. 估值因子
     f3 = go.Figure(go.Bar(
         x=["当前市盈率 PE", "基准合理 PE", "当前现价 ($)", "机构目标价 ($)"],
         y=[mt["pe"], 28.0, spot, mt["tgt_px"]],
@@ -445,11 +456,10 @@ if not isinstance(bundle, dict):
     ))
     _render_single_factor_card(
         3, "估值因子（PE 倍数 / 目标价空间）", scores["f3_val"], sym, stock_name, spot, prev, f3,
-        f"{sym} 当前 PE {mt['pe']:.1f} 倍，机构一致目标价 ${mt['tgt_px']:.2f}（空间 {((mt['tgt_px']/spot - 1)*100):+.1f}%）。",
+        f"{sym} 当前 PE {mt['pe']:.1f} 倍，机构一致目标价 ${mt['tgt_px']:.2f}（空间 {((mt['tgt_px']/spot - 1)*100) if spot > 0 else 0.0:+.1f}%）。",
         chart_key=f"p2_f3_{sym}",
     )
 
-    # 04. 筹码与资金因子
     f4 = go.Figure()
     if not hist_df.empty and "Volume" in hist_df.columns:
         dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
@@ -462,7 +472,6 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f4_{sym}",
     )
 
-    # 05. 技术面因子
     f5 = go.Figure()
     if not hist_df.empty and "Close" in hist_df.columns:
         dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
@@ -477,30 +486,48 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f5_{sym}",
     )
 
-    # 06. 五行节气因子
-    fig_6m_f6, trend_sig_f6, banner_6m_f6 = build_6m_option_monitoring_fig(
-        symbol=sym,
-        stock_elem=natal["element"],
-        spot_price=spot,
-        annual_vol=ann_vol,
-        natal_branches=natal.get("natal_branches", ()),
-    )
+    if callable(build_6m_option_monitoring_fig):
+        fig_6m_f6, trend_sig_f6, banner_6m_f6 = build_6m_option_monitoring_fig(
+            symbol=sym,
+            stock_elem=natal.get("element", "木"),
+            spot_price=spot,
+            annual_vol=ann_vol,
+            natal_branches=natal.get("natal_branches", ()),
+        )
+    else:
+        fig_6m_f6, trend_sig_f6, banner_6m_f6 = go.Figure(), f8_data["trend_label"], f8_data["banner_html"]
+
     _render_single_factor_card(
-        6, f"五行节气因子（{natal['wuxing_positioning']} · 6个月监控期权走势）", scores["f6_wuxing"], sym, stock_name, spot, prev, fig_6m_f6,
-        f"6个月监控期权走势判定：{trend_sig_f6}；{cur_li['r4']}，{cur_li['r6']}。",
+        6,
+        f"五行节气因子（{natal.get('wuxing_positioning', '顺势观察')} · 6个月监控期权走势）",
+        scores["f6_wuxing"],
+        sym,
+        stock_name,
+        spot,
+        prev,
+        fig_6m_f6,
+        f"6个月监控期权走势判定：{trend_sig_f6}；{cur_li.get('r4', '')}，{cur_li.get('r6', '')}。",
         chart_key=f"p2_f6_{sym}",
         extra_html=banner_6m_f6,
     )
 
-    # 07. 季节规律因子（12个月周期图）
-    f7 = build_12m_holiday_cycle_fig(sym, natal["element"], spot, annual_vol=ann_vol, natal_branches=natal.get("natal_branches", ()))
+    if callable(build_12m_holiday_cycle_fig):
+        f7 = build_12m_holiday_cycle_fig(
+            sym,
+            natal.get("element", "木"),
+            spot,
+            annual_vol=ann_vol,
+            natal_branches=natal.get("natal_branches", ()),
+        )
+    else:
+        f7 = go.Figure()
+
     _render_single_factor_card(
         7, "季节规律因子（12个月随月五行与假期周期）", scores["f7_season"], sym, stock_name, spot, prev, f7,
         f"未来12个月随月五行与节假日流动性分布（当前季节因子得分 {scores['f7_season']:.1f}）。",
         chart_key=f"p2_f7_{sym}",
     )
 
-    # 08. 期权多空墙因子（过去2个月 · 本月 · 未来3个月 6个月份走势监控）
     _render_single_factor_card(
         8,
         f"期权多空墙因子（6个月走势监控 · {f8_data['trend_label']}）",
@@ -515,21 +542,19 @@ if not isinstance(bundle, dict):
         extra_html=f8_data["banner_html"],
     )
 
-    # 09. 新闻舆情因子
-    n_items = bundle["news_items"]
+    n_items = bundle.get("news_items") or [{"title": f"{sym} 暂无最新头条", "score": 0.0}]
     f9 = go.Figure(go.Bar(
-        y=[it["title"][:26] for it in n_items[:6]],
-        x=[float(it["score"]) for it in n_items[:6]],
+        y=[str(it.get("title", ""))[:26] for it in n_items[:6]],
+        x=[float(it.get("score", 0.0)) for it in n_items[:6]],
         orientation="h",
-        marker_color=["#4ade80" if float(it["score"]) > 0 else ("#f87171" if float(it["score"]) < 0 else "#94a3b8") for it in n_items[:6]],
+        marker_color=["#4ade80" if float(it.get("score", 0.0)) > 0 else ("#f87171" if float(it.get("score", 0.0)) < 0 else "#94a3b8") for it in n_items[:6]],
     ))
     _render_single_factor_card(
         9, "新闻舆情因子（近期头条情绪打分）", scores["f9_news"], sym, stock_name, spot, prev, f9,
-        f"最新头条：{n_items[0]['title'][:42]}（舆情综合评分 {scores['f9_news']:.1f}）。",
+        f"最新头条：{str(n_items[0].get('title', ''))[:42]}（舆情综合评分 {scores['f9_news']:.1f}）。",
         chart_key=f"p2_f9_{sym}",
     )
 
-    # 10. 财报周期因子
     er_moves = er_info.get("hist_moves", [("Q1", 4.0), ("Q2", -2.0), ("Q3", 5.0), ("Q4", 3.0)])
     f10 = go.Figure(go.Bar(
         x=[x[0] for x in er_moves],
@@ -545,9 +570,9 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f10_{sym}",
     )
 
-    # 11. 关联股联动因子（支持自定义对比标的）
     c_p_in1, c_p_in2 = st.columns([3.5, 1.2])
-    cur_peers_str = ",".join(bundle["peers_list"])
+    peers_list = bundle.get("peers_list") or list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"]))
+    cur_peers_str = ",".join(peers_list)
     peers_in = c_p_in1.text_input("自定义关联对比股（逗号分隔）", value=cur_peers_str, key=f"p2_f14_peers_in_{sym}")
     if c_p_in2.button("更新关联股", key=f"p2_f14_peers_btn_{sym}", use_container_width=True):
         parsed_p = [x.strip().upper() for x in peers_in.split(",") if x.strip()]
@@ -558,7 +583,7 @@ if not isinstance(bundle, dict):
         bump_calc_nonce()
         st.rerun()
 
-    p_rows = bundle["peer_rows"] or [(p, 0.0) for p in DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])]
+    p_rows = bundle.get("peer_rows") or [(p, 0.0) for p in DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])]
     f11 = go.Figure(go.Bar(
         x=[x[0] for x in p_rows],
         y=[x[1] for x in p_rows],
@@ -572,14 +597,16 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f11_{sym}",
     )
 
-    # 12. 关键价位因子
+    b1_p = float(bundle.get("b1_pct", -2.5))
+    b2_p = float(bundle.get("b2_pct", -5.0))
+    b3_p = float(bundle.get("b3_pct", -8.0))
     f12 = go.Figure(go.Bar(
         x=["52周最低", "买3深水", "买2承接", "买1基准", "当前现价", "52周最高"],
         y=[
             mt["lo52"],
-            round(spot * (1 + bundle["b3_pct"] / 100.0), 2),
-            round(spot * (1 + bundle["b2_pct"] / 100.0), 2),
-            round(spot * (1 + bundle["b1_pct"] / 100.0), 2),
+            round(spot * (1 + b3_p / 100.0), 2),
+            round(spot * (1 + b2_p / 100.0), 2),
+            round(spot * (1 + b1_p / 100.0), 2),
             spot,
             mt["hi52"],
         ],
@@ -591,31 +618,31 @@ if not isinstance(bundle, dict):
         chart_key=f"p2_f12_{sym}",
     )
 
-    # 13. 波动率因子
     daily_vol_pct = (ann_vol / np.sqrt(252.0)) * 100.0
     weekly_vol_pct = (ann_vol / np.sqrt(52.0)) * 100.0
+    trail_p = float(bundle.get("trail_pct", 8.0))
     f13 = go.Figure(go.Bar(
         x=["日均波动(%)", "周均波动(%)", "年化波动(%)", "建议移动止损(%)"],
-        y=[round(daily_vol_pct, 2), round(weekly_vol_pct, 2), round(ann_vol * 100.0, 1), bundle["trail_pct"]],
+        y=[round(daily_vol_pct, 2), round(weekly_vol_pct, 2), round(ann_vol * 100.0, 1), trail_p],
         marker_color=["#38bdf8", "#818cf8", "#f97316", "#4ade80"],
-        text=[f"{daily_vol_pct:.2f}%", f"{weekly_vol_pct:.2f}%", f"{ann_vol*100:.1f}%", f"{bundle['trail_pct']:.1f}%"],
+        text=[f"{daily_vol_pct:.2f}%", f"{weekly_vol_pct:.2f}%", f"{ann_vol*100:.1f}%", f"{trail_p:.1f}%"],
         textposition="outside",
     ))
     _render_single_factor_card(
-        13, f"波动率因子（{bundle['vol_tier']} · 动态止损参数）", scores["f13_vol"], sym, stock_name, spot, prev, f13,
-        f"年化波动率 {ann_vol*100:.1f}%（{bundle['vol_tier']}），建议剩余底仓 Trailing Stop 设为 {bundle['trail_pct']:.1f}%。",
+        13, f"波动率因子（{bundle.get('vol_tier', '常规波动')} · 动态止损参数）", scores["f13_vol"], sym, stock_name, spot, prev, f13,
+        f"年化波动率 {ann_vol*100:.1f}%（{bundle.get('vol_tier', '常规波动')}），建议剩余底仓 Trailing Stop 设为 {trail_p:.1f}%。",
         chart_key=f"p2_f13_{sym}",
     )
 
-    # 14. 重大事件与催化剂因子
+    comp_score = float(bundle.get("composite_score", 58.0))
     f14 = go.Figure(go.Indicator(
         mode="number+delta",
-        value=bundle["composite_score"],
+        value=comp_score,
         delta={"reference": 60.0},
         title={"text": f"{sym} 14因子综合共振分"},
     ))
     _render_single_factor_card(
         14, "重大事件与多因子综合共振因子", scores["f14_ev"], sym, stock_name, spot, prev, f14,
-        f"综合所有14项因子后给出：{bundle['window_status']}（建议严格按三档分批挂单执行）。",
+        f"综合所有14项因子后给出：{bundle.get('window_status', '观察窗口')}（建议严格按三档分批挂单执行）。",
         chart_key=f"p2_f14_{sym}",
     )
