@@ -1535,7 +1535,6 @@ def render_stock_analysis_page(
 ) -> None:
     """第 2 页面预留接口：STOCK ANALYTIC + 14 FACTOR RADAR 因素。"""
     st.markdown(f'<div class="cq-section-title">Stock Analysis — {symbol}</div>', unsafe_allow_html=True)
-    st.info("预留页面接口已就绪（含 14-Factor Radar 接入点），完成 Market Watch 后下一步接入。")
     if factor_radar_hook is not None:
         st.json(factor_radar_hook(symbol))
 
