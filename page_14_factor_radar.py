@@ -747,8 +747,6 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
                 "rsi_score": round(max(20.0, min(90.0, 100.0 - abs(rsi14 - 55.0) * 1.1)), 1),
                 "ma_score": round(max(20.0, min(90.0, 55.0 + trend_bias)), 1),
                 "range52_score": round(max(20.0, min(90.0, ((spot - lo52) / max(hi52 - lo52, 1e-6)) * 100.0)), 1),
-            },
-        }
                 "f1_fund": 55.0, "f2_macro": 55.0, "f3_val": 55.0, "f4_chip": 55.0,
                 "f5_tech": 55.0, "f6_wuxing": 55.0, "f7_season": 55.0, "f8_opt": 55.0,
                 "f9_news": 55.0, "f10_er": 55.0, "f11_peer": 55.0, "f12_lvl": 55.0,
