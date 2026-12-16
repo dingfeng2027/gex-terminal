@@ -111,12 +111,6 @@ def _p3_inject_fallback_css() -> None:
             padding: 10px 12px;
             margin-bottom: 8px;
         }
-        .sa-order-card {
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            border-radius: 8px;
-            padding: 10px 12px;
-            text-align: center;
-        }
         .sa-green-banner {
             background: #052e16;
             border: 1px solid #16a34a;
@@ -277,7 +271,7 @@ def _p3_fetch_price_series(symbol: str, timeframe: str, spot_price: float, use_l
         "1年": ("1y", "1d"),
         "全部": ("2y", "1wk"),
     }
-    period, interval = tf_map.get(timeframe, ("1y", "1d"))
+    period, interval = tf_map.get(timeframe, ("6mo", "1d"))
     if use_live and HAS_YF:
         try:
             df = yf.Ticker(sym).history(period=period, interval=interval)
@@ -342,7 +336,6 @@ def _p3_calc_hist_vol_tiers(symbol: str, spot_price: float, use_live: bool, nonc
             pass
 
     if closes is not None and len(closes) >= 20 and lows is not None:
-        # 统计过去 1 年 3日/5日/10日滚动高点到低点的实际回撤分布，自适应不同股性波动率
         s_close = pd.Series(closes)
         s_low = pd.Series(lows)
         dd_3d = ((s_close.rolling(3).max() - s_low) / s_close.rolling(3).max()).dropna()
@@ -359,7 +352,6 @@ def _p3_calc_hist_vol_tiers(symbol: str, spot_price: float, use_live: bool, nonc
         raw_d2 = 0.064 * vol_scale
         raw_d3 = 0.105 * vol_scale
 
-    # 合理区间夹逼并保证三档严格递进拉开间距
     d1 = round(float(np.clip(raw_d1, 0.025, 0.055)), 4)
     d2 = round(float(np.clip(max(raw_d2, d1 + 0.025), 0.055, 0.105)), 4)
     d3 = round(float(np.clip(max(raw_d3, d2 + 0.032), 0.095, 0.160)), 4)
@@ -372,7 +364,6 @@ def _p3_calc_hist_vol_tiers(symbol: str, spot_price: float, use_live: bool, nonc
     ]
     for idx_t, name_t, desc_t, drop_r, alloc_pct, accent_col in specs:
         buy_px = round(spot_price * (1.0 - drop_r), 2)
-        # 严格独立配对：止盈单挂在该档自身买入价的 +drop_r
         tp_px = round(buy_px * (1.0 + drop_r), 2)
         tiers.append({
             "tier": idx_t,
@@ -633,25 +624,13 @@ def _p3_render_matrix_line_chart(columns_spec: list[dict[str, Any]], spot: float
 def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | None = None) -> None:
     """第 3 页独立渲染函数（放于 3. Options Intelligence，7大模块按顺序整合）。"""
     _p3_inject_fallback_css()
-    st.session_state.setdefault("p3_timeframe", "1年")
+    st.session_state.setdefault("p3_timeframe", "6个月")
     st.session_state.setdefault("p3_energy_weeks", 26)
 
     tickers: list[str] = list(st.session_state.get("tickers") or ["NVDA", "GOOGL", "AAPL"])
     use_live = bool(st.session_state.get("live_api_enabled", True))
     nonce = int(st.session_state.get("refresh_nonce", 0))
     birthdays: dict[str, str] = dict(st.session_state.get("ticker_birthdays") or {})
-
-    q_row = quote_row or {}
-    spot = float(q_row.get("today") or 132.82)
-    prev = float(q_row.get("prev") or spot)
-    chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
-    hi52 = float(q_row.get("hi52") or round(spot * 1.35, 2))
-    lo52 = float(q_row.get("lo52") or round(spot * 0.72, 2))
-    rsi14 = float(q_row.get("rsi") or 42.0)
-    pe_val = q_row.get("pe")
-    eps_val = q_row.get("eps")
-    mkt_cap_str = str(q_row.get("mkt_cap") or "—")
-    earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
 
     c_sel, c_bday, c_info = st.columns([1.4, 1.8, 3.8], gap="small")
     with c_sel:
@@ -666,6 +645,31 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         if chosen_sym != symbol:
             st.session_state.selected_ticker = chosen_sym
             st.rerun()
+
+    q_row = quote_row or {}
+    raw_spot = q_row.get("today")
+    spot_seed = float(raw_spot) if raw_spot and float(raw_spot) > 0 else 132.82
+
+    # 先拉取当前选定周期的价格序列，确保当外部 quote_row 无有效现价时，用真实最新收盘价对齐折线终点
+    tf_options = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
+    cur_tf = str(st.session_state.get("p3_timeframe") or "6个月")
+    hist_df, hist_is_live = _p3_fetch_price_series(chosen_sym, cur_tf, spot_seed, use_live=use_live, nonce=nonce)
+
+    if (raw_spot is None or float(raw_spot) <= 0) and hist_is_live and not hist_df.empty:
+        spot = round(float(hist_df["close"].iloc[-1]), 2)
+        prev = round(float(hist_df["close"].iloc[-2]), 2) if len(hist_df) >= 2 else spot
+    else:
+        spot = spot_seed
+        prev = float(q_row.get("prev") or (hist_df["close"].iloc[-2] if len(hist_df) >= 2 else spot))
+
+    chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
+    hi52 = float(q_row.get("hi52") or (round(float(hist_df["close"].max()), 2) if not hist_df.empty else round(spot * 1.35, 2)))
+    lo52 = float(q_row.get("lo52") or (round(float(hist_df["close"].min()), 2) if not hist_df.empty else round(spot * 0.72, 2)))
+    rsi14 = float(q_row.get("rsi") or 42.0)
+    pe_val = q_row.get("pe")
+    eps_val = q_row.get("eps")
+    mkt_cap_str = str(q_row.get("mkt_cap") or "—")
+    earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
 
     opt = _p3_fetch_options_detail(chosen_sym, spot, use_live=use_live, nonce=nonce)
     cw = float(opt.get("call_wall") or round(spot * 1.095, 2))
@@ -689,19 +693,22 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             st.rerun()
 
     with c_info:
-        src_badge = (
+        px_badge = (
+            "<span style='background:#0c4a6e; color:#7dd3fc; padding:2px 8px; border-radius:4px; font-size:13px; margin-right:6px;'>● YF实盘股价</span>"
+            if hist_is_live
+            else "<span style='background:#334155; color:#cbd5e1; padding:2px 8px; border-radius:4px; font-size:13px; margin-right:6px;'>● 模拟股价</span>"
+        )
+        opt_badge = (
             "<span style='background:#14532d; color:#86efac; padding:2px 8px; border-radius:4px; font-size:13px;'>● YF多期实盘期权链</span>"
             if opt_is_live
-            else "<span style='background:#78350f; color:#fde68a; padding:2px 8px; border-radius:4px; font-size:13px;'>● 模型推演兜底</span>"
+            else "<span style='background:#78350f; color:#fde68a; padding:2px 8px; border-radius:4px; font-size:13px;'>● 期权推演兜底</span>"
         )
         st.markdown(
-            f"<div style='padding-top:6px; color:#93c5fd;'>⚡ <b>Options Intelligence（第3页）</b> · 当前标的：<b>{chosen_sym}</b> · {src_badge}</div>",
+            f"<div style='padding-top:6px; color:#93c5fd;'>⚡ <b>Options Intelligence（第3页）</b> · 当前标的：<b>{chosen_sym}</b> · {px_badge}{opt_badge}</div>",
             unsafe_allow_html=True,
         )
 
-    # [1/7] 时间周期切换 + 主图 + 6张核心指标卡
-    tf_options = ["1日", "1星期", "1个月", "3个月", "6个月", "1年", "全部"]
-    cur_tf = str(st.session_state.get("p3_timeframe") or "1年")
+    # ==================== [1/7] 顶部位置（原图2调至第1位）：Trading 212 走势主图 + 右侧历史波动分档买卖卡片 + 6指标卡 ====================
     tf_cols = st.columns(len(tf_options), gap="small")
     for idx_t, tf_label in enumerate(tf_options):
         lbl = f"● {tf_label}" if cur_tf == tf_label else tf_label
@@ -709,79 +716,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             st.session_state.p3_timeframe = tf_label
             st.rerun()
 
-    hist_df, _ = _p3_fetch_price_series(chosen_sym, cur_tf, spot, use_live=use_live, nonce=nonce)
-    if HAS_PLOTLY:
-        wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
-        fig1 = go.Figure()
-        fig1.add_trace(
-            go.Scatter(
-                x=hist_df["dt"],
-                y=hist_df["close"],
-                mode="lines",
-                name=chosen_sym,
-                line=dict(color="#1d70b8", width=2.4),
-            )
-        )
-        fig1.add_hline(
-            y=cw,
-            line_dash="dash",
-            line_color="#16a34a",
-            line_width=2,
-            annotation_text=f"● CALL Wall ({wall_tag}): ${cw:.2f}",
-            annotation_position="bottom right",
-            annotation_font=dict(color="#15803d", size=14),
-        )
-        fig1.add_hline(
-            y=pw,
-            line_dash="dash",
-            line_color="#dc2626",
-            line_width=2,
-            annotation_text=f"● PUT Wall ({wall_tag}): ${pw:.2f}",
-            annotation_position="bottom right",
-            annotation_font=dict(color="#b91c1c", size=14),
-        )
-        fig1.add_hline(
-            y=spot,
-            line_dash="dot",
-            line_color="#334155",
-            line_width=1.5,
-            annotation_text=f" ${spot:.2f} ",
-            annotation_position="right",
-            annotation_font=dict(color="#ffffff", size=14),
-            annotation_bgcolor="#334155",
-        )
-        fig1.update_layout(
-            height=410,
-            margin=dict(l=20, r=70, t=24, b=36),
-            paper_bgcolor="#ffffff",
-            plot_bgcolor="#ffffff",
-            font=dict(color="#334155", size=14),
-            showlegend=False,
-            xaxis=dict(showgrid=False),
-            yaxis=dict(side="right", showgrid=True, gridcolor="#f1f5f9"),
-        )
-        st.plotly_chart(fig1, use_container_width=True, key=f"p3_main_chart_{chosen_sym}_{cur_tf}")
-
-    k1, k2, k3, k4, k5, k6 = st.columns(6, gap="small")
-    chg_color = "#4ade80" if chg_pct >= 0 else "#f87171"
-    pe_disp = f"{float(pe_val):.1f}" if pe_val is not None else "—"
-    eps_disp = f"{float(eps_val):.1f}" if eps_val is not None else "—"
-    for box, title_k, val_k, sub_k in [
-        (k1, "Current Price", f"{spot:.2f}", f"<div style='color:{chg_color}; font-weight:800;'>({chg_pct:+.2f}%)</div>"),
-        (k2, "52W High", f"{hi52:.2f}", ""),
-        (k3, "52W Low", f"{lo52:.2f}", ""),
-        (k4, "Market Cap", mkt_cap_str, ""),
-        (k5, "P/E / EPS", f"{pe_disp} / {eps_disp}", ""),
-        (k6, "RSI (14)", f"{rsi14:.1f}", ""),
-    ]:
-        with box:
-            st.markdown(
-                f"<div class='sa-kpi-card'><div class='sa-kpi-label'>{title_k}</div>"
-                f"<div class='sa-kpi-val'>{val_k}</div>{sub_k}</div>",
-                unsafe_allow_html=True,
-            )
-
-    # [2/7] 图2：Trading 212 风格历史折线 + 右侧动态历史波动分档卡片（含 25%/25%/30% 仓位 + 独立同比例止盈 + -20% 标价）
     today_dt = datetime.now().date()
     anchor_dt = today_dt + timedelta(days=2)
     earn_dt = _p3_parse_date(earn_date_str) or (today_dt + timedelta(days=70))
@@ -790,48 +724,75 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     tiers = vol_model["tiers"]
     t1, t2, t3 = tiers[0], tiers[1], tiers[2]
     stop20_px = float(vol_model["stop20_px"])
-    vol_src_txt = "基于近1年真实历史波动统计" if vol_model["is_live_vol"] else "基于个股波动模型统计"
+    vol_src_txt = "基于近1年YF真实日线波动统计" if vol_model["is_live_vol"] else "基于个股波动模型统计"
 
     st.markdown(
         f"<div class='sa-sub-header'><div style='font-weight:800; color:#f8fafc;'>"
-        f"🧭 {chosen_sym} 历史波动分档买卖与独立止盈参考（Trading 212 视图 · {vol_src_txt}）"
+        f"🧭 {chosen_sym} Trading 212 走势与历史波动分档买卖（{cur_tf} · {vol_src_txt}）"
         f"<span style='color:#93c5fd; font-weight:600;'> · 锚点 {anchor_dt.strftime('%d/%m')} · CW ${cw:.2f} / PW ${pw:.2f}</span></div></div>",
         unsafe_allow_html=True,
     )
 
-    # 获取用于图2的干净历史序列（默认使用 6 个月日线，呈现 Trading 212 锐利折线效果）
-    t212_df, _ = _p3_fetch_price_series(chosen_sym, "6个月", spot, use_live=use_live, nonce=nonce)
     col_t212, col_tiers = st.columns([2.25, 1.35], gap="medium")
-
     with col_t212:
-        if HAS_PLOTLY:
-            x_dates_str = [d.strftime("%m/%d") for d in t212_df["dt"]]
-            y_closes = t212_df["close"].tolist()
+        if HAS_PLOTLY and not hist_df.empty:
+            dt_fmt = "%m/%d %H:%M" if cur_tf in ("1日", "1星期") else "%m/%d"
+            x_dates_str = [d.strftime(dt_fmt) for d in hist_df["dt"]]
+            y_closes = [round(float(v), 2) for v in hist_df["close"].tolist()]
+            # 强制末点对齐当前校准后的 spot，保证箭头标示与右侧卡片完全一致
+            y_closes[-1] = spot
 
-            fig2 = go.Figure()
-            # Trading 212 风格锐利连续白色折线
-            fig2.add_trace(
+            fig_t212 = go.Figure()
+            fig_t212.add_trace(
                 go.Scatter(
                     x=x_dates_str,
                     y=y_closes,
                     mode="lines",
-                    name=f"{chosen_sym} 走势",
-                    line=dict(color="#ffffff", width=2.2),
+                    name=f"{chosen_sym} 股价走势",
+                    line=dict(color="#ffffff", width=2.3),
                     hovertemplate="%{x}<br>$%{y:.2f}<extra></extra>",
                 )
             )
 
-            # 叠加 1/2/3 档买入价、各自独立止盈价（仅展示第1档止盈避免线条过密）与 -20% 止损线
+            # 在折线最后一个点添加醒目高亮圆点与带向左箭头的现价标示
+            last_x = x_dates_str[-1]
+            fig_t212.add_trace(
+                go.Scatter(
+                    x=[last_x],
+                    y=[spot],
+                    mode="markers",
+                    marker=dict(size=9, color="#38bdf8", line=dict(color="#ffffff", width=2)),
+                    hoverinfo="skip",
+                )
+            )
+            fig_t212.add_annotation(
+                x=last_x,
+                y=spot,
+                text=f"<b>◀ ${spot:.2f}</b>",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1.1,
+                arrowwidth=1.8,
+                arrowcolor="#38bdf8",
+                ax=48,
+                ay=0,
+                bgcolor="#0284c7",
+                bordercolor="#7dd3fc",
+                borderwidth=1,
+                borderpad=4,
+                font=dict(color="#ffffff", size=13),
+            )
+
+            # 叠加分档买入线、1档止盈线与 -20% 止损线
             h_levels = [
                 (t1["tp_px"], f"1档止盈 +{t1['tp_pct']:.2f}% (${t1['tp_px']:.2f})", "#4ade80", "dot"),
-                (spot, f"现价 ${spot:.2f}", "#94a3b8", "dot"),
                 (t1["buy_px"], f"第1档(25%) -{t1['drop_pct']:.2f}% (${t1['buy_px']:.2f})", "#38bdf8", "dash"),
                 (t2["buy_px"], f"第2档(25%) -{t2['drop_pct']:.2f}% (${t2['buy_px']:.2f})", "#f59e0b", "dash"),
                 (t3["buy_px"], f"第3档(30%) -{t3['drop_pct']:.2f}% (${t3['buy_px']:.2f})", "#f87171", "dash"),
                 (stop20_px, f"硬止损 -20.00% (${stop20_px:.2f})", "#dc2626", "dot"),
             ]
             for lv_px, lv_txt, lv_col, lv_dash in h_levels:
-                fig2.add_hline(
+                fig_t212.add_hline(
                     y=lv_px,
                     line_dash=lv_dash,
                     line_color=lv_col,
@@ -845,9 +806,9 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             y_min, y_max = min(all_y_vals) * 0.97, max(all_y_vals) * 1.03
             tick_step = max(1, len(x_dates_str) // 7)
 
-            fig2.update_layout(
+            fig_t212.update_layout(
                 height=485,
-                margin=dict(l=16, r=58, t=18, b=34),
+                margin=dict(l=16, r=82, t=18, b=34),
                 paper_bgcolor="#0b1220",
                 plot_bgcolor="#0b1220",
                 font=dict(color="#cbd5e1", size=12),
@@ -867,14 +828,14 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
                     tickfont=dict(color="#94a3b8", size=12),
                 ),
             )
-            st.plotly_chart(fig2, use_container_width=True, key=f"p3_t212_vol_chart_{chosen_sym}")
+            st.plotly_chart(fig_t212, use_container_width=True, key=f"p3_t212_main_{chosen_sym}_{cur_tf}")
 
     with col_tiers:
         cards_html = [
             f"<div class='sa-vol-panel'>"
             f"<div style='display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;'>"
             f"<span style='color:#38bdf8; font-weight:900; font-size:15px;'>📊 {chosen_sym} 波动分档挂单</span>"
-            f"<span style='color:#94a3b8; font-size:12px;'>现价 ${spot:.2f}</span>"
+            f"<span style='color:#ffffff; background:#0284c7; padding:2px 8px; border-radius:4px; font-weight:800; font-size:12px;'>现价 ${spot:.2f}</span>"
             f"</div>"
         ]
 
@@ -896,7 +857,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
                 f"</div>"
             )
 
-        # 最下方固定补齐 -20% 硬止损标价卡片
         cards_html.append(
             f"<div class='sa-vol-card' style='border-left:4px solid #dc2626; background:#230b0b; margin-bottom:4px;'>"
             f"<div style='display:flex; justify-content:space-between; align-items:center;'>"
@@ -927,7 +887,84 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         unsafe_allow_html=True,
     )
 
-    # [3/7] 8. 监控期权走势（6个月自然月时间轴）
+    k1, k2, k3, k4, k5, k6 = st.columns(6, gap="small")
+    chg_color = "#4ade80" if chg_pct >= 0 else "#f87171"
+    pe_disp = f"{float(pe_val):.1f}" if pe_val is not None else "—"
+    eps_disp = f"{float(eps_val):.1f}" if eps_val is not None else "—"
+    for box, title_k, val_k, sub_k in [
+        (k1, "Current Price", f"{spot:.2f}", f"<div style='color:{chg_color}; font-weight:800;'>({chg_pct:+.2f}%)</div>"),
+        (k2, "52W High", f"{hi52:.2f}", ""),
+        (k3, "52W Low", f"{lo52:.2f}", ""),
+        (k4, "Market Cap", mkt_cap_str, ""),
+        (k5, "P/E / EPS", f"{pe_disp} / {eps_disp}", ""),
+        (k6, "RSI (14)", f"{rsi14:.1f}", ""),
+    ]:
+        with box:
+            st.markdown(
+                f"<div class='sa-kpi-card'><div class='sa-kpi-label'>{title_k}</div>"
+                f"<div class='sa-kpi-val'>{val_k}</div>{sub_k}</div>",
+                unsafe_allow_html=True,
+            )
+
+    # ==================== [2/7] 下方第2位置（原图1调至第2位）：期权墙区间参考走势图 ====================
+    st.markdown(
+        f"<div class='sa-sub-header'><div style='font-weight:800; color:#f8fafc;'>"
+        f"🧱 {chosen_sym} 期权墙支撑与阻力区间结构（CALL Wall ${cw:.2f} / PUT Wall ${pw:.2f}）</div></div>",
+        unsafe_allow_html=True,
+    )
+    if HAS_PLOTLY and not hist_df.empty:
+        wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
+        fig_wall = go.Figure()
+        fig_wall.add_trace(
+            go.Scatter(
+                x=hist_df["dt"],
+                y=hist_df["close"],
+                mode="lines",
+                name=chosen_sym,
+                line=dict(color="#1d70b8", width=2.4),
+            )
+        )
+        fig_wall.add_hline(
+            y=cw,
+            line_dash="dash",
+            line_color="#16a34a",
+            line_width=2,
+            annotation_text=f"● CALL Wall ({wall_tag}): ${cw:.2f}",
+            annotation_position="bottom right",
+            annotation_font=dict(color="#15803d", size=14),
+        )
+        fig_wall.add_hline(
+            y=pw,
+            line_dash="dash",
+            line_color="#dc2626",
+            line_width=2,
+            annotation_text=f"● PUT Wall ({wall_tag}): ${pw:.2f}",
+            annotation_position="bottom right",
+            annotation_font=dict(color="#b91c1c", size=14),
+        )
+        fig_wall.add_hline(
+            y=spot,
+            line_dash="dot",
+            line_color="#334155",
+            line_width=1.5,
+            annotation_text=f" ◀ ${spot:.2f} ",
+            annotation_position="right",
+            annotation_font=dict(color="#ffffff", size=14),
+            annotation_bgcolor="#334155",
+        )
+        fig_wall.update_layout(
+            height=360,
+            margin=dict(l=20, r=80, t=24, b=36),
+            paper_bgcolor="#ffffff",
+            plot_bgcolor="#ffffff",
+            font=dict(color="#334155", size=14),
+            showlegend=False,
+            xaxis=dict(showgrid=False),
+            yaxis=dict(side="right", showgrid=True, gridcolor="#f1f5f9"),
+        )
+        st.plotly_chart(fig_wall, use_container_width=True, key=f"p3_wall_chart_{chosen_sym}_{cur_tf}")
+
+    # ==================== [3/7] 8. 监控期权走势（6个月自然月时间轴） ====================
     factor_score = round(float(np.clip(100.0 - rsi14 * 0.65, 25.0, 92.0)), 1)
     st.markdown(
         f"<div class='sa-sub-header'><div style='font-size:22px; font-weight:800; color:#38bdf8;'>8. 监控期权走势（6个月时间轴）— {chosen_sym}</div>"
@@ -1002,7 +1039,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         unsafe_allow_html=True,
     )
 
-    # [4/7] 动态滚动态势能量程序（6个月 26周）
+    # ==================== [4/7] 动态滚动态势能量程序（6个月 26周） ====================
     gz_prof = _p3_calc_ganzhi(chosen_sym, custom_bday=birthdays.get(chosen_sym, ""))
     n_weeks = int(st.session_state.get("p3_energy_weeks") or 26)
     seed_e = sum(ord(ch) for ch in f"p3_{chosen_sym}_{gz_prof['day_pillar']}")
@@ -1105,7 +1142,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         )
         st.plotly_chart(fig4, use_container_width=True, key=f"p3_energy_26w_{chosen_sym}_{n_weeks}")
 
-    # [5/7] 12个月周期与假期季节性走势（自然月推进）
+    # ==================== [5/7] 12个月周期与假期季节性走势 ====================
     seasonal_notes = {
         1: ("新年资金回流", "机构建仓筑底"),
         2: ("财报季尾声", "资金获利抛售"),
@@ -1168,7 +1205,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         )
         st.plotly_chart(fig5, use_container_width=True, key=f"p3_12m_cycle_{chosen_sym}")
 
-    # [6/7] 3日+今+4期多空墙矩阵 + [7/7] 远期期权到期日矩阵
+    # ==================== [6/7] 3日+今+4期多空墙矩阵 + [7/7] 远期期权到期日矩阵 ====================
     top3_c = opt.get("top3_calls") or [(cw, 17284)]
     top3_p = opt.get("top3_puts") or [(pw, 7555)]
     cw_top3_str = " / ".join(f"${k:g}" for k, _ in top3_c[:3])
