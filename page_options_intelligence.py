@@ -1512,12 +1512,34 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     cur_tf = str(st.session_state.get("p3_timeframe") or "6个月")
     hist_df, hist_is_live = _p3_fetch_price_series(chosen_sym, cur_tf, spot_seed, use_live=use_live, nonce=nonce)
 
-    if (raw_spot is None or float(raw_spot) <= 0) and hist_is_live and not hist_df.empty:
+    live_spot, live_prev, spot_src_tag = _p3_fetch_latest_spot(chosen_sym, use_live=use_live, nonce=nonce)
+
+    if live_spot is not None and live_spot > 0:
+        spot = live_spot
+        prev = float(
+            live_prev
+            or q_row.get("prev")
+            or (hist_df["close"].iloc[-2] if len(hist_df) >= 2 else spot)
+        )
+    elif (raw_spot is None or float(raw_spot) <= 0) and hist_is_live and not hist_df.empty:
         spot = round(float(hist_df["close"].iloc[-1]), 2)
         prev = round(float(hist_df["close"].iloc[-2]), 2) if len(hist_df) >= 2 else spot
+        spot_src_tag = "YF历史收盘"
     else:
         spot = spot_seed
         prev = float(q_row.get("prev") or (hist_df["close"].iloc[-2] if len(hist_df) >= 2 else spot))
+        spot_src_tag = "主页面/兜底价"
+
+    chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
+    raw_hi52 = float(q_row.get("hi52") or (round(float(hist_df["close"].max()), 2) if not hist_df.empty else round(spot * 1.35, 2)))
+    raw_lo52 = float(q_row.get("lo52") or (round(float(hist_df["close"].min()), 2) if not hist_df.empty else round(spot * 0.72, 2)))
+    hi52 = round(max(raw_hi52, spot), 2)
+    lo52 = round(min(raw_lo52, spot), 2)
+    rsi14 = float(q_row.get("rsi") or 42.0)
+    pe_val = q_row.get("pe")
+    eps_val = q_row.get("eps")
+    mkt_cap_str = str(q_row.get("mkt_cap") or "—")
+    earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
 
     chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
     hi52 = float(q_row.get("hi52") or (round(float(hist_df["close"].max()), 2) if not hist_df.empty else round(spot * 1.35, 2)))
