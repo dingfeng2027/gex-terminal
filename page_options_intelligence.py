@@ -1566,7 +1566,11 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     else:
         today_hi_val = None
         today_lo_val = None
-
+    if today_hi_val is not None:
+        today_hi_val = round(max(today_hi_val, spot), 2)
+    if today_lo_val is not None:
+        today_lo_val = round(min(today_lo_val, spot), 2)
+    
     opt = _p3_fetch_options_detail(chosen_sym, spot, use_live=use_live, nonce=nonce)
     cw = float(opt.get("call_wall") or round(spot * 1.095, 2))
     pw = float(opt.get("put_wall") or round(spot * 0.96, 2))
