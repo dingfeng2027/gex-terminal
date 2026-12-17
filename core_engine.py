@@ -27,9 +27,9 @@ except Exception:
 APP_TITLE = "CAPITAL QUANT v2"
 REFRESH_INTERVAL_SEC = 600  # 每 10 分钟自动更新一次
 CACHE_TTL_SEC = 600         # 行情与期权缓存 TTL 统一 10 分钟
-CRASH_ALERT_THRESHOLD_PCT = -3.0
+DEFAULT_CRASH_THRESHOLD_PCT = -3.5
+DEFAULT_RSI_OVERBOUGHT = 70.0
 
-# 优先读取环境变量或 Streamlit Secrets 中的 CQ_APP_PASSWORD；未设置时使用默认值
 DEFAULT_LOGIN_PASSWORD = os.environ.get("CQ_APP_PASSWORD", "cq2026")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else "."
@@ -48,7 +48,6 @@ DEFAULT_TICKERS: list[str] = [
     "TSLA",
 ]
 
-# 常见标的内置成立基准日期（仅在用户未手动填写“出生/成立日”时作为参考底盘）
 KNOWN_FOUNDING_DATES: dict[str, str] = {
     "AAPL": "1976-04-01",
     "MSFT": "1975-04-04",
@@ -231,7 +230,6 @@ def _parse_date_yyyy_mm_dd(val: str) -> date | None:
 
 
 def calc_zodiac_wuxing(symbol: str, custom_bday: str = "") -> str:
-    """根据用户输入的出生/成立日（或内置基准日）计算生肖与五行，格式如：龙·土。"""
     sym = str(symbol or "").upper().strip()
     dt = _parse_date_yyyy_mm_dd(custom_bday)
     if dt is None and sym in KNOWN_FOUNDING_DATES:
@@ -239,7 +237,6 @@ def calc_zodiac_wuxing(symbol: str, custom_bday: str = "") -> str:
     if dt is None:
         return "—"
 
-    # 简化立春分界（2月4日前归入上一干支年）
     solar_year = dt.year - 1 if (dt.month, dt.day) < (2, 4) else dt.year
     zodiac = _ZODIAC_LIST[(solar_year - 1900) % 12]
     wuxing = _ZODIAC_WUXING.get(zodiac, "—")
@@ -407,10 +404,8 @@ def init_state() -> None:
     st.session_state.setdefault("refresh_nonce", 0)
     st.session_state.setdefault("ticker_birthdays", dict(disk.get("birthdays") or {}))
     st.session_state.setdefault("ticker_notes", dict(disk.get("notes") or {}))
-    st.session_state.setdefault("dismissed_crash_alert_key", "")
-    st.session_state.setdefault("alert_warn_pct", 3.0)
-    st.session_state.setdefault("alert_strong_pct", 5.0)
-    st.session_state.setdefault("triggered_move_alerts_v2", set())
+    st.session_state.setdefault("crash_threshold_pct", DEFAULT_CRASH_THRESHOLD_PCT)
+    st.session_state.setdefault("rsi_overbought_pct", DEFAULT_RSI_OVERBOUGHT)
     st.session_state.setdefault("last_snapshot_sig", "")
     st.session_state.setdefault("last_snapshot_path", "")
     _sync_watchlist_to_url(st.session_state.tickers)
@@ -424,7 +419,6 @@ def save_daily_gex_oi_snapshot(
     zodiac_map: dict[str, str],
     force: bool = False,
 ) -> tuple[bool, str]:
-    """将双轨行情、期权链与生肖五行快照按日写入 gex-oi-snapshots 目录。"""
     if not rows:
         return False, "无快照数据可写入"
 
@@ -526,7 +520,6 @@ def _parse_float(val: Any) -> float | None:
 
 
 def _fetch_nasdaq_quote(symbol: str) -> dict[str, Any] | None:
-    """轨道 1：NASDAQ 官方行情接口（适用于美股/美股 ETF）。"""
     sym = str(symbol or "").upper().strip()
     if not sym or "." in sym or "-" in sym:
         return None
@@ -613,7 +606,6 @@ def _fallback_row(symbol: str) -> dict[str, Any]:
 
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, Any]:
-    """双轨行情：NASDAQ（NQ）+ Yahoo Finance（YH）互补，10分钟缓存。"""
     _ = nonce
     sym = str(symbol or "NVDA").upper().strip()
     fb = _fallback_row(sym)
@@ -709,7 +701,6 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
 
 
 def _fetch_yahoo_options_direct_api(symbol: str, spot_price: float) -> dict[str, Any] | None:
-    """备用轨道：直连 Yahoo Finance v7/v6 期权接口获取到期日与 OI。"""
     sym = str(symbol or "").upper().strip()
     if not sym or "." in sym:
         return None
@@ -785,7 +776,6 @@ def _fetch_yahoo_options_direct_api(symbol: str, spot_price: float) -> dict[str,
 
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, nonce: int) -> dict[str, Any]:
-    """期权轨道：yfinance 主轨 + Yahoo v7 直连备轨（10分钟缓存）。"""
     _ = nonce
     sym = str(symbol or "NVDA").upper().strip()
     if use_live and spot_price > 0:
@@ -904,7 +894,6 @@ def _try_mymemory_translate(text: str) -> str | None:
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def translate_en_to_zh(text: str) -> str:
-    """多节点免费翻译（Google gtx -> Google clients5 -> MyMemory），确保新闻稳定转为简体中文。"""
     clean_text = str(text or "").strip()
     if not clean_text:
         return ""
@@ -1049,20 +1038,35 @@ def inject_terminal_styles() -> None:
             color: #38bdf8;
             font-weight: 600;
         }
-        .cq-crash-banner {
-            background: linear-gradient(90deg, #450a0a 0%, #7f1d1d 100%);
-            border: 2px solid #ef4444;
+        .cq-breaking-box {
+            background-color: #260d14;
+            border: 1.5px solid #9f1239;
             border-radius: 8px;
             padding: 14px 18px;
-            margin-bottom: 12px;
-            color: #fef2f2;
-            font-size: 18.2px !important;
+            margin: 10px 0 12px 0;
+            color: #f8fafc;
+            font-size: 17.5px !important;
         }
-        .cq-crash-title {
-            font-size: 20.8px !important;
+        .cq-breaking-title {
+            font-size: 19.5px !important;
             font-weight: 800;
-            color: #fca5a5;
-            margin-bottom: 6px;
+            color: #fbbf24;
+            margin-bottom: 8px;
+        }
+        .cq-breaking-item {
+            padding: 4px 0;
+            line-height: 1.45;
+            color: #f1f5f9;
+        }
+        .cq-breaking-sym {
+            display: inline-block;
+            background-color: #1e293b;
+            color: #e2e8f0;
+            font-weight: 700;
+            padding: 1px 7px;
+            border-radius: 4px;
+            margin-right: 6px;
+            font-family: monospace;
         }
         .cq-snap-bar {
             background-color: #07193b;
@@ -1197,7 +1201,8 @@ def inject_terminal_styles() -> None:
             background-color: #13387a;
             border-color: #3b82f6;
         }
-        div[data-testid="stTextInput"] input {
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stNumberInput"] input {
             font-size: 18.2px !important;
             min-height: 46px;
         }
@@ -1217,58 +1222,86 @@ def inject_terminal_styles() -> None:
     )
 
 
-# ==================== 预警弹窗与个股详情/期权/新闻组件 ====================
+# ==================== 图2同款：突发事件监控跳出栏 + 阈值设置 ====================
 
-@st.dialog("🚨 暴跌预警（今日跌幅达到或超过 3%）")
-def _crash_alert_dialog(crash_items: list[dict[str, Any]], alert_sig: str) -> None:
-    st.error(f"检测到 {len(crash_items)} 支个股今日跌幅达到或超过 {abs(CRASH_ALERT_THRESHOLD_PCT):.0f}%：")
-    for item in crash_items:
-        st.markdown(
-            f"- **{item['symbol']}**（{item['name']}）：今日 **`{item['pct_chg']:+.2f}%`**"
-            f"（现价 `{item['today']:.2f}` / 昨收 `{item['prev']:.2f}`）"
+def _render_threshold_and_breaking_bar(
+    tickers: list[str],
+    rows: list[dict[str, Any]],
+    use_live: bool,
+    nonce: int,
+) -> tuple[float, float]:
+    col_t1, col_t2, _ = st.columns([1.2, 1.2, 3.6], gap="medium")
+    with col_t1:
+        crash_th = float(
+            st.number_input(
+                "突发大跌阈值 (%)",
+                min_value=-50.0,
+                max_value=0.0,
+                value=float(st.session_state.get("crash_threshold_pct", DEFAULT_CRASH_THRESHOLD_PCT)),
+                step=0.5,
+                key="mw_crash_threshold_input",
+            )
         )
-    if st.button("我知道了", key="close_crash_dialog_btn", use_container_width=True):
-        st.session_state.dismissed_crash_alert_key = alert_sig
-        st.session_state.crash_dialog_opened_sig = alert_sig
-        st.rerun()
+        st.session_state.crash_threshold_pct = crash_th
 
+    with col_t2:
+        rsi_th = float(
+            st.number_input(
+                "超买 RSI 阈值",
+                min_value=50.0,
+                max_value=95.0,
+                value=float(st.session_state.get("rsi_overbought_pct", DEFAULT_RSI_OVERBOUGHT)),
+                step=1.0,
+                key="mw_rsi_threshold_input",
+            )
+        )
+        st.session_state.rsi_overbought_pct = rsi_th
 
-def _render_crash_alerts(rows: list[dict[str, Any]]) -> None:
-    crash_limit = float(CRASH_ALERT_THRESHOLD_PCT)  # -3.0
-    crash_items: list[dict[str, Any]] = []
+    # 收集每只标的的最新突发新闻标题
+    alerts: list[tuple[str, str]] = []
+    for sym in tickers:
+        news_items = fetch_ticker_news(sym, use_live=use_live, nonce=nonce)
+        if news_items:
+            top_n = news_items[0]
+            headline = str(top_n.get("title_en") or top_n.get("title_zh") or "").strip()
+            if headline:
+                alerts.append((sym, headline))
+
+    # 补充提示：当前是否已有跌破阈值或超买 RSI 的标的
+    triggered_tags: list[str] = []
     for r in rows:
+        sym = r["symbol"]
         prev = float(r.get("prev") or 0.0)
         today = float(r.get("today") or 0.0)
         pct = ((today - prev) / prev * 100.0) if prev > 0 else 0.0
-        # 仅当真正跌幅达到或超过 -3.0% 时触发暴跌警报
-        if pct <= crash_limit:
-            item = dict(r)
-            item["pct_chg"] = pct
-            crash_items.append(item)
+        rsi_v = float(r.get("rsi") or 50.0)
+        if pct <= crash_th:
+            triggered_tags.append(f"{sym} 跌幅 {pct:+.2f}%")
+        if rsi_v >= rsi_th:
+            triggered_tags.append(f"{sym} RSI {rsi_v:.1f}")
 
-    if not crash_items:
-        return
-
-    alert_sig = "|".join(f"{x['symbol']}:{x['pct_chg']:.2f}" for x in crash_items)
-    summary_html = " &nbsp;|&nbsp; ".join(
-        f"<b>{x['symbol']}</b> <code>{x['pct_chg']:+.2f}%</code> (现价 {x['today']:.2f})"
-        for x in crash_items
+    extra_note = (
+        f" · 阈值触发: {' / '.join(triggered_tags)}"
+        if triggered_tags
+        else f" · 当前无标的跌破 {crash_th:.1f}% 或 RSI≥{rsi_th:.0f}"
     )
+
+    items_html = "".join(
+        f"<div class='cq-breaking-item'>• <span class='cq-breaking-sym'>{sym}</span>"
+        f"突发新消息：{headline}</div>"
+        for sym, headline in alerts
+    )
+
     st.markdown(
         f"""
-        <div class="cq-crash-banner">
-            <div class="cq-crash-title">🚨 暴跌警报（跌幅 &le; {CRASH_ALERT_THRESHOLD_PCT:.1f}%）</div>
-            <div>{summary_html}</div>
+        <div class="cq-breaking-box">
+            <div class="cq-breaking-title">⚠️ 今日突发事件监控跳出栏（共 {len(alerts)} 条提醒{extra_note}）</div>
+            {items_html}
         </div>
         """,
         unsafe_allow_html=True,
     )
-
-    dismissed_sig = str(st.session_state.get("dismissed_crash_alert_key") or "")
-    opened_sig = str(st.session_state.get("crash_dialog_opened_sig") or "")
-    if dismissed_sig != alert_sig and opened_sig != alert_sig:
-        st.session_state.crash_dialog_opened_sig = alert_sig
-        _crash_alert_dialog(crash_items, alert_sig)
+    return crash_th, rsi_th
 
 
 def _render_selected_stock_panel(
@@ -1416,8 +1449,6 @@ def render_market_watch_page() -> None:
         if st.button("MANUAL REFRESH", key="mw_manual_refresh_btn", use_container_width=True):
             st.cache_data.clear()
             st.session_state.refresh_nonce = int(st.session_state.get("refresh_nonce", 0)) + 1
-            st.session_state.dismissed_crash_alert_key = ""
-            st.session_state.crash_dialog_opened_sig = ""
             st.rerun()
 
     use_live = bool(st.session_state.get("live_api_enabled", True))
@@ -1449,7 +1480,12 @@ def render_market_watch_page() -> None:
         unsafe_allow_html=True,
     )
 
-    _render_crash_alerts(rows)
+    crash_th, rsi_th = _render_threshold_and_breaking_bar(
+        tickers=tickers,
+        rows=rows,
+        use_live=use_live,
+        nonce=nonce,
+    )
 
     body_html: list[str] = []
     for r in rows:
@@ -1471,14 +1507,14 @@ def render_market_watch_page() -> None:
         rsi14 = float(r.get("rsi") or 50.0)
         zw_cell = zodiac_map.get(sym, "—")
 
-        if pct <= float(CRASH_ALERT_THRESHOLD_PCT):
+        if pct <= crash_th:
             chg_cls = "cell-crash"
         elif chg >= 0:
             chg_cls = "cell-pos"
         else:
             chg_cls = "cell-neg"
 
-        if rsi14 >= 70.0:
+        if rsi14 >= rsi_th:
             rsi_cls = "cell-rsi-warn"
         elif rsi14 <= 35.0:
             rsi_cls = "cell-rsi-low"
@@ -1540,7 +1576,6 @@ def render_stock_analysis_page(
     symbol: str,
     factor_radar_hook: Callable[[str], dict[str, Any]] | None = None,
 ) -> None:
-    """第 2 页面预留接口：STOCK ANALYTIC + 14 FACTOR RADAR 因素。"""
     st.markdown(f'<div class="cq-section-title">Stock Analysis — {symbol}</div>', unsafe_allow_html=True)
     st.info("预留页面接口已就绪（含 14-Factor Radar 接入点），完成 Market Watch 后下一步接入。")
     if factor_radar_hook is not None:
@@ -1548,7 +1583,6 @@ def render_stock_analysis_page(
 
 
 def render_options_intelligence_page(symbol: str) -> None:
-    """第 3 页面预留接口：Options Intelligence。"""
     st.markdown(f'<div class="cq-section-title">Options Intelligence — {symbol}</div>', unsafe_allow_html=True)
     st.info("预留页面接口已就绪（Put/Call Wall、Max Pain、OI / GEX 链分析），后续阶段接入。")
 
