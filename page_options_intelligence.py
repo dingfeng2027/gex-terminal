@@ -456,6 +456,45 @@ def _p3_calc_max_pain(calls_df: pd.DataFrame, puts_df: pd.DataFrame, fallback_sp
             best_k = float(test_k)
     return round(best_k, 2)
 
+@st.cache_data(ttl=60, show_spinner=False)
+def _p3_fetch_latest_spot(symbol: str, use_live: bool, nonce: int) -> tuple[float | None, float | None, str]:
+    """优先获取最新实时价/盘前盘后最新成交价与昨收。"""
+    _ = nonce
+    sym = str(symbol or "NVDA").upper().strip()
+    if not (use_live and HAS_YF and sym):
+        return None, None, ""
+    try:
+        tkr = yf.Ticker(sym)
+        last_px: float | None = None
+        prev_px: float | None = None
+
+        fi = getattr(tkr, "fast_info", None)
+        if fi is not None:
+            for k in ("lastPrice", "regularMarketPrice", "last_price"):
+                v = fi.get(k) if hasattr(fi, "get") else getattr(fi, k, None)
+                if v is not None and float(v) > 0:
+                    last_px = round(float(v), 2)
+                    break
+            for pk in ("previousClose", "regularMarketPreviousClose", "previous_close"):
+                pv = fi.get(pk) if hasattr(pk, "get") else getattr(pk, pk, None)
+                if pv is not None and float(pv) > 0:
+                    prev_px = round(float(pv), 2)
+                    break
+
+        intraday = tkr.history(period="5d", interval="5m", prepost=True)
+        if intraday is not None and not intraday.empty and "Close" in intraday:
+            if isinstance(intraday.columns, pd.MultiIndex):
+                intraday.columns = [str(c[0]) for c in intraday.columns]
+            c_s = pd.to_numeric(intraday["Close"], errors="coerce").dropna()
+            if not c_s.empty and float(c_s.iloc[-1]) > 0:
+                return round(float(c_s.iloc[-1]), 2), prev_px, "YF实时/盘前盘后"
+
+        if last_px is not None and last_px > 0:
+            return last_px, prev_px, "YF实时行情"
+    except Exception:
+        pass
+    return None, None, ""
+
 
 @st.cache_data(ttl=P3_CACHE_TTL_SEC, show_spinner=False)
 def _p3_fetch_price_series(symbol: str, timeframe: str, spot_price: float, use_live: bool, nonce: int) -> tuple[pd.DataFrame, bool]:
