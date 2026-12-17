@@ -1612,10 +1612,11 @@ def render_stock_analysis_page(
     symbol: str,
     factor_radar_hook: Callable[[str], dict[str, Any]] | None = None,
 ) -> None:
-    st.markdown(f'<div class="cq-section-title">Stock Analysis — {symbol}</div>', unsafe_allow_html=True)
-    st.info("预留页面接口已就绪（含 14-Factor Radar 接入点），完成 Market Watch 后下一步接入。")
-    if factor_radar_hook is not None:
-        st.json(factor_radar_hook(symbol))
+    if symbol:
+        st.session_state["p2_active_ticker"] = str(symbol).upper().strip()
+        st.session_state["selected_ticker"] = str(symbol).upper().strip()
+    active_quote = st.session_state.get(f"dual_rail_quote_{str(symbol).upper().strip()}")
+    render_14_factor_radar_page(symbol=symbol, quote_data=active_quote)
 
 
 # def render_options_intelligence_page(symbol: str) -> None:
