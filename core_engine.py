@@ -406,6 +406,7 @@ def init_state() -> None:
     st.session_state.setdefault("ticker_notes", dict(disk.get("notes") or {}))
     st.session_state.setdefault("crash_threshold_pct", DEFAULT_CRASH_THRESHOLD_PCT)
     st.session_state.setdefault("rsi_overbought_pct", DEFAULT_RSI_OVERBOUGHT)
+    st.session_state.setdefault("show_all_move_alerts", True)
     st.session_state.setdefault("last_snapshot_sig", "")
     st.session_state.setdefault("last_snapshot_path", "")
     _sync_watchlist_to_url(st.session_state.tickers)
@@ -1222,7 +1223,7 @@ def inject_terminal_styles() -> None:
     )
 
 
-# ==================== 图2同款：突发事件监控跳出栏 + 阈值设置 ====================
+# ==================== 个股涨跌跳出栏 + 突发事件监控跳出栏 ====================
 
 def _render_threshold_and_breaking_bar(
     tickers: list[str],
@@ -1230,7 +1231,7 @@ def _render_threshold_and_breaking_bar(
     use_live: bool,
     nonce: int,
 ) -> tuple[float, float]:
-    col_t1, col_t2, _ = st.columns([1.2, 1.2, 3.6], gap="medium")
+    col_t1, col_t2, col_t3, _ = st.columns([1.2, 1.2, 1.5, 2.1], gap="medium")
     with col_t1:
         crash_th = float(
             st.number_input(
@@ -1257,45 +1258,78 @@ def _render_threshold_and_breaking_bar(
         )
         st.session_state.rsi_overbought_pct = rsi_th
 
-    # 收集每只标的的最新突发新闻标题
-    alerts: list[tuple[str, str]] = []
+    with col_t3:
+        show_all_moves = st.toggle(
+            "显示全部涨跌跳出栏",
+            value=bool(st.session_state.get("show_all_move_alerts", True)),
+            key="mw_show_all_moves_toggle",
+        )
+        st.session_state.show_all_move_alerts = show_all_moves
+
+    up_th = abs(crash_th)
+    move_alerts: list[tuple[str, float, float, float, str]] = []
+    for r in rows:
+        sym = str(r.get("symbol") or "").upper().strip()
+        today_px = float(r.get("today") or 0.0)
+        prev_px = float(r.get("prev") or 0.0)
+        chg = today_px - prev_px
+        pct = (chg / prev_px * 100.0) if prev_px > 0 else 0.0
+        rsi_v = float(r.get("rsi") or 50.0)
+
+        hit_reasons: list[str] = []
+        if pct <= crash_th:
+            hit_reasons.append(f"大跌触发(≤{crash_th:.1f}%)")
+        elif pct >= up_th:
+            hit_reasons.append(f"大涨触发(≥+{up_th:.1f}%)")
+        if rsi_v >= rsi_th:
+            hit_reasons.append(f"超买RSI≥{rsi_th:.0f}")
+
+        if hit_reasons or show_all_moves:
+            tag_txt = " · ".join(hit_reasons) if hit_reasons else ("上涨" if pct >= 0 else "下跌")
+            move_alerts.append((sym, today_px, chg, pct, tag_txt))
+
+    if move_alerts:
+        move_items_html = "".join(
+            f"<div class='cq-breaking-item'>"
+            f"• <span class='cq-breaking-sym'>{sym}</span> "
+            f"现价 <b>{px:.2f}</b> · "
+            f"<span style='color:{'#4ade80' if p >= 0 else '#f87171'}; font-weight:700;'>"
+            f"{c:+.2f} ({p:+.2f}%)</span> · "
+            f"<span style='color:#fbbf24;'>{tag}</span>"
+            f"</div>"
+            for sym, px, c, p, tag in move_alerts
+        )
+        st.markdown(
+            f"""
+            <div class="cq-breaking-box" style="background-color:#091a36; border-color:#2563eb;">
+                <div class="cq-breaking-title" style="color:#38bdf8;">
+                    📈 个股涨跌监控跳出栏（共 {len(move_alerts)} 支 · 涨跌阈值 ±{up_th:.1f}% / 超买 RSI ≥ {rsi_th:.0f}）
+                </div>
+                {move_items_html}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    news_alerts: list[tuple[str, str]] = []
     for sym in tickers:
         news_items = fetch_ticker_news(sym, use_live=use_live, nonce=nonce)
         if news_items:
             top_n = news_items[0]
-            headline = str(top_n.get("title_en") or top_n.get("title_zh") or "").strip()
+            headline = str(top_n.get("title_zh") or top_n.get("title_en") or "").strip()
             if headline:
-                alerts.append((sym, headline))
-
-    # 补充提示：当前是否已有跌破阈值或超买 RSI 的标的
-    triggered_tags: list[str] = []
-    for r in rows:
-        sym = r["symbol"]
-        prev = float(r.get("prev") or 0.0)
-        today = float(r.get("today") or 0.0)
-        pct = ((today - prev) / prev * 100.0) if prev > 0 else 0.0
-        rsi_v = float(r.get("rsi") or 50.0)
-        if pct <= crash_th:
-            triggered_tags.append(f"{sym} 跌幅 {pct:+.2f}%")
-        if rsi_v >= rsi_th:
-            triggered_tags.append(f"{sym} RSI {rsi_v:.1f}")
-
-    extra_note = (
-        f" · 阈值触发: {' / '.join(triggered_tags)}"
-        if triggered_tags
-        else f" · 当前无标的跌破 {crash_th:.1f}% 或 RSI≥{rsi_th:.0f}"
-    )
+                news_alerts.append((sym, headline))
 
     items_html = "".join(
         f"<div class='cq-breaking-item'>• <span class='cq-breaking-sym'>{sym}</span>"
         f"突发新消息：{headline}</div>"
-        for sym, headline in alerts
+        for sym, headline in news_alerts
     )
 
     st.markdown(
         f"""
         <div class="cq-breaking-box">
-            <div class="cq-breaking-title">⚠️ 今日突发事件监控跳出栏（共 {len(alerts)} 条提醒{extra_note}）</div>
+            <div class="cq-breaking-title">⚠️ 今日突发事件监控跳出栏（共 {len(news_alerts)} 条提醒）</div>
             {items_html}
         </div>
         """,
