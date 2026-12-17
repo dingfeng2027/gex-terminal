@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 import numpy as np
 import pandas as pd
 import streamlit as st
-
+from page_options_intelligence import render_options_intelligence_page
 try:
     import yfinance as yf
 
