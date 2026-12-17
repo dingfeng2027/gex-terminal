@@ -1219,8 +1219,8 @@ def inject_terminal_styles() -> None:
 
 # ==================== 预警弹窗与个股详情/期权/新闻组件 ====================
 
-@st.dialog("🚨 暴跌预警（今日跌幅超过 ±3%）")
-def _crash_alert_dialog(crash_items: list[dict[str, Any]]) -> None:
+@st.dialog("🚨 暴跌预警（今日跌幅达到或超过 3%）")
+def _crash_alert_dialog(crash_items: list[dict[str, Any]], alert_sig: str) -> None:
     st.error(f"检测到 {len(crash_items)} 支个股今日跌幅达到或超过 {abs(CRASH_ALERT_THRESHOLD_PCT):.0f}%：")
     for item in crash_items:
         st.markdown(
@@ -1228,20 +1228,20 @@ def _crash_alert_dialog(crash_items: list[dict[str, Any]]) -> None:
             f"（现价 `{item['today']:.2f}` / 昨收 `{item['prev']:.2f}`）"
         )
     if st.button("我知道了", key="close_crash_dialog_btn", use_container_width=True):
-        st.session_state.dismissed_crash_alert_key = "|".join(
-            f"{x['symbol']}:{x['pct_chg']:.2f}" for x in crash_items
-        )
+        st.session_state.dismissed_crash_alert_key = alert_sig
+        st.session_state.crash_dialog_opened_sig = alert_sig
         st.rerun()
 
 
 def _render_crash_alerts(rows: list[dict[str, Any]]) -> None:
-    threshold = abs(float(CRASH_ALERT_THRESHOLD_PCT))
+    crash_limit = float(CRASH_ALERT_THRESHOLD_PCT)  # -3.0
     crash_items: list[dict[str, Any]] = []
     for r in rows:
         prev = float(r.get("prev") or 0.0)
         today = float(r.get("today") or 0.0)
         pct = ((today - prev) / prev * 100.0) if prev > 0 else 0.0
-        if abs(pct) >= threshold:
+        # 仅当真正跌幅达到或超过 -3.0% 时触发暴跌警报
+        if pct <= crash_limit:
             item = dict(r)
             item["pct_chg"] = pct
             crash_items.append(item)
@@ -1264,8 +1264,11 @@ def _render_crash_alerts(rows: list[dict[str, Any]]) -> None:
         unsafe_allow_html=True,
     )
 
-    if st.session_state.get("dismissed_crash_alert_key") != alert_sig:
-        _crash_alert_dialog(crash_items)
+    dismissed_sig = str(st.session_state.get("dismissed_crash_alert_key") or "")
+    opened_sig = str(st.session_state.get("crash_dialog_opened_sig") or "")
+    if dismissed_sig != alert_sig and opened_sig != alert_sig:
+        st.session_state.crash_dialog_opened_sig = alert_sig
+        _crash_alert_dialog(crash_items, alert_sig)
 
 
 def _render_selected_stock_panel(
@@ -1414,6 +1417,7 @@ def render_market_watch_page() -> None:
             st.cache_data.clear()
             st.session_state.refresh_nonce = int(st.session_state.get("refresh_nonce", 0)) + 1
             st.session_state.dismissed_crash_alert_key = ""
+            st.session_state.crash_dialog_opened_sig = ""
             st.rerun()
 
     use_live = bool(st.session_state.get("live_api_enabled", True))
@@ -1467,7 +1471,7 @@ def render_market_watch_page() -> None:
         rsi14 = float(r.get("rsi") or 50.0)
         zw_cell = zodiac_map.get(sym, "—")
 
-        if abs(pct) >= abs(float(CRASH_ALERT_THRESHOLD_PCT)):
+        if pct <= float(CRASH_ALERT_THRESHOLD_PCT):
             chg_cls = "cell-crash"
         elif chg >= 0:
             chg_cls = "cell-pos"
