@@ -1514,14 +1514,32 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
 
     live_spot, live_prev, spot_src_tag = _p3_fetch_latest_spot(chosen_sym, use_live=use_live, nonce=nonce)
 
-    if live_spot is not None and live_spot > 0:
-        spot = live_spot
+    safe_q_row = q_row or {}
+    q_today = safe_q_row.get("today")
+    q_prev = safe_q_row.get("prev")
+
+    if q_today is not None and float(q_today) > 0:
+        spot = round(float(q_today), 2)
+        prev = round(float(q_prev), 2) if (q_prev is not None and float(q_prev) > 0) else (
+            float(live_prev) if live_prev else (float(hist_df["close"].iloc[-2]) if len(hist_df) >= 2 else spot)
+        )
+    elif live_spot is not None and float(live_spot) > 0:
+        spot = round(float(live_spot), 2)
         prev = float(
             live_prev
-            or q_row.get("prev")
+            or q_prev
             or (hist_df["close"].iloc[-2] if len(hist_df) >= 2 else spot)
         )
-    elif (raw_spot is None or float(raw_spot) <= 0) and hist_is_live and not hist_df.empty:
+    elif hist_is_live and not hist_df.empty:
+        spot = round(float(hist_df["close"].iloc[-1]), 2)
+        prev = float(hist_df["close"].iloc[-2]) if len(hist_df) >= 2 else spot
+    else:
+        spot = spot_seed
+        prev = float(hist_df["close"].iloc[-2]) if len(hist_df) >= 2 else spot
+
+    if not hist_df.empty and spot > 0:
+        hist_df = hist_df.copy()
+        hist_df.iloc[-1, hist_df.columns.get_loc("close")] = spot
         spot = round(float(hist_df["close"].iloc[-1]), 2)
         prev = round(float(hist_df["close"].iloc[-2]), 2) if len(hist_df) >= 2 else spot
         spot_src_tag = "YF历史收盘"
