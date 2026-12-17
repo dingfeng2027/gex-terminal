@@ -1351,13 +1351,13 @@ def _p3_render_embedded_matrix_line_chart(
 
     fig.update_layout(
         height=320,
-        margin=dict(l=54, r=24, t=20, b=20),
+        margin=dict(l=112, r=14, t=12, b=24),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a", size=16),
         showlegend=False,
-        xaxis=dict(showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=16)),
-        yaxis=dict(range=[y_lo, y_hi], showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=16)),
+        xaxis=dict(type="category", categoryorder="array", categoryarray=x_labels, showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=15)),
+        yaxis=dict(range=[y_lo, y_hi], showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=15)),
     )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
@@ -1417,9 +1417,18 @@ def _p3_render_matrix_fig2_style(
         for col in columns_spec
     ]
 
+    colgroup_html = (
+        "<colgroup>"
+        "<col style='width:112px;'>"
+        + "".join("<col>" for _ in columns_spec)
+        + "</colgroup>"
+    )
+
     top_html = (
-        "<div style='overflow-x:auto; margin-bottom:-12px;'>"
-        "<table class='sa-matrix-table'><thead><tr>" + "".join(th_cells) + "</tr></thead><tbody>"
+        "<div style='overflow-x:auto; background:#ffffff; padding:0; margin:0; border:none;'>"
+        "<table class='sa-matrix-table' style='table-layout:fixed; margin:0; border:none;'>"
+        + colgroup_html
+        + "<thead><tr>" + "".join(th_cells) + "</tr></thead><tbody>"
         "<tr>" + "".join(call_cells) + "</tr>"
         "<tr>" + "".join(em_plus_cells) + "</tr>"
         "</tbody></table></div>"
@@ -1469,8 +1478,10 @@ def _p3_render_matrix_fig2_style(
             put_cells.append(f"<td{cls}>{''.join(lines)}</td>")
 
     bottom_html = (
-        "<div style='overflow-x:auto; margin-top:-10px; margin-bottom:10px;'>"
-        "<table class='sa-matrix-table'><tbody>"
+        "<div style='overflow-x:auto; background:#ffffff; padding:0; margin:0; border:none;'>"
+        "<table class='sa-matrix-table' style='table-layout:fixed; margin:0; border:none;'>"
+        + colgroup_html
+        + "<tbody>"
         "<tr>" + "".join(em_minus_cells) + "</tr>"
         "<tr>" + "".join(put_cells) + "</tr>"
         "</tbody></table></div>"
