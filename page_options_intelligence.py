@@ -480,6 +480,8 @@ def _p3_fetch_price_series(symbol: str, timeframe: str, spot_price: float, use_l
                 out = pd.DataFrame({
                     "dt": pd.to_datetime(df.index).tz_localize(None),
                     "close": pd.to_numeric(df["Close"], errors="coerce"),
+                    "high": pd.to_numeric(df["High"], errors="coerce") if "High" in df else pd.to_numeric(df["Close"], errors="coerce"),
+                    "low": pd.to_numeric(df["Low"], errors="coerce") if "Low" in df else pd.to_numeric(df["Close"], errors="coerce"),
                 }).dropna()
                 if timeframe == "1日" and len(out) > 16:
                     out = out.tail(16)
@@ -497,6 +499,8 @@ def _p3_fetch_price_series(symbol: str, timeframe: str, spot_price: float, use_l
         pd.DataFrame({
             "dt": [end_dt - timedelta(days=(n_pts - 1 - i) * (1 if n_pts <= 35 else 3)) for i in range(n_pts)],
             "close": np.round(path, 2),
+            "high": np.round(path * 1.012, 2),
+            "low": np.round(path * 0.988, 2),
         }),
         False,
     )
@@ -588,7 +592,7 @@ def _p3_fetch_options_detail(symbol: str, spot_price: float, use_live: bool, non
             tkr = yf.Ticker(sym)
             exps = list(tkr.options or [])
             if exps:
-                target_exps = exps[:8]
+                target_exps = exps[:13]
                 by_exp: dict[str, dict[str, Any]] = {}
                 first_valid: dict[str, Any] | None = None
 
@@ -651,7 +655,7 @@ def _p3_fetch_options_detail(symbol: str, spot_price: float, use_live: bool, non
     }
 
 
-# ==================== 双轨周线五行推演引擎（水平 3 行底部标签） ====================
+# ==================== 双轨周线五行推演引擎（水平 3 行底部标签防重叠） ====================
 
 def _p3_compute_dual_track_wuxing(
     symbol: str,
@@ -832,6 +836,7 @@ def _p3_render_single_track_fig(
         font=dict(color="#fef2f2", size=14),
     )
 
+    # 拉开第 2 行干支月与第 3 行状态标签的垂直间距，避免重叠
     for g_s, g_e, gz_name, tag_name, is_cl in gz_groups:
         mid_x = (g_s + g_e) / 2.0
         fig.add_annotation(
@@ -839,27 +844,27 @@ def _p3_render_single_track_fig(
             y=0,
             xref="x",
             yref="paper",
-            yshift=-34,
+            yshift=-36,
             text=f"<b>{gz_name}</b>",
             showarrow=False,
-            font=dict(color="#93c5fd", size=14),
+            font=dict(color="#93c5fd", size=13),
         )
         fig.add_annotation(
             x=mid_x,
             y=0,
             xref="x",
             yref="paper",
-            yshift=-56,
+            yshift=-62,
             text=f"<b>{tag_name}</b>",
             showarrow=False,
             bgcolor="#991b1b" if is_cl else "#1e293b",
-            font=dict(color="#ffffff" if is_cl else "#fde68a", size=13),
+            font=dict(color="#ffffff" if is_cl else "#fde68a", size=12),
         )
 
     fig.update_layout(
         title=dict(text=title_txt, font=dict(size=18, color="#f8fafc")),
-        height=395,
-        margin=dict(l=55, r=28, t=60, b=88),
+        height=425,
+        margin=dict(l=55, r=28, t=60, b=98),
         paper_bgcolor="#07193b",
         plot_bgcolor="#0b1220",
         font=dict(color="#e2e8f0", size=14),
@@ -870,14 +875,14 @@ def _p3_render_single_track_fig(
             tickvals=x_pos,
             ticktext=wk_texts,
             tickangle=0,
-            tickfont=dict(color="#cbd5e1", size=13),
+            tickfont=dict(color="#cbd5e1", size=12),
         ),
         yaxis=dict(title="五行势能 (0-100)", range=[0, 118], gridcolor="#1e293b", tickfont=dict(color="#cbd5e1", size=14)),
     )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
 
-# ==================== 18 周综合进场/出场时间表构建器 ====================
+# ==================== 18 周综合进场/出场时间表构建器（扩充右侧星期） ====================
 
 def _p3_build_18w_schedule(
     today_dt: date,
@@ -894,29 +899,19 @@ def _p3_build_18w_schedule(
     t3: dict[str, Any],
     stop20_px: float,
 ) -> dict[str, Any]:
-    """
-    综合：
-    1) 每支动态能量表走势（dual_data）
-    2) Stock Analytics 统计结果（RSI、波动分档）
-    3) 个股期权走势（CW / PW 支撑阻力）
-    4) 12个月周期季节走势（_P3_SEASONAL_NOTES）
-    5) 五行生肖匹配结果（1974/11/28 属虎木命）
-    输出 18 周时间表、现价锚点、最佳进场时间点与最佳出场时间点。
-    """
     combined_rows = list(dual_data.get("upper") or []) + list(dual_data.get("lower") or [])
-    # 18 周窗口：从过去 2 周起算，跨度 18 周（第 2 周为当前锚点周）
     start_18w = today_dt - timedelta(weeks=2)
+    total_weeks = 22  # 覆盖 18 周主窗口并向后多延伸 4 周，填满右侧留白
     weeks_18: list[dict[str, Any]] = []
 
     rsi_buy_boost = float(np.clip((55.0 - rsi14) / 35.0, -0.3, 0.6))
     wall_mid = (cw + pw) / 2.0 if (cw > 0 and pw > 0) else spot
 
-    for w_i in range(18):
+    for w_i in range(total_weeks):
         w_dt = start_18w + timedelta(weeks=w_i)
         ms = _p3_month_state(w_dt, stock_el, user_branch, user_fav_el)
         _h_txt, _f_txt, season_score = _P3_SEASONAL_NOTES.get(w_dt.month, ("常规交易月", "机构均衡配置", 0.58))
 
-        # 匹配对应周的动态能量
         matched_d = min(combined_rows, key=lambda r: abs((r["dt"] - w_dt).days)) if combined_rows else None
         dyn_energy = float(matched_d["energy"]) if matched_d else 55.0
         dyn_price = float(matched_d["price"]) if matched_d else spot
@@ -926,7 +921,6 @@ def _p3_build_18w_schedule(
         opt_pos_pts = float(np.clip((wall_mid - spot) / max(spot, 1.0) * 90.0, -12.0, 14.0))
         sa_pts = rsi_buy_boost * 12.0
 
-        # 综合机会指数（越高越偏重进场窗口，越低/后段偏重阶段兑现）
         entry_score = round(
             float(np.clip(50.0 + (62.0 - dyn_energy) * 0.45 + wuxing_match_pts - season_pts * 0.4 + sa_pts, 10.0, 98.0)),
             1,
@@ -936,7 +930,6 @@ def _p3_build_18w_schedule(
             1,
         )
 
-        # 推演价格轨迹：以现价锚点为基准结合动态能量与分档支撑
         if w_i < 2:
             proj_px = round(spot * (1.0 + (w_i - 2) * 0.012), 2)
         elif w_i == 2:
@@ -959,8 +952,7 @@ def _p3_build_18w_schedule(
             "exit_score": exit_score,
         })
 
-    # 未来窗口（w_i >= 3）寻找最佳进场时间点与最佳出场时间点
-    future_pool = [r for r in weeks_18 if r["idx"] >= 3 and not r["is_clash"]] or [r for r in weeks_18 if r["idx"] >= 2]
+    future_pool = [r for r in weeks_18 if 3 <= r["idx"] <= 19 and not r["is_clash"]] or [r for r in weeks_18 if r["idx"] >= 2]
     best_entry = max(future_pool, key=lambda r: r["entry_score"])
     exit_pool = [r for r in future_pool if r["idx"] > best_entry["idx"]] or future_pool
     best_exit = max(exit_pool, key=lambda r: r["exit_score"])
@@ -997,7 +989,6 @@ def _p3_render_18w_timeline_chart(
 
     fig = go.Figure()
 
-    # 图 1 风格背景区间带：进场观察窗、中段震荡窗、出场兑现窗
     fig.add_vrect(
         x0=x_lbls[max(0, best_entry["idx"] - 1)],
         x1=x_lbls[min(len(x_lbls) - 1, best_entry["idx"] + 2)],
@@ -1017,7 +1008,6 @@ def _p3_render_18w_timeline_chart(
         line_width=0,
     )
 
-    # 期权 CALL WALL / PUT WALL 绿色模糊区间带
     fig.add_hrect(
         y0=min(cw, pw),
         y1=max(cw, pw),
@@ -1025,20 +1015,18 @@ def _p3_render_18w_timeline_chart(
         line_width=0,
     )
 
-    # 现价锚点垂直黑线
     fig.add_vline(
         x=x_lbls[anchor_idx],
         line_color="#0f172a",
         line_width=2.4,
     )
 
-    # 黑色走势线 + 各周价格标注
     fig.add_trace(
         go.Scatter(
             x=x_lbls,
             y=px_vals,
             mode="lines+markers+text",
-            name=f"{symbol} 18周综合推演",
+            name=f"{symbol} 18周+延伸推演",
             text=[f"${v:.1f}" if i % 2 == 0 or i in (anchor_idx, best_entry["idx"], best_exit["idx"]) else "" for i, v in enumerate(px_vals)],
             textposition="top center",
             textfont=dict(size=14, color="#0f172a"),
@@ -1049,7 +1037,6 @@ def _p3_render_18w_timeline_chart(
         )
     )
 
-    # 现价锚点圆圈指示
     fig.add_trace(
         go.Scatter(
             x=[x_lbls[anchor_idx]],
@@ -1068,7 +1055,6 @@ def _p3_render_18w_timeline_chart(
         )
     )
 
-    # 最佳进场时间点标记
     fig.add_trace(
         go.Scatter(
             x=[best_entry["label"]],
@@ -1091,7 +1077,6 @@ def _p3_render_18w_timeline_chart(
         font=dict(color="#dcfce7", size=14),
     )
 
-    # 最佳出场时间点标记
     fig.add_trace(
         go.Scatter(
             x=[best_exit["label"]],
@@ -1114,7 +1099,6 @@ def _p3_render_18w_timeline_chart(
         font=dict(color="#fee2e2", size=14),
     )
 
-    # 3 档挂单、止盈百分比与 20% 止损线
     level_lines = [
         (t3["tp_px"], f"止盈3(+{t3['tp_pct']:.1f}%) ${t3['tp_px']:.2f}", "#15803d", "dot"),
         (t1["tp_px"], f"止盈1(+{t1['tp_pct']:.1f}%) ${t1['tp_px']:.2f}", "#16a34a", "dash"),
@@ -1144,7 +1128,7 @@ def _p3_render_18w_timeline_chart(
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a", size=15),
         showlegend=False,
-        xaxis=dict(showgrid=True, gridcolor="#f1f5f9", tickfont=dict(size=14)),
+        xaxis=dict(showgrid=True, gridcolor="#f1f5f9", tickfont=dict(size=13)),
         yaxis=dict(
             title=f"{symbol} 18周推演价 ($)",
             range=[min(y_all) * 0.92, max(y_all) * 1.06],
@@ -1156,7 +1140,7 @@ def _p3_render_18w_timeline_chart(
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
 
-# ==================== 矩阵渲染（图 2 嵌入式中轴 + 无外框4黑线 + 无中间横线 + 高低收+MaxPain） ====================
+# ==================== 矩阵渲染（图 2 嵌入式中轴 + 无外框4黑线 + 无中间横线 + 当日高低收+MaxPain） ====================
 
 def _p3_render_embedded_matrix_line_chart(
     columns_spec: list[dict[str, Any]],
@@ -1226,12 +1210,15 @@ def _p3_render_embedded_matrix_line_chart(
                 )
             )
 
+    # 仅使用当日真实日内高低价（严禁误用 52W High / 52W Low）
     today_col = next((c for c in columns_spec if c.get("is_today")), None)
-    if today_col is not None and today_col.get("today_high") is not None:
+    if today_col is not None and today_col.get("today_high") is not None and today_col.get("today_low") is not None:
+        t_hi = float(today_col["today_high"])
+        t_lo = float(today_col["today_low"])
         fig.add_annotation(
             x=today_col["date_label"],
-            y=float(today_col["today_high"]),
-            text=f"高{float(today_col['today_high']):.1f} 收{spot:.1f} 低{float(today_col['today_low']):.1f}",
+            y=t_hi,
+            text=f"高{t_hi:.1f} 收{spot:.1f} 低{t_lo:.1f}",
             yshift=22,
             showarrow=False,
             bgcolor="#fef9c3",
@@ -1285,7 +1272,7 @@ def _p3_render_embedded_matrix_line_chart(
             for k in ("hist_high", "hist_low", "hist_close"):
                 if c.get(k) is not None:
                     y_candidates.append(float(c[k]))
-    if today_col is not None and today_col.get("today_high") is not None:
+    if today_col is not None and today_col.get("today_high") is not None and today_col.get("today_low") is not None:
         y_candidates.extend([float(today_col["today_high"]), float(today_col["today_low"])])
     y_lo = min(y_candidates) * 0.89 if y_candidates else spot * 0.85
     y_hi = max(y_candidates) * 1.14 if y_candidates else spot * 1.15
@@ -1469,6 +1456,24 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     mkt_cap_str = str(q_row.get("mkt_cap") or "—")
     earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
 
+    # 当日真实高低价（避免误用 52W High / 52W Low）
+    raw_day_hi = q_row.get("high") or q_row.get("day_high")
+    raw_day_lo = q_row.get("low") or q_row.get("day_low")
+    if raw_day_hi is not None and raw_day_lo is not None and float(raw_day_hi) > 0 and float(raw_day_lo) > 0:
+        today_hi_val: float | None = round(float(raw_day_hi), 2)
+        today_lo_val: float | None = round(float(raw_day_lo), 2)
+    elif not hist_df.empty and "high" in hist_df and "low" in hist_df:
+        last_dt = hist_df["dt"].iloc[-1].date()
+        if last_dt == datetime.now().date():
+            today_hi_val = round(float(hist_df["high"].iloc[-1]), 2)
+            today_lo_val = round(float(hist_df["low"].iloc[-1]), 2)
+        else:
+            today_hi_val = round(max(spot, float(hist_df["high"].iloc[-1])), 2)
+            today_lo_val = round(min(spot, float(hist_df["low"].iloc[-1])), 2)
+    else:
+        today_hi_val = None
+        today_lo_val = None
+
     opt = _p3_fetch_options_detail(chosen_sym, spot, use_live=use_live, nonce=nonce)
     cw = float(opt.get("call_wall") or round(spot * 1.095, 2))
     pw = float(opt.get("put_wall") or round(spot * 0.96, 2))
@@ -1546,7 +1551,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     be_entry = sched_18w["best_entry"]
     be_exit = sched_18w["best_exit"]
 
-    # ==================== [1] 顶部主区：18周进场/出场时间表（综合动态能量·统计·期权·12月季节·五行生肖） ====================
+    # ==================== [1] 顶部主区：18周进场/出场时间表 ====================
     st.markdown(
         f"<div class='sa-sub-header'><div style='font-weight:900; font-size:18px; color:#f8fafc;'>"
         f"🧭 {chosen_sym} 18周进场出场时间表（融合动态能量·统计·期权·12月季节·五行生肖）"
@@ -1576,7 +1581,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     ]
     st.markdown(f"<div style='margin:6px 0 10px 0; font-size:15px;'><b>月份状态栏：</b> {''.join(m_badges)}</div>", unsafe_allow_html=True)
 
-    # 底部 4 片分档卡片（1档 25%、2档 25%、3档 30% 按动态波动公式计算买卖-%与止盈+%；第 4 片硬风控）
     card_cols = st.columns(4, gap="small")
     four_cards = [
         (
@@ -1785,7 +1789,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         unsafe_allow_html=True,
     )
 
-    # ==================== [4] 动态滚动态势能量程序（上下双轨 + 新五行公式 + 水平3行标签） ====================
+    # ==================== [4] 动态滚动态势能量程序（上下双轨 + 水平3行标签防重叠） ====================
     st.markdown(
         f"<div style='background:#07193b; border:1px solid #1d4ed8; border-radius:8px; padding:14px 18px; margin-top:16px; margin-bottom:10px;'>"
         f"<div style='font-size:22px; font-weight:800; color:#f8fafc;'>🔮 {chosen_sym} 动态滚动态势能量程序（上下双轨 12 个月 · 周线五行生克/冲合推演）</div>"
@@ -1947,9 +1951,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     weekday_cn = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
     chain_src_label = "YF多到期日实盘期权链" if opt_is_live else "模型推演估算"
 
-    today_hi_val = float(hi52) if hi52 else round(spot * 1.015, 2)
-    today_lo_val = float(lo52) if lo52 else round(spot * 0.985, 2)
-
     st.markdown(
         f"<div class='sa-sub-header'><div style='font-size:20px; font-weight:800; color:#f8fafc;'>"
         f"📈 {chosen_sym} 3日+今+4期多空墙矩阵 ({chain_src_label} · Spot: "
@@ -1991,9 +1992,14 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             "top3_puts": matched_rec.get("top3_puts") if has_rec else None,
         })
 
+    last_short_dt: date = today_dt
     for fwd_i in range(5):
         exp_key = exps_list[fwd_i] if fwd_i < len(exps_list) else ""
-        d_f = _p3_parse_date(exp_key) or (today_dt + timedelta(days=fwd_i * 3))
+        parsed_f = _p3_parse_date(exp_key)
+        d_f = parsed_f if (parsed_f and parsed_f > last_short_dt) else (
+            today_dt if fwd_i == 0 else max(last_short_dt + timedelta(days=2), today_dt + timedelta(days=fwd_i * 3))
+        )
+        last_short_dt = d_f
         rem_d = max(0, (d_f - today_dt).days)
         exp_data = by_exp_map.get(exp_key)
 
@@ -2042,21 +2048,30 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         include_past_ohlc=any(c.get("has_repo_data") for c in short_cols),
     )
 
+    # 远期期权到期日矩阵：严格从上一张矩阵最后一个到期日之后顺延
+    far_start_after = last_short_dt
     st.markdown(
         f"<div class='sa-sub-header'><div style='font-size:20px; font-weight:800; color:#f8fafc;'>"
-        f"📊 {chosen_sym} 远期期权到期日矩阵（近 8 个到期日真实结构 · Spot: "
+        f"📊 {chosen_sym} 远期期权到期日矩阵（自 {far_start_after.strftime('%d/%m')} 之后顺延 · Spot: "
         f"<span style='background:#fef08a; color:#0f172a; padding:2px 8px; border-radius:4px;'>${spot:.2f}</span>)</div></div>"
         f"<div style='background:#ffffff; color:#0f172a; padding:9px 14px; border-radius:6px 6px 0 0; display:flex; justify-content:space-between; font-weight:800; font-size:16px; border:1px solid #e2e8f0; flex-wrap:wrap; gap:6px;'>"
         f"<span>Call墙 Top3: {cw_top3_str}</span>"
-        f"<span style='color:#334155;'>高/低/收 + Max Pain | 自 {today_dt.strftime('%d/%m')} 起远期到期日</span>"
+        f"<span style='color:#334155;'>高/低/收 + Max Pain | 接续 {far_start_after.strftime('%d/%m')} 之后远期到期日</span>"
         f"<span>Put墙 Top3: {pw_top3_str}</span></div>",
         unsafe_allow_html=True,
     )
 
     far_cols: list[dict[str, Any]] = []
+    cur_far_dt = far_start_after
     for far_i in range(8):
-        exp_key_f = exps_list[far_i] if far_i < len(exps_list) else ""
-        d_far = _p3_parse_date(exp_key_f) or (today_dt + timedelta(days=(far_i + 1) * 4))
+        exp_key_f = exps_list[5 + far_i] if (5 + far_i) < len(exps_list) else ""
+        parsed_far = _p3_parse_date(exp_key_f)
+        if parsed_far and parsed_far > cur_far_dt:
+            d_far = parsed_far
+        else:
+            d_far = cur_far_dt + timedelta(days=7 if far_i > 0 else 4)
+        cur_far_dt = d_far
+
         rem_far = max(1, (d_far - today_dt).days)
         exp_data_f = by_exp_map.get(exp_key_f)
 
@@ -2084,9 +2099,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             "cw_label": f"CW {cw_f:g}",
             "is_hist": False,
             "has_repo_data": False,
-            "is_today": (far_i == 0),
-            "today_high": today_hi_val if far_i == 0 else None,
-            "today_low": today_lo_val if far_i == 0 else None,
+            "is_today": False,
             "cw_val": cw_f,
             "mp_val": mp_f,
             "pw_val": pw_f,
