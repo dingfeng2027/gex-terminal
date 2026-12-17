@@ -235,6 +235,16 @@ def _p3_inject_css() -> None:
             color: #fde68a;
             font-weight: 700;
         }
+        .sa-sub-header {
+            margin: 6px 0 10px 0 !important;
+        }
+        div[data-testid="stMarkdownContainer"] > div[style*="background:#ffffff"] {
+            display: block;
+            line-height: 0;
+        }
+        div[data-testid="stMarkdownContainer"] > div[style*="background:#ffffff"] * {
+            line-height: normal;
+        }
         </style>
         """,
         unsafe_allow_html=True,
