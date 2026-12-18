@@ -245,6 +245,14 @@ def _p3_inject_css() -> None:
         div[data-testid="stMarkdownContainer"] > div[style*="background:#ffffff"] * {
             line-height: normal;
         }
+        div[data-testid="stVerticalBlock"] > div:has(> div[data-testid="stPlotlyChart"]) {
+            margin-bottom: -16px !important;
+            padding-bottom: 0 !important;
+        }
+        div[data-testid="stVerticalBlock"] > div:has(table.sa-matrix-table) {
+            margin-top: 0 !important;
+            padding-top: 0 !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,
