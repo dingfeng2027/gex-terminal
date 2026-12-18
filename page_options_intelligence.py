@@ -1200,39 +1200,22 @@ def _p3_render_18w_timeline_chart(
         (stop20_px, f"止损 -20.0% ${stop20_px:.2f}", "#991b1b", "longdash"),
     ]
     y_shifts = [12, 0, -12, 0, 0, 0, 0]
-        for idx_l, (l_px, l_txt, l_col, l_dash) in enumerate(level_lines):
-            fig.add_hline(y=l_px, line_dash=l_dash, line_color=l_col, line_width=1.5)
-            shift_y = y_shifts[idx_l] if idx_l < len(y_shifts) else 0
-            fig.add_annotation(
-                xref="paper",
-                x=1.015,
-                xanchor="left",
-                y=l_px,
-                yref="y",
-                text=l_txt,
-                showarrow=False,
-                yshift=shift_y,
-                font=dict(size=12, color=l_col, family="sans-serif"),
-                bgcolor="rgba(255,255,255,0.92)",
-                borderpad=1,
-            )
-```[cite: 23]
-
-同时确认一下前面第 1217 行左右的 `margin` 里的 `r` 设在 **`165`～`180`** 左右（足够放下右边这列文字，不会把文字裁掉）：
-
-```python
-        margin=dict(l=84, r=175, t=26, b=52),
-```[cite: 12]
-
----
-
-### 这样改完的效果与微调方式
-* **移到白色区**：`xref="paper", x=1.015, xanchor="left"` 会把所有标注稳稳放在图框最右侧的纯白区域，完全不再压在折线或横线上[cite: 22, 23]。
-* **上下错开**：`y_shifts = [12, 0, -12, ...]` 专门把位置最挤的前三条（`止盈3`、`止盈1`、`现价`）拉开垂直距离，不会糊成一团[cite: 22, 23]。
-* **顺手微调**：如果提交刷新后发现右边文字末尾被裁了一点点，就把 `r=175` 改成 `r=200`；如果某两行字还是挨太近，改对应位置的 `y_shifts` 数字（比如 `[16, 0, -16, 4, -4, 0, 0]`）即可[cite: 12, 22, 23]。
-
-改完点 **Commit changes** 提交到 GitHub，等 Streamlit Cloud 重新部署完成，刷新页面看效果！
-
+    for idx_l, (l_px, l_txt, l_col, l_dash) in enumerate(level_lines):
+        fig.add_hline(y=l_px, line_dash=l_dash, line_color=l_col, line_width=1.5)
+        shift_y = y_shifts[idx_l] if idx_l < len(y_shifts) else 0
+        fig.add_annotation(
+            xref="paper",
+            x=1.015,
+            xanchor="left",
+            y=l_px,
+            yref="y",
+            text=l_txt,
+            showarrow=False,
+            yshift=shift_y,
+            font=dict(size=12, color=l_col, family="sans-serif"),
+            bgcolor="rgba(255,255,255,0.92)",
+            borderpad=1,
+        )
     y_all = px_vals + [t3["tp_px"], t3["buy_px"], stop20_px, cw, pw]
     fig.update_layout(
         height=490,
