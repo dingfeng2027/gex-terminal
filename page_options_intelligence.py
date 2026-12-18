@@ -1508,7 +1508,7 @@ def _p3_render_matrix_fig2_style(
             put_cells.append(f"<td{cls}>{''.join(lines)}</td>")
 
     bottom_html = (
-        "<div style='overflow-x:auto; background:#ffffff; padding:0; margin:0; border:none;'>"
+        "<div style='overflow-x:auto; background:#ffffff; padding:0; margin:-18px 0 0 0; border:none; position:relative; z-index:2;'>"
         "<table class='sa-matrix-table' style='table-layout:fixed; margin:0; border:none;'>"
         + colgroup_html
         + "<tbody>"
