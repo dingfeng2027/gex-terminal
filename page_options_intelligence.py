@@ -1361,7 +1361,7 @@ def _p3_render_embedded_matrix_line_chart(
 
     fig.update_layout(
         height=320,
-        margin=dict(l=48, r=12, t=10, b=24),
+        margin=dict(l=38, r=12, t=10, b=14),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a", size=13),
