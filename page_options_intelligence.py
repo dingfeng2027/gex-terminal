@@ -1214,7 +1214,7 @@ def _p3_render_18w_timeline_chart(
     y_all = px_vals + [t3["tp_px"], t3["buy_px"], stop20_px, cw, pw]
     fig.update_layout(
         height=490,
-        margin=dict(l=84, r=190, t=26, b=52),
+        margin=dict(l=84, r=125, t=26, b=52),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a", size=15),
