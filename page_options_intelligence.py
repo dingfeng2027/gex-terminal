@@ -1075,19 +1075,19 @@ def _p3_render_18w_timeline_chart(
     fig.add_vrect(
         x0=x_lbls[max(0, best_entry["idx"] - 1)],
         x1=x_lbls[min(len(x_lbls) - 1, best_entry["idx"] + 2)],
-        fillcolor="rgba(34, 197, 94, 0.16)",
+        fillcolor="rgba(22, 163, 74, 0.28)",
         line_width=0,
     )
     fig.add_vrect(
         x0=x_lbls[max(0, best_entry["idx"] + 2)],
         x1=x_lbls[max(0, best_exit["idx"] - 1)],
-        fillcolor="rgba(234, 179, 8, 0.14)",
+        fillcolor="rgba(234, 179, 8, 0.08)",
         line_width=0,
     )
     fig.add_vrect(
         x0=x_lbls[max(0, best_exit["idx"] - 1)],
         x1=x_lbls[-1],
-        fillcolor="rgba(239, 68, 68, 0.15)",
+        fillcolor="rgba(220, 38, 38, 0.28)",
         line_width=0,
     )
 
@@ -1214,7 +1214,7 @@ def _p3_render_18w_timeline_chart(
     y_all = px_vals + [t3["tp_px"], t3["buy_px"], stop20_px, cw, pw]
     fig.update_layout(
         height=490,
-        margin=dict(l=84, r=95, t=26, b=52),
+        margin=dict(l=84, r=125, t=26, b=52),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(color="#0f172a", size=15),
