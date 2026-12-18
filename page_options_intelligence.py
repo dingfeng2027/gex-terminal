@@ -1361,13 +1361,25 @@ def _p3_render_embedded_matrix_line_chart(
 
     fig.update_layout(
         height=320,
-        margin=dict(l=112, r=14, t=12, b=24),
+        margin=dict(l=68, r=12, t=10, b=24),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
-        font=dict(color="#0f172a", size=16),
+        font=dict(color="#0f172a", size=13),
         showlegend=False,
-        xaxis=dict(type="category", categoryorder="array", categoryarray=x_labels, showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=15)),
-        yaxis=dict(range=[y_lo, y_hi], showgrid=True, gridcolor="#e2e8f0", tickfont=dict(size=15)),
+        xaxis=dict(
+            type="category",
+            categoryorder="array",
+            categoryarray=x_labels,
+            showgrid=True,
+            gridcolor="#e2e8f0",
+            tickfont=dict(size=13),
+        ),
+        yaxis=dict(
+            range=[y_lo, y_hi],
+            showgrid=True,
+            gridcolor="#e2e8f0",
+            tickfont=dict(size=13),
+        ),
     )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
