@@ -44,11 +44,6 @@ step1_resolve_individual_stock_fundamentals = getattr(
     lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()},
 )
 
-QUICK_TICKERS = [
-    "NVDA", "GOOGL", "AMZN", "MSFT", "META", "AAPL", "TSLA",
-    "TSM", "AMD", "SMCI", "MPWR", "MRVL", "VUAG.L", "EQQQ",
-]
-
 # ==================== 九紫離火運・純個股雙軌能量模組 ====================
 _P9_STOCK_DB = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火", "PLTR": "火",
@@ -56,6 +51,34 @@ _P9_STOCK_DB = {
     "AAPL": "金", "ASML": "金", "JPM": "金", "GS": "金", "LMT": "金", "INTC": "金", "COIN": "金",
     "LLY": "木", "NVO": "木", "UNH": "木", "ISRG": "木", "ENPH": "木",
     "WMT": "土", "COST": "土", "CAT": "土", "HD": "土", "BRK-B": "土",
+}
+_P9_IPO_YEAR_DB = {
+    "NVDA": 1999,
+    "GOOGL": 2004,
+    "GOOG": 2004,
+    "META": 2012,
+    "AMZN": 1997,
+    "MSFT": 1986,
+    "AAPL": 1980,
+    "TSLA": 2010,
+    "AMD": 1972,
+    "TSM": 1997,
+    "AVGO": 2009,
+    "SMCI": 2007,
+    "PLTR": 2020,
+    "NFLX": 2002,
+    "CRM": 2004,
+    "INTC": 1971,
+    "COIN": 2021,
+    "LLY": 1952,
+    "NVO": 1981,
+    "UNH": 1984,
+    "ISRG": 2000,
+    "WMT": 1972,
+    "COST": 1986,
+    "CAT": 1929,
+    "HD": 1981,
+    "BRK-B": 1996,
 }
 _P9_ZODIAC = ["鼠", "牛", "虎", "兔", "龍", "蛇", "馬", "羊", "猴", "雞", "狗", "豬"]
 _P9_CLASH = {"子": "午", "午": "子", "丑": "未", "未": "丑", "寅": "申", "申": "寅", "卯": "酉", "酉": "卯", "辰": "戌", "戌": "辰", "巳": "亥", "亥": "巳"}
@@ -125,8 +148,59 @@ def _p9_weekly_bazi(dt: date, stock_el: str, ipo_branch: str, ipo_zodiac: str) -
     }
 
 
+def _resolve_ipo_year(
+    t_obj: yf.Ticker,
+    hist_index: pd.DatetimeIndex,
+    tk: str,
+    manual_ipo_year: int | None,
+) -> tuple[int, str]:
+    cur_year = date.today().year
+    if manual_ipo_year and 1900 <= int(manual_ipo_year) <= cur_year:
+        y = int(manual_ipo_year)
+        return y, f"{y}年 (手動指定)"
+
+    tk_norm = tk.replace(".", "-")
+    if tk in _P9_IPO_YEAR_DB:
+        y = int(_P9_IPO_YEAR_DB[tk])
+        return y, f"{y}年 (內建基準)"
+    if tk_norm in _P9_IPO_YEAR_DB:
+        y = int(_P9_IPO_YEAR_DB[tk_norm])
+        return y, f"{y}年 (內建基準)"
+
+    try:
+        info = t_obj.info or {}
+        ts = info.get("firstTradeDateEpochUtc")
+        if ts:
+            dt_ipo = datetime.fromtimestamp(float(ts), tz=timezone.utc).date()
+            if 1900 <= dt_ipo.year <= cur_year:
+                return dt_ipo.year, str(dt_ipo)
+    except Exception:
+        pass
+
+    try:
+        max_hist = t_obj.history(period="max")
+        if max_hist is not None and not max_hist.empty:
+            idx = pd.DatetimeIndex(max_hist.index)
+            if idx.tz is not None:
+                idx = idx.tz_convert(None)
+            y = int(idx[0].year)
+            if 1900 <= y <= cur_year:
+                return y, f"{y}年 (MAX歷史起點)"
+    except Exception:
+        pass
+
+    y_fallback = int(hist_index[0].year)
+    return y_fallback, f"{y_fallback}年 (5Y起點兜底)"
+
+
 @st.cache_data(ttl=900, show_spinner=False)
-def _p9_compute_series(tk: str, stock_el: str, suns: tuple[date, ...], today_iso: str, manual_ipo_year: int | None):
+def _p9_compute_series(
+    tk: str,
+    stock_el: str,
+    suns: tuple[date, ...],
+    today_iso: str,
+    manual_ipo_year: int | None,
+):
     if not HAS_YF or yf is None:
         return None
     today_dt = date.fromisoformat(today_iso)
@@ -160,18 +234,7 @@ def _p9_compute_series(tk: str, stock_el: str, suns: tuple[date, ...], today_iso
     except Exception:
         pass
 
-    ipo_y = int(manual_ipo_year) if manual_ipo_year else hist.index[0].year
-    ipo_dt_str = f"{ipo_y}年 (手動指定)" if manual_ipo_year else f"{ipo_y}年"
-    if not manual_ipo_year:
-        try:
-            ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
-            if ipo_ts:
-                ipo_dt = datetime.fromtimestamp(float(ipo_ts), tz=timezone.utc).date()
-                ipo_y = ipo_dt.year
-                ipo_dt_str = str(ipo_dt)
-        except Exception:
-            pass
-
+    ipo_y, ipo_dt_str = _resolve_ipo_year(t_obj, hist.index, tk, manual_ipo_year)
     ipo_stem = _P9_STEMS[(ipo_y - 4) % 10]
     ipo_branch = _P9_BRANCHES[(ipo_y - 4) % 12]
     ipo_zodiac = _P9_ZODIAC[(ipo_y - 4) % 12]
@@ -223,127 +286,137 @@ def _p9_compute_series(tk: str, stock_el: str, suns: tuple[date, ...], today_iso
 
 def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None) -> None:
     tk = str(symbol or "NVDA").upper().strip()
-    with st.expander(f"🔥 九紫離火運・{tk} 12個月雙軌能量推演（純公司自身九運背景）", expanded=False):
-        c1, c2, c3 = st.columns([1.2, 1.2, 1.6])
-        el_opts = ["火", "水", "金", "木", "土"]
-        if st.session_state.get("p2_p9_last_tk") != tk:
-            st.session_state["p2_p9_last_tk"] = tk
-            st.session_state["p2_p9_el"] = _P9_STOCK_DB.get(tk, "火")
-        with c1:
-            stock_el = st.selectbox("公司產業五行", el_opts, key="p2_p9_el")
-        with c2:
-            custom_ipo = st.checkbox("手動指定上市年份", value=False, key=f"p2_p9_ipo_chk_{tk}")
-        with c3:
-            manual_ipo_y = (
-                int(st.number_input("上市年份", min_value=1900, max_value=2026, value=1993, key=f"p2_p9_ipo_yr_{tk}"))
-                if custom_ipo else None
+    tk_norm = tk.replace(".", "-")
+    default_el = _P9_STOCK_DB.get(tk) or _P9_STOCK_DB.get(tk_norm) or "火"
+    default_ipo_y = _P9_IPO_YEAR_DB.get(tk) or _P9_IPO_YEAR_DB.get(tk_norm) or 2000
+
+    st.markdown(
+        f"<div style='background:#07193d; border:1px solid #1e3a8a; border-radius:8px; "
+        f"padding:10px 14px; margin:8px 0 6px 0; font-size:18px; font-weight:800; color:#f8fafc;'>"
+        f"🔥 九紫離火運・{tk} 12個月雙軌能量推演（純公司自身九運背景 · 預設展開）</div>",
+        unsafe_allow_html=True,
+    )
+
+    c1, c2, c3 = st.columns([1.2, 1.2, 1.6])
+    el_opts = ["火", "水", "金", "木", "土"]
+    if st.session_state.get("p2_p9_last_tk") != tk:
+        st.session_state["p2_p9_last_tk"] = tk
+        st.session_state["p2_p9_el"] = default_el
+    with c1:
+        stock_el = st.selectbox("公司產業五行", el_opts, key="p2_p9_el")
+    with c2:
+        custom_ipo = st.checkbox("手動指定上市年份", value=False, key=f"p2_p9_ipo_chk_{tk}")
+    with c3:
+        manual_ipo_y = (
+            int(st.number_input("上市年份", min_value=1900, max_value=2026, value=default_ipo_y, key=f"p2_p9_ipo_yr_{tk}"))
+            if custom_ipo else None
+        )
+
+    today = date.today()
+    cur_y, cur_m = today.year, today.month
+    start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
+    prev_ym = f"{start_y:04d}-{start_m:02d}"
+    curr_ym = f"{cur_y:04d}-{cur_m:02d}"
+
+    bounds, suns_list = [], []
+    cy, cm = start_y, start_m
+    for _ in range(12):
+        ms = date(cy, cm, 1)
+        ld = calendar.monthrange(cy, cm)[1]
+        me = date(cy, cm, ld)
+        bounds.append({
+            "ym": f"{cy:04d}-{cm:02d}",
+            "st": ms,
+            "nst": me + timedelta(days=1),
+            "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{ld:02d})",
+            "mid": date(cy, cm, 15),
+        })
+        cur = ms
+        while cur <= me:
+            if cur.weekday() == 6:
+                suns_list.append(cur)
+            cur += timedelta(days=1)
+        cm = 1 if cm == 12 else cm + 1
+        if cm == 1:
+            cy += 1
+    suns = tuple(suns_list)
+
+    res = _p9_compute_series(tk, stock_el, suns, today.isoformat(), manual_ipo_y)
+    if res is None:
+        st.warning(f"暫無法抓取 {tk} 的 5 年週線推演數據（部分 ETF/代碼如 VUAG.L 欄位可能受限）。")
+        return
+    prices, flags, cp, ann_vol, ipo_branch, ipo_zodiac, bg_desc = res
+    disp_px = fallback_spot if (fallback_spot and fallback_spot > 0) else cp
+    st.caption(f"{bg_desc} | 參考現價：${disp_px:.2f} | 年化波幅：±{ann_vol * 100:.1f}%")
+
+    ymin, ymax = min(prices) * 0.90, max(prices) * 1.15
+
+    def _draw_track(sub_bounds, title_txt):
+        s_start, s_end = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
+        idx_list = [i for i, d in enumerate(suns) if s_start <= d < s_end]
+        if not idx_list:
+            return
+        sub_d = [suns[i] for i in idx_list]
+        sub_p = [prices[i] for i in idx_list]
+        sub_f = [flags[i] for i in idx_list]
+
+        plt.rcParams["font.sans-serif"] = [
+            "Noto Sans CJK SC", "Noto Sans CJK TC", "Arial Unicode MS",
+            "Microsoft YaHei", "SimHei", "DejaVu Sans",
+        ]
+        fig, ax = plt.subplots(figsize=(17.5, 6.2), dpi=130)
+        fig.patch.set_facecolor("#0b1324")
+        ax.set_facecolor("#0f1b33")
+        plt.subplots_adjust(bottom=0.28)
+
+        for b in sub_bounds:
+            if b["ym"] == prev_ym:
+                ax.axvspan(b["st"], b["nst"], color="#334155", alpha=0.35)
+            elif b["ym"] == curr_ym:
+                ax.axvspan(b["st"], b["nst"], color="#eab308", alpha=0.18)
+            ax.axvline(b["st"], color="#64748b", lw=1.2)
+        ax.axvline(s_end, color="#64748b", lw=1.2)
+
+        acts_d = [sub_d[k] for k, f in enumerate(sub_f) if f]
+        acts_p = [sub_p[k] for k, f in enumerate(sub_f) if f]
+        futs_d = ([acts_d[-1]] if acts_d else []) + [sub_d[k] for k, f in enumerate(sub_f) if not f]
+        futs_p = ([acts_p[-1]] if acts_d else []) + [sub_p[k] for k, f in enumerate(sub_f) if not f]
+
+        if acts_d:
+            ax.plot(acts_d, acts_p, color="#38bdf8", lw=2.6, marker="o", ms=5.5, label="真實歷史週線")
+        if len(futs_d) > 1:
+            ax.plot(futs_d, futs_p, color="#f87171", lw=2.4, ls="--", marker="D", ms=5.0, label="九運×公司推演")
+
+        for d, p, f in zip(sub_d, sub_p, sub_f):
+            ax.annotate(
+                f"${p}",
+                (d, p),
+                xytext=(0, 7),
+                textcoords="offset points",
+                ha="center",
+                fontsize=7.8,
+                color="#bae6fd" if f else "#fecaca",
             )
 
-        today = date.today()
-        cur_y, cur_m = today.year, today.month
-        start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
-        prev_ym = f"{start_y:04d}-{start_m:02d}"
-        curr_ym = f"{cur_y:04d}-{cur_m:02d}"
+        ax.set_xticks(sub_d)
+        ax.set_xticklabels([str(d.day) for d in sub_d], fontsize=8.5, color="#cbd5e1")
+        ax.set_ylim(ymin, ymax)
+        ax.tick_params(axis="y", colors="#cbd5e1")
+        ax.set_title(title_txt, fontsize=11, fontweight="bold", loc="left", color="#e2e8f0")
 
-        bounds, suns_list = [], []
-        cy, cm = start_y, start_m
-        for _ in range(12):
-            ms = date(cy, cm, 1)
-            ld = calendar.monthrange(cy, cm)[1]
-            me = date(cy, cm, ld)
-            bounds.append({
-                "ym": f"{cy:04d}-{cm:02d}",
-                "st": ms,
-                "nst": me + timedelta(days=1),
-                "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{ld:02d})",
-                "mid": date(cy, cm, 15),
-            })
-            cur = ms
-            while cur <= me:
-                if cur.weekday() == 6:
-                    suns_list.append(cur)
-                cur += timedelta(days=1)
-            cm = 1 if cm == 12 else cm + 1
-            if cm == 1:
-                cy += 1
-        suns = tuple(suns_list)
+        for b in sub_bounds:
+            cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
+            ld = _p9_weekly_bazi(b["mid"], stock_el, ipo_branch, ipo_zodiac)
+            ax.text(cx, -0.12, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.0, color="#7dd3fc")
+            ax.text(cx, -0.22, ld["tag"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=7.8, color="#fca5a5" if ld["is_alert"] else "#86efac")
 
-        res = _p9_compute_series(tk, stock_el, suns, today.isoformat(), manual_ipo_y)
-        if res is None:
-            st.warning(f"暫無法抓取 {tk} 的 5 年週線推演數據（部分 ETF/代碼如 VUAG.L 欄位可能受限）。")
-            return
-        prices, flags, cp, ann_vol, ipo_branch, ipo_zodiac, bg_desc = res
-        disp_px = fallback_spot if (fallback_spot and fallback_spot > 0) else cp
-        st.caption(f"{bg_desc} | 參考現價：${disp_px:.2f} | 年化波幅：±{ann_vol * 100:.1f}%")
+        ax.grid(True, axis="y", ls="--", alpha=0.22, color="#94a3b8")
+        ax.legend(loc="upper left", fontsize=8.2, facecolor="#0f1b33", edgecolor="#334155", labelcolor="#e2e8f0")
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
-        ymin, ymax = min(prices) * 0.90, max(prices) * 1.15
-
-        def _draw_track(sub_bounds, title_txt):
-            s_start, s_end = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
-            idx_list = [i for i, d in enumerate(suns) if s_start <= d < s_end]
-            if not idx_list:
-                return
-            sub_d = [suns[i] for i in idx_list]
-            sub_p = [prices[i] for i in idx_list]
-            sub_f = [flags[i] for i in idx_list]
-
-            plt.rcParams["font.sans-serif"] = [
-                "Noto Sans CJK SC", "Noto Sans CJK TC", "Arial Unicode MS",
-                "Microsoft YaHei", "SimHei", "DejaVu Sans",
-            ]
-            fig, ax = plt.subplots(figsize=(17.5, 6.2), dpi=130)
-            fig.patch.set_facecolor("#0b1324")
-            ax.set_facecolor("#0f1b33")
-            plt.subplots_adjust(bottom=0.28)
-
-            for b in sub_bounds:
-                if b["ym"] == prev_ym:
-                    ax.axvspan(b["st"], b["nst"], color="#334155", alpha=0.35)
-                elif b["ym"] == curr_ym:
-                    ax.axvspan(b["st"], b["nst"], color="#eab308", alpha=0.18)
-                ax.axvline(b["st"], color="#64748b", lw=1.2)
-            ax.axvline(s_end, color="#64748b", lw=1.2)
-
-            acts_d = [sub_d[k] for k, f in enumerate(sub_f) if f]
-            acts_p = [sub_p[k] for k, f in enumerate(sub_f) if f]
-            futs_d = ([acts_d[-1]] if acts_d else []) + [sub_d[k] for k, f in enumerate(sub_f) if not f]
-            futs_p = ([acts_p[-1]] if acts_d else []) + [sub_p[k] for k, f in enumerate(sub_f) if not f]
-
-            if acts_d:
-                ax.plot(acts_d, acts_p, color="#38bdf8", lw=2.6, marker="o", ms=5.5, label="真實歷史週線")
-            if len(futs_d) > 1:
-                ax.plot(futs_d, futs_p, color="#f87171", lw=2.4, ls="--", marker="D", ms=5.0, label="九運×公司推演")
-
-            for d, p, f in zip(sub_d, sub_p, sub_f):
-                ax.annotate(
-                    f"${p}",
-                    (d, p),
-                    xytext=(0, 7),
-                    textcoords="offset points",
-                    ha="center",
-                    fontsize=7.8,
-                    color="#bae6fd" if f else "#fecaca",
-                )
-
-            ax.set_xticks(sub_d)
-            ax.set_xticklabels([str(d.day) for d in sub_d], fontsize=8.5, color="#cbd5e1")
-            ax.set_ylim(ymin, ymax)
-            ax.tick_params(axis="y", colors="#cbd5e1")
-            ax.set_title(title_txt, fontsize=11, fontweight="bold", loc="left", color="#e2e8f0")
-
-            for b in sub_bounds:
-                cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
-                ld = _p9_weekly_bazi(b["mid"], stock_el, ipo_branch, ipo_zodiac)
-                ax.text(cx, -0.12, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.0, color="#7dd3fc")
-                ax.text(cx, -0.22, ld["tag"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=7.8, color="#fca5a5" if ld["is_alert"] else "#86efac")
-
-            ax.grid(True, axis="y", ls="--", alpha=0.22, color="#94a3b8")
-            ax.legend(loc="upper left", fontsize=8.2, facecolor="#0f1b33", edgecolor="#334155", labelcolor="#e2e8f0")
-            st.pyplot(fig, use_container_width=True)
-            plt.close(fig)
-
-        _draw_track(bounds[:6], f"上軌（前 6 個月）：{bounds[0]['ym']} ~ {bounds[5]['ym']}")
-        _draw_track(bounds[6:], f"下軌（後 6 個月）：{bounds[6]['ym']} ~ {bounds[11]['ym']}")
+    _draw_track(bounds[:6], f"上軌（前 6 個月）：{bounds[0]['ym']} ~ {bounds[5]['ym']}")
+    _draw_track(bounds[6:], f"下軌（後 6 個月）：{bounds[6]['ym']} ~ {bounds[11]['ym']}")
 
 
 def _pick_row_series(df: pd.DataFrame | None, candidates: list[str]) -> pd.Series | None:
@@ -378,7 +451,6 @@ def _calc_yoy_from_series(s: pd.Series | None) -> float | None:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def _yf_direct_snapshot(sym: str) -> dict:
-    """拉取实时行情、历史K线、财报基本面指标与期权链。"""
     if yf is None:
         return {}
     out: dict = {}
@@ -1059,42 +1131,6 @@ def _render_single_factor_card(
     st.markdown("</div>", unsafe_allow_html=True)
 
 
-def _render_ticker_selector_bar(sym: str) -> None:
-    options = list(dict.fromkeys([sym] + QUICK_TICKERS))
-    cur_idx = options.index(sym) if sym in options else 0
-    sel_key = f"p2_quick_ticker_sel_{sym}"
-    inp_key = f"p2_custom_ticker_inp_{sym}"
-
-    def _on_pick_change() -> None:
-        new_sym = str(st.session_state.get(sel_key) or "").upper().strip()
-        if new_sym and new_sym != sym:
-            st.session_state["p2_active_ticker"] = new_sym
-            st.session_state["selected_ticker"] = new_sym
-            bump_calc_nonce()
-
-    c_sel, c_inp, c_btn = st.columns([2.0, 2.2, 1.2])
-    with c_sel:
-        st.selectbox(
-            "快捷切换标的（选择即切换）",
-            options=options,
-            index=cur_idx,
-            key=sel_key,
-            on_change=_on_pick_change,
-        )
-    with c_inp:
-        typed = st.text_input("或输入股票/ETF代码", value="", placeholder=f"当前: {sym}，输入新代码如 NVDA", key=inp_key).upper().strip()
-    with c_btn:
-        st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-        if st.button("切换标的", key=f"p2_switch_ticker_btn_{sym}", width="stretch"):
-            picked = str(st.session_state.get(sel_key) or "").upper().strip()
-            target_sym = typed if typed else picked
-            if target_sym and target_sym != sym:
-                st.session_state["p2_active_ticker"] = target_sym
-                st.session_state["selected_ticker"] = target_sym
-                bump_calc_nonce()
-                st.rerun()
-
-
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page(*args, **kwargs) -> None:
     sym = str(
@@ -1105,7 +1141,6 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     ).upper().strip()
 
     st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
-    _render_ticker_selector_bar(sym)
 
     for _fn_name in (
         "fetch_dual_rail_quote",
@@ -1199,7 +1234,7 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     spot = _to_num(m.get("price"), 150.0)
     prev = _to_num(m.get("prev"), spot)
 
-    # 个股选择栏之后、基本面因子之前：插入纯公司自身九紫离火运 12 个月双轨走势
+    # 每次打开 Stock Analysis 直接显示纯公司自身九紫离火运 12 个月双轨走势
     render_p9_company_dual_track(sym, fallback_spot=spot)
 
     chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
