@@ -1,176 +1,155 @@
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime, timedelta, timezone
+import datetime
+import glob
+import json
+import os
+from typing import Any
+
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import streamlit as st
+
 import core_engine as _ce
 
 try:
     import yfinance as yf
+
+    HAS_YF = True
 except Exception:
     yf = None
+    HAS_YF = False
 
-HAS_YF = yf is not None
+# ==================== 干支、五行、生肖与九紫离火运配置 ====================
 
-DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
-REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
-_parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
-build_12m_holiday_cycle_fig = getattr(_ce, "build_12m_holiday_cycle_fig", None)
-build_6m_option_monitoring_fig = getattr(_ce, "build_6m_option_monitoring_fig", None)
-bump_calc_nonce = getattr(
-    _ce,
-    "bump_calc_nonce",
-    lambda: st.session_state.update({"calc_refresh_nonce": st.session_state.get("calc_refresh_nonce", 0) + 1}),
-)
-compute_14_factors_bundle = getattr(_ce, "compute_14_factors_bundle", None)
-fetch_earnings_dates_info = getattr(_ce, "fetch_earnings_dates_info", lambda sym, refresh_nonce=0: {})
-fetch_stock_metrics = getattr(_ce, "fetch_stock_metrics", lambda sym, live=True, refresh_nonce=0: {})
-pull_and_filter_real_expirations = getattr(
-    _ce,
-    "pull_and_filter_real_expirations",
-    lambda *a, **kw: ([], None, None, None, None, None, None),
-)
-render_entry_exit_execution_chart = getattr(_ce, "render_entry_exit_execution_chart", lambda *a, **kw: None)
-render_ticker_step_controls = getattr(_ce, "render_ticker_step_controls", lambda *a, **kw: None)
-step1_resolve_individual_stock_fundamentals = getattr(
-    _ce,
-    "step1_resolve_individual_stock_fundamentals",
-    lambda sym, ref_dt=None: {"element": "木", "wuxing_positioning": "顺势观察", "natal_branches": ()},
-)
-
-QUICK_TICKERS = [
-    "NVDA", "GOOGL", "AMZN", "MSFT", "META", "AAPL", "TSLA",
-    "TSM", "AMD", "SMCI", "MPWR", "MRVL", "VUAG.L", "EQQQ",
-]
-
-# ==================== 九紫離火運・純個股雙軌能量模組 ====================
-_P9_STOCK_DB = {
+STOCK_DB: dict[str, str] = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火", "PLTR": "火",
     "MSFT": "水", "META": "水", "NFLX": "水", "GOOGL": "水", "GOOG": "水", "CRM": "水", "AMZN": "水",
     "AAPL": "金", "ASML": "金", "JPM": "金", "GS": "金", "LMT": "金", "INTC": "金", "COIN": "金",
     "LLY": "木", "NVO": "木", "UNH": "木", "ISRG": "木", "ENPH": "木",
     "WMT": "土", "COST": "土", "CAT": "土", "HD": "土", "BRK-B": "土",
+    "VUAG.L": "金", "EQQQ.L": "火", "NG.L": "土",
 }
-_P9_IPO_YEAR_DB = {
-    "NVDA": 1999,
-    "GOOGL": 2004,
-    "GOOG": 2004,
-    "META": 2012,
-    "AMZN": 1997,
-    "MSFT": 1986,
-    "AAPL": 1980,
-    "TSLA": 2010,
-    "AMD": 1972,
-    "TSM": 1997,
-    "AVGO": 2009,
-    "SMCI": 2007,
-    "PLTR": 2020,
-    "NFLX": 2002,
-    "CRM": 2004,
-    "INTC": 1971,
-    "COIN": 2021,
-    "LLY": 1952,
-    "NVO": 1981,
-    "UNH": 1984,
-    "ISRG": 2000,
-    "WMT": 1972,
-    "COST": 1986,
-    "CAT": 1929,
-    "HD": 1981,
-    "BRK-B": 1996,
+
+DEFAULT_IPO_YEAR_DB: dict[str, int] = {
+    "NVDA": 1999, "GOOGL": 2004, "GOOG": 2004, "META": 2012, "AMZN": 1997,
+    "MSFT": 1986, "AAPL": 1980, "TSLA": 2010, "AMD": 1972, "TSM": 1997,
+    "AVGO": 2009, "SMCI": 2007, "PLTR": 2020, "NFLX": 2002, "CRM": 2004,
+    "INTC": 1971, "COIN": 2021, "LLY": 1952, "NVO": 1981, "UNH": 1984,
+    "ISRG": 2000, "WMT": 1972, "COST": 1986, "CAT": 1929, "HD": 1981,
+    "BRK-B": 1996, "NG.L": 1990,
 }
-_P9_ZODIAC = ["鼠", "牛", "虎", "兔", "龍", "蛇", "馬", "羊", "猴", "雞", "狗", "豬"]
-_P9_CLASH = {"子": "午", "午": "子", "丑": "未", "未": "丑", "寅": "申", "申": "寅", "卯": "酉", "酉": "卯", "辰": "戌", "戌": "辰", "巳": "亥", "亥": "巳"}
-_P9_HARM = {"子": "未", "未": "子", "丑": "午", "午": "丑", "寅": "巳", "巳": "寅", "卯": "辰", "辰": "卯", "申": "亥", "亥": "申", "酉": "戌", "戌": "酉"}
-_P9_TRIAD = {"寅": {"午", "戌"}, "午": {"寅", "戌"}, "戌": {"寅", "午"}, "申": {"子", "辰"}, "子": {"申", "辰"}, "辰": {"申", "子"}, "巳": {"酉", "丑"}, "酉": {"巳", "丑"}, "丑": {"巳", "酉"}, "亥": {"卯", "未"}, "卯": {"亥", "未"}, "未": {"亥", "卯"}}
-_P9_SIX_H = {"子": "丑", "丑": "子", "寅": "亥", "亥": "寅", "卯": "戌", "戌": "卯", "辰": "酉", "酉": "辰", "巳": "申", "申": "巳", "午": "未", "未": "午"}
-_P9_STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
-_P9_BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
-_P9_STEM_EL = {"甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土", "己": "土", "庚": "金", "辛": "金", "壬": "水", "癸": "水"}
-_P9_BR_EL = {"子": "水", "丑": "土", "寅": "木", "卯": "木", "辰": "土", "巳": "火", "午": "火", "未": "土", "申": "金", "酉": "金", "戌": "土", "亥": "水"}
-_P9_TERMS = [
+
+ZODIAC_NAMES = ["鼠", "牛", "虎", "兔", "龍", "蛇", "馬", "羊", "猴", "雞", "狗", "豬"]
+CLASH_MAP = {
+    "子": "午", "午": "子", "丑": "未", "未": "丑", "寅": "申", "申": "寅",
+    "卯": "酉", "酉": "卯", "辰": "戌", "戌": "辰", "巳": "亥", "亥": "巳",
+}
+HARM_MAP = {
+    "子": "未", "未": "子", "丑": "午", "午": "丑", "寅": "巳", "巳": "寅",
+    "卯": "辰", "辰": "卯", "申": "亥", "亥": "申", "酉": "戌", "戌": "酉",
+}
+TRIAD_MAP = {
+    "寅": {"午", "戌"}, "午": {"寅", "戌"}, "戌": {"寅", "午"},
+    "申": {"子", "辰"}, "子": {"申", "辰"}, "辰": {"申", "子"},
+    "巳": {"酉", "丑"}, "酉": {"巳", "丑"}, "丑": {"巳", "酉"},
+    "亥": {"卯", "未"}, "卯": {"亥", "未"}, "未": {"亥", "卯"},
+}
+SIX_HARMONY = {
+    "子": "丑", "丑": "子", "寅": "亥", "亥": "寅", "卯": "戌", "戌": "卯",
+    "辰": "酉", "酉": "辰", "巳": "申", "申": "巳", "午": "未", "未": "午",
+}
+STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
+BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+STEM_EL = {"甲": "木", "乙": "木", "丙": "火", "丁": "火", "戊": "土", "己": "土", "庚": "金", "辛": "金", "壬": "水", "癸": "水"}
+BR_EL = {"子": "水", "丑": "土", "寅": "木", "卯": "木", "辰": "土", "巳": "火", "午": "火", "未": "土", "申": "金", "酉": "金", "戌": "土", "亥": "水"}
+TERMS = [
     (1, 5, "小寒", "丑", 11), (2, 4, "立春", "寅", 0), (3, 6, "驚蟄", "卯", 1), (4, 5, "清明", "辰", 2),
     (5, 5, "立夏", "巳", 3), (6, 6, "芒種", "午", 4), (7, 7, "小暑", "未", 5), (8, 7, "立秋", "申", 6),
     (9, 7, "白露", "酉", 7), (10, 8, "寒露", "戌", 8), (11, 7, "立冬", "亥", 9), (12, 7, "大雪", "子", 10),
 ]
-_P9_BIAS = {"火": 0.012, "木": 0.008, "土": 0.006, "水": -0.004, "金": -0.006}
+PERIOD_9_BIAS = {"火": 0.012, "木": 0.008, "土": 0.006, "水": -0.004, "金": -0.006}
+# 在原有 1.3 基础上再放大 30%
+FONT_SCALE = round(1.3 * 1.3, 4)
 
 
-def _render_ticker_switch_dropdown(sym: str) -> None:
-    saved_wl = []
-    for key in ("watchlist", "tickers", "market_watch_tickers"):
-        raw = st.session_state.get(key)
-        if isinstance(raw, (list, tuple, set)):
-            saved_wl.extend([str(x).upper().strip() for x in raw if str(x).strip()])
-    options = list(dict.fromkeys([sym] + saved_wl + QUICK_TICKERS))
-    cur_idx = options.index(sym) if sym in options else 0
-    sel_key = f"p2_quick_switch_sel_{sym}"
-
-    def _on_pick_change() -> None:
-        new_sym = str(st.session_state.get(sel_key) or "").upper().strip()
-        if new_sym and new_sym != sym:
-            st.session_state["p2_active_ticker"] = new_sym
-            st.session_state["selected_ticker"] = new_sym
-            bump_calc_nonce()
-
-    st.selectbox(
-        "切换当前分析标的（新增个股请到 1. Market Watch）",
-        options=options,
-        index=cur_idx,
-        key=sel_key,
-        on_change=_on_pick_change,
-    )
+def _norm_sym(tk: str) -> str:
+    return str(tk or "NVDA").upper().strip().replace(".", "-")
 
 
-def _p9_weekly_bazi(dt: date, stock_el: str, ipo_branch: str, ipo_zodiac: str) -> dict:
+def _apply_mpl_font() -> None:
+    plt.rcParams["font.sans-serif"] = [
+        "Arial Unicode MS",
+        "Microsoft YaHei",
+        "Noto Sans CJK SC",
+        "Noto Sans CJK TC",
+        "SimHei",
+        "DejaVu Sans",
+    ]
+    plt.rcParams["axes.unicode_minus"] = False
+
+
+# ==================== 节气月令（已修跨年出口日期） ====================
+
+def get_company_weekly_bazi(
+    dt: datetime.date,
+    stock_el: str,
+    ipo_branch: str,
+    ipo_zodiac: str,
+) -> dict[str, Any]:
     y, m, d = dt.year, dt.month, dt.day
     ti, by = 11, y - 1
-    for i, (tm, td, tn, br, off) in enumerate(_P9_TERMS):
+    for i, (tm, td, _tn, br, off) in enumerate(TERMS):
         if (m, d) >= (tm, td):
-            ti, by = i, (y if m >= 2 else y - 1)
-    tm, td, tn, br, off = _P9_TERMS[ti]
-    ntm, ntd, _, _, _ = _P9_TERMS[(ti + 1) % 12]
-    next_year = y + 1 if (ti == 11 and m == 12) else (y + 1 if ntm < m else y)
-    edt = date(next_year, ntm, ntd) - timedelta(days=1)
+            ti = i
+            by = y if (m > 2 or (m == 2 and d >= 4)) else y - 1
 
-    stc = _P9_STEMS[(((by - 4) % 10 % 5) * 2 + 2 + off) % 10]
-    gz = f"{stc}{br}月"
-    m_br_el = _P9_BR_EL[br]
+    tm, td, tn, br, off = TERMS[ti]
+    ntm, ntd, _, _, _ = TERMS[(ti + 1) % 12]
+    if ti == 11 and m == 12:
+        exit_year = y + 1
+    elif ti == 11 and m == 1:
+        exit_year = y
+    else:
+        exit_year = y + 1 if ntm < m else y
+    edt = datetime.date(exit_year, ntm, ntd) - datetime.timedelta(days=1)
+
+    stc = STEMS[(((by - 4) % 10 % 5) * 2 + 2 + off) % 10]
+    gz, m_br_el = f"{stc}{br}月", BR_EL[br]
 
     is_alert = False
-    if _P9_CLASH[ipo_branch] == br:
-        tag = f"天剋地沖(沖公司屬{ipo_zodiac})" if stc in ("庚", "丙", "壬") else f"公司屬{ipo_zodiac}沖月"
+    if CLASH_MAP[ipo_branch] == br:
+        tag = f"天剋地沖(沖{ipo_zodiac})" if stc in ("庚", "丙", "壬") else f"公司屬{ipo_zodiac}沖月"
         is_alert = True
-    elif _P9_HARM[ipo_branch] == br:
-        tag = f"公司屬{ipo_zodiac}害月(防波動)"
+    elif HARM_MAP[ipo_branch] == br:
+        tag = f"公司屬{ipo_zodiac}害月"
         is_alert = True
-    elif br in _P9_TRIAD[ipo_branch]:
-        tag = f"公司屬{ipo_zodiac}三合旺局"
-    elif _P9_SIX_H[ipo_branch] == br:
-        tag = f"公司屬{ipo_zodiac}六合得助"
+    elif br in TRIAD_MAP[ipo_branch]:
+        tag = f"公司屬{ipo_zodiac}三合旺"
+    elif SIX_HARMONY[ipo_branch] == br:
+        tag = f"公司屬{ipo_zodiac}六合助"
     else:
-        tag = f"九運離火・{gz}運行"
+        tag = f"九運離火・{gz}"
 
     gen = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
     ctl = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
     if gen[m_br_el] == stock_el:
-        rel_s = f"{m_br_el}生{stock_el}助漲"
+        rel_s = f"{m_br_el}生{stock_el}"
     elif m_br_el == stock_el:
-        rel_s = f"同屬{stock_el}比和"
+        rel_s = f"同屬{stock_el}"
     elif gen[stock_el] == m_br_el:
-        rel_s = f"{stock_el}生{m_br_el}洩秀"
+        rel_s = f"{stock_el}生{m_br_el}"
     elif ctl[m_br_el] == stock_el:
-        rel_s = f"{m_br_el}剋{stock_el}受壓"
+        rel_s = f"{m_br_el}剋{stock_el}"
     else:
-        rel_s = f"{stock_el}剋{m_br_el}求財"
+        rel_s = f"{stock_el}剋{m_br_el}"
 
     return {
+        "gz": gz,
         "m_br_el": m_br_el,
         "tag": tag,
         "is_alert": is_alert,
@@ -179,102 +158,241 @@ def _p9_weekly_bazi(dt: date, stock_el: str, ipo_branch: str, ipo_zodiac: str) -
     }
 
 
-def _resolve_ipo_year(
-    t_obj: yf.Ticker,
-    hist_index: pd.DatetimeIndex,
+# ==================== 第 1 步：仓库优先，Yahoo 补缺 ====================
+
+def _load_repo_snapshot_item(sym_raw: str) -> dict[str, Any]:
+    sym_u = str(sym_raw or "").upper().strip()
+    snap_root = getattr(_ce, "SNAPSHOT_ROOT_DIR", "gex-oi-snapshots")
+    latest_path = os.path.join(snap_root, "latest.json")
+    item: dict[str, Any] = {}
+
+    if os.path.exists(latest_path):
+        try:
+            with open(latest_path, "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            for rec in payload.get("items") or []:
+                if str(rec.get("symbol") or "").upper().strip() == sym_u:
+                    item = dict(rec)
+                    break
+        except Exception:
+            pass
+
+    fallback_quotes = getattr(_ce, "FALLBACK_QUOTES", {})
+    if not item and sym_u in fallback_quotes:
+        fb = dict(fallback_quotes[sym_u])
+        item = {
+            "symbol": sym_u,
+            "today": fb.get("today"),
+            "prev": fb.get("prev"),
+            "ma20": fb.get("ma20"),
+            "ma50": fb.get("ma50"),
+            "ma200": fb.get("ma200"),
+            "hi52": fb.get("hi52"),
+            "lo52": fb.get("lo52"),
+            "pe": fb.get("pe"),
+            "rsi_14": fb.get("rsi"),
+            "earnings_date": fb.get("earnings_date"),
+        }
+
+    hist_points: list[tuple[datetime.date, float]] = []
+    for p in sorted(glob.glob(os.path.join(snap_root, "*", "gex_oi_*.json"))):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                d_payload = json.load(f)
+            d_str = str(d_payload.get("snapshot_date") or "")
+            dt_obj = datetime.date.fromisoformat(d_str[:10]) if len(d_str) >= 10 else None
+            if dt_obj is None:
+                continue
+            for rec in d_payload.get("items") or []:
+                if str(rec.get("symbol") or "").upper().strip() == sym_u:
+                    px = rec.get("today")
+                    if px is not None and float(px) > 0:
+                        hist_points.append((dt_obj, float(px)))
+                    break
+        except Exception:
+            continue
+
+    item["_repo_hist_points"] = sorted(hist_points, key=lambda x: x[0])
+    return item
+
+
+def _safe_date_from_ts(ts: Any) -> datetime.date | None:
+    try:
+        t = pd.Timestamp(ts)
+        if t.tzinfo is not None:
+            t = t.tz_convert("UTC").tz_localize(None)
+        return t.date()
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fetch_two_tier_options_and_earnings_hybrid(
     tk: str,
-    manual_ipo_year: int | None,
-) -> tuple[int, str]:
-    cur_year = date.today().year
-    if manual_ipo_year and 1900 <= int(manual_ipo_year) <= cur_year:
-        y = int(manual_ipo_year)
-        return y, f"{y}年 (手動指定)"
+    cp: float,
+    repo_item: dict[str, Any] | None = None,
+) -> tuple[dict[str, float], list[datetime.date], str]:
+    repo_item = repo_item or {}
+    sources: list[str] = []
 
-    tk_norm = tk.replace(".", "-")
-    if tk in _P9_IPO_YEAR_DB:
-        y = int(_P9_IPO_YEAR_DB[tk])
-        return y, f"{y}年 (內建基準)"
-    if tk_norm in _P9_IPO_YEAR_DB:
-        y = int(_P9_IPO_YEAR_DB[tk_norm])
-        return y, f"{y}年 (內建基準)"
+    repo_cw = repo_item.get("call_wall")
+    repo_pw = repo_item.get("put_wall")
 
-    try:
-        info = t_obj.info or {}
-        ts = info.get("firstTradeDateEpochUtc")
-        if ts:
-            dt_ipo = datetime.fromtimestamp(float(ts), tz=timezone.utc).date()
-            if 1900 <= dt_ipo.year <= cur_year:
-                return dt_ipo.year, str(dt_ipo)
-    except Exception:
-        pass
+    cw1 = float(repo_cw) if repo_cw not in (None, "", 0, 0.0) else round(cp * 1.08, 2)
+    pw1 = float(repo_pw) if repo_pw not in (None, "", 0, 0.0) else round(cp * 0.92, 2)
+    cw2 = round(max(cw1 * 1.06, cp * 1.15), 2)
+    pw2 = round(min(pw1 * 0.94, cp * 0.85), 2)
 
-    try:
-        max_hist = t_obj.history(period="max")
-        if max_hist is not None and not max_hist.empty:
-            idx = pd.DatetimeIndex(max_hist.index)
-            if idx.tz is not None:
-                idx = idx.tz_convert(None)
-            y = int(idx[0].year)
-            if 1900 <= y <= cur_year:
-                return y, f"{y}年 (MAX歷史起點)"
-    except Exception:
-        pass
+    if repo_cw not in (None, "", 0, 0.0) or repo_pw not in (None, "", 0, 0.0):
+        sources.append("仓库期权墙")
 
-    y_fallback = int(hist_index[0].year)
-    return y_fallback, f"{y_fallback}年 (5Y起點兜底)"
+    earn_dates: list[datetime.date] = []
+    ed_repo = str(repo_item.get("earnings_date") or "").strip()
+    if len(ed_repo) >= 10 and ed_repo[:4].isdigit():
+        try:
+            earn_dates.append(datetime.date.fromisoformat(ed_repo[:10]))
+            sources.append("仓库财报日")
+        except Exception:
+            pass
+
+    need_yf_walls = (repo_cw in (None, "", 0, 0.0)) or (repo_pw in (None, "", 0, 0.0))
+    if HAS_YF and yf is not None and cp > 0:
+        try:
+            t_obj = yf.Ticker(tk)
+            if need_yf_walls:
+                exps = list(t_obj.options or [])
+                if exps:
+                    all_c, all_p = [], []
+                    for e in exps[:4]:
+                        ch = t_obj.option_chain(e)
+                        if ch.calls is not None and not ch.calls.empty:
+                            all_c.append(ch.calls[["strike", "openInterest"]].copy())
+                        if ch.puts is not None and not ch.puts.empty:
+                            all_p.append(ch.puts[["strike", "openInterest"]].copy())
+                    if all_c:
+                        df_c = pd.concat(all_c, ignore_index=True)
+                        df_c["strike"] = pd.to_numeric(df_c["strike"], errors="coerce")
+                        df_c["openInterest"] = pd.to_numeric(df_c["openInterest"], errors="coerce").fillna(0)
+                        df_c = df_c.dropna(subset=["strike"]).groupby("strike", as_index=False)["openInterest"].sum()
+                        c_above = df_c[(df_c["strike"] >= cp * 0.98) & (df_c["strike"] <= cp * 1.35)].sort_values("openInterest", ascending=False)
+                        if len(c_above) >= 1:
+                            cw1 = float(c_above.iloc[0]["strike"])
+                            outer_c = c_above[c_above["strike"] > cw1]
+                            if not outer_c.empty:
+                                cw2 = float(outer_c.iloc[0]["strike"])
+                            elif len(c_above) >= 2:
+                                cw2 = float(c_above.iloc[1]["strike"])
+                    if all_p:
+                        df_p = pd.concat(all_p, ignore_index=True)
+                        df_p["strike"] = pd.to_numeric(df_p["strike"], errors="coerce")
+                        df_p["openInterest"] = pd.to_numeric(df_p["openInterest"], errors="coerce").fillna(0)
+                        df_p = df_p.dropna(subset=["strike"]).groupby("strike", as_index=False)["openInterest"].sum()
+                        p_below = df_p[(df_p["strike"] <= cp * 1.02) & (df_p["strike"] >= cp * 0.65)].sort_values("openInterest", ascending=False)
+                        if len(p_below) >= 1:
+                            pw1 = float(p_below.iloc[0]["strike"])
+                            outer_p = p_below[p_below["strike"] < pw1]
+                            if not outer_p.empty:
+                                pw2 = float(outer_p.iloc[0]["strike"])
+                            elif len(p_below) >= 2:
+                                pw2 = float(p_below.iloc[1]["strike"])
+                    sources.append("Yahoo补墙")
+            if not earn_dates:
+                ed_df = t_obj.get_earnings_dates(limit=8)
+                if ed_df is not None and not ed_df.empty:
+                    for ts in ed_df.index:
+                        d_obj = _safe_date_from_ts(ts)
+                        if d_obj is not None:
+                            earn_dates.append(d_obj)
+                    if earn_dates:
+                        sources.append("Yahoo补财报")
+        except Exception:
+            pass
+
+    walls = {"cw1": round(cw1, 2), "cw2": round(cw2, 2), "pw1": round(pw1, 2), "pw2": round(pw2, 2)}
+    return walls, sorted(set(earn_dates)), (" / ".join(sources) if sources else "比例参考")
 
 
-@st.cache_data(ttl=900, show_spinner=False)
-def _p9_compute_series(
+@st.cache_data(ttl=3600, show_spinner=False)
+def compute_company_series_hybrid(
     tk: str,
     stock_el: str,
-    suns: tuple[date, ...],
+    suns: tuple[datetime.date, ...],
     today_iso: str,
-    manual_ipo_year: int | None,
-):
-    if not HAS_YF or yf is None:
-        return None
-    today_dt = date.fromisoformat(today_iso)
-    t_obj = yf.Ticker(tk)
-    try:
-        hist_df = t_obj.history(period="5y")
-    except Exception:
-        return None
-    if hist_df is None or hist_df.empty or "Close" not in hist_df:
-        return None
-    if isinstance(hist_df.columns, pd.MultiIndex):
-        hist_df.columns = [str(c[0]) for c in hist_df.columns]
-    hist = pd.to_numeric(hist_df["Close"], errors="coerce").dropna()
-    if hist.empty:
-        return None
+    manual_ipo_y: int | None = None,
+    repo_today_px: float | None = None,
+    repo_hist_points: tuple[tuple[str, float], ...] = (),
+) -> tuple[list[float] | None, list[bool] | None, float | None, float | None, str | None, str | None, str, str]:
+    today = datetime.date.fromisoformat(today_iso)
+    sym_norm = _norm_sym(tk)
+    src_note = "仓库快照"
 
-    idx = pd.DatetimeIndex(hist.index)
-    if idx.tz is not None:
-        idx = idx.tz_convert(None)
-    hist.index = idx
+    hist_series = pd.Series(dtype=float)
+    if repo_hist_points:
+        idx = pd.DatetimeIndex([pd.Timestamp(d) for d, _ in repo_hist_points])
+        vals = [float(p) for _, p in repo_hist_points]
+        hist_series = pd.Series(vals, index=idx).sort_index()
+        hist_series = hist_series[~hist_series.index.duplicated(keep="last")]
 
-    cp = round(float(hist.iloc[-1]), 2)
-    try:
-        intraday = t_obj.history(period="5d", interval="5m", prepost=True)
-        if intraday is not None and not intraday.empty and "Close" in intraday:
-            if isinstance(intraday.columns, pd.MultiIndex):
-                intraday.columns = [str(c[0]) for c in intraday.columns]
-            c_s = pd.to_numeric(intraday["Close"], errors="coerce").dropna()
-            if not c_s.empty and float(c_s.iloc[-1]) > 0:
-                cp = round(float(c_s.iloc[-1]), 2)
-    except Exception:
-        pass
+    need_yf_hist = len(hist_series) < 120
+    t_obj = None
+    if need_yf_hist and HAS_YF and yf is not None:
+        try:
+            t_obj = yf.Ticker(tk)
+            raw_h = t_obj.history(period="5y", auto_adjust=False)
+            if raw_h is not None and not raw_h.empty and "Close" in raw_h:
+                if isinstance(raw_h.columns, pd.MultiIndex):
+                    raw_h.columns = [str(c[0]) for c in raw_h.columns]
+                yf_close = pd.to_numeric(raw_h["Close"], errors="coerce").dropna()
+                if not yf_close.empty:
+                    yf_idx = pd.DatetimeIndex(yf_close.index)
+                    if yf_idx.tz is not None:
+                        yf_idx = yf_idx.tz_convert(None)
+                    yf_close.index = yf_idx
+                    hist_series = yf_close if hist_series.empty else pd.concat([yf_close, hist_series]).sort_index()
+                    hist_series = hist_series[~hist_series.index.duplicated(keep="last")]
+                    src_note = "仓库+Yahoo补5Y历史"
+        except Exception:
+            pass
 
-    ipo_y, ipo_dt_str = _resolve_ipo_year(t_obj, hist.index, tk, manual_ipo_year)
-    ipo_stem = _P9_STEMS[(ipo_y - 4) % 10]
-    ipo_branch = _P9_BRANCHES[(ipo_y - 4) % 12]
-    ipo_zodiac = _P9_ZODIAC[(ipo_y - 4) % 12]
-    ipo_el = _P9_STEM_EL[ipo_stem]
-    bg_desc = f"上市基準 {ipo_dt_str} | 年柱【{ipo_stem}{ipo_branch}・屬{ipo_zodiac}・先天{ipo_el}】"
+    if hist_series.empty and (repo_today_px is None or repo_today_px <= 0):
+        return None, None, None, None, None, None, "未知", "无数据"
 
-    w_close = hist.resample("W-SUN").last().dropna()
+    if hist_series.empty:
+        cp = round(float(repo_today_px), 2)
+        hist_series = pd.Series([cp], index=pd.DatetimeIndex([pd.Timestamp(today)]))
+    else:
+        cp = round(float(repo_today_px) if (repo_today_px and repo_today_px > 0) else float(hist_series.iloc[-1]), 2)
+
+    founding_map = getattr(_ce, "KNOWN_FOUNDING_DATES", {})
+    if manual_ipo_y:
+        ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
+    elif tk.upper() in founding_map:
+        ipo_dt_str = str(founding_map[tk.upper()])
+        ipo_y = int(ipo_dt_str[:4])
+    elif sym_norm in DEFAULT_IPO_YEAR_DB:
+        ipo_y = DEFAULT_IPO_YEAR_DB[sym_norm]
+        ipo_dt_str = f"{ipo_y}年 (內建基準)"
+    else:
+        ipo_y, ipo_dt_str = int(hist_series.index[0].year), f"{hist_series.index[0].year}年"
+        if HAS_YF and yf is not None:
+            try:
+                t_obj = t_obj or yf.Ticker(tk)
+                ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
+                if ipo_ts:
+                    ipo_dt = datetime.datetime.fromtimestamp(float(ipo_ts), tz=datetime.timezone.utc).date()
+                    ipo_y, ipo_dt_str = ipo_dt.year, str(ipo_dt)
+            except Exception:
+                pass
+
+    ipo_st = STEMS[(ipo_y - 4) % 10]
+    ipo_br = BRANCHES[(ipo_y - 4) % 12]
+    ipo_zod = ZODIAC_NAMES[(ipo_y - 4) % 12]
+    ipo_el = STEM_EL[ipo_st]
+    bg_desc = f"上市基準 {ipo_dt_str} | 公司年柱【{ipo_st}{ipo_br}・屬{ipo_zod}・先天{ipo_el}】"
+
+    w_close = hist_series.resample("W-SUN").last().dropna()
     w_ret = w_close.pct_change().dropna()
-    iso_map = w_ret.groupby(w_ret.index.isocalendar().week).mean().to_dict() if not w_ret.empty else {}
+    iso_w_map = w_ret.groupby(w_ret.index.isocalendar().week).mean().to_dict() if not w_ret.empty else {}
     w_vol = float(w_ret.tail(104).std()) if not w_ret.empty else 0.03
     if not np.isfinite(w_vol) or w_vol <= 0:
         w_vol = 0.03
@@ -289,174 +407,228 @@ def _p9_compute_series(
     }
 
     prices, flags, sp = [], [], cp
-    p9_bias = _P9_BIAS.get(stock_el, 0.0)
+    p9_bias = PERIOD_9_BIAS.get(stock_el, 0.0)
     for dt in suns:
-        ws = _p9_weekly_bazi(dt, stock_el, ipo_branch, ipo_zodiac)
-        if dt <= today_dt:
-            sub = hist[hist.index <= pd.Timestamp(dt)]
+        ws = get_company_weekly_bazi(dt, stock_el, ipo_br, ipo_zod)
+        if dt <= today:
+            sub = hist_series[hist_series.index <= pd.Timestamp(dt)]
             rp = round(float(sub.iloc[-1]), 2) if not sub.empty else cp
             prices.append(rp)
             flags.append(True)
             sp = rp
         else:
-            iso_w = int(dt.isocalendar()[1])
-            hist_wr = float(iso_map.get(iso_w, 0.002))
+            hist_wr = float(iso_w_map.get(dt.isocalendar()[1], 0.002))
             if not np.isfinite(hist_wr):
                 hist_wr = 0.002
             br_el = ws["m_br_el"]
-            elem_force = (dir_rules[stock_el][br_el] * 0.65 + dir_rules[ipo_el][br_el] * 0.35) * w_vol
+            elem_f = (dir_rules[stock_el][br_el] * 0.65 + dir_rules[ipo_el][br_el] * 0.35) * w_vol
             clash_drag = -0.25 * w_vol if ws["is_alert"] else 0.0
             mean_rev = (cp - sp) / cp * 0.045 if cp > 0 else 0.0
-            step_r = (hist_wr * 0.60) + elem_force + clash_drag + (p9_bias / 4.0) + mean_rev
-            sp = round(max(cp * 0.35, sp * (1.0 + step_r)), 2)
+            sp = round(max(cp * 0.35, sp * (1.0 + hist_wr * 0.60 + elem_f + clash_drag + p9_bias / 4.0 + mean_rev)), 2)
             prices.append(sp)
             flags.append(False)
 
-    return prices, flags, cp, ann_vol, ipo_branch, ipo_zodiac, bg_desc
+    return prices, flags, cp, ann_vol, ipo_br, ipo_zod, bg_desc, src_note
 
 
-def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None) -> None:
-    tk = str(symbol or "NVDA").upper().strip()
-    tk_norm = tk.replace(".", "-")
-    default_el = _P9_STOCK_DB.get(tk) or _P9_STOCK_DB.get(tk_norm) or "火"
-    default_ipo_y = _P9_IPO_YEAR_DB.get(tk) or _P9_IPO_YEAR_DB.get(tk_norm) or 2000
+# ==================== 21 因子汇总表 + 独立 21 因子页面 ====================
 
-    st.markdown(
-        f"<div style='background:#07193d; border:1px solid #1e3a8a; border-radius:8px; "
-        f"padding:10px 14px; margin:8px 0 6px 0; font-size:18px; font-weight:800; color:#f8fafc;'>"
-        f"🔥 九紫離火運・{tk} 12個月雙軌能量推演（純公司自身九運背景 · 預設展開）</div>",
-        unsafe_allow_html=True,
-    )
+def _score_to_light(score: float) -> str:
+    if score >= 62.0:
+        return "绿灯·适合进场"
+    if score >= 46.0:
+        return "黄灯·谨慎观望/分批"
+    return "红灯·暂不适合进场"
 
-    c1, c2, c3 = st.columns([1.2, 1.2, 1.6])
-    el_opts = ["火", "水", "金", "木", "土"]
-    with c1:
-        stock_el = st.selectbox(
-            "公司產業五行",
-            el_opts,
-            index=el_opts.index(default_el) if default_el in el_opts else 0,
-            key=f"p2_p9_el_{tk}",
-        )
-    with c2:
-        custom_ipo = st.checkbox("手動指定上市年份", value=False, key=f"p2_p9_ipo_chk_{tk}")
-    with c3:
-        manual_ipo_y = (
-            int(st.number_input("上市年份", min_value=1900, max_value=2026, value=default_ipo_y, key=f"p2_p9_ipo_yr_{tk}"))
-            if custom_ipo else None
-        )
 
-    today = date.today()
-    cur_y, cur_m = today.year, today.month
-    start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
-    prev_ym = f"{start_y:04d}-{start_m:02d}"
-    curr_ym = f"{cur_y:04d}-{cur_m:02d}"
+def _build_21_factor_records_from_dual_track(
+    tk: str,
+    stock_el: str,
+    ipo_zod: str,
+    cp: float,
+    ann_vol: float,
+    prices: list[float],
+    flags: list[bool],
+    walls: dict[str, float],
+    earn_dates: list[datetime.date],
+    repo_item: dict[str, Any],
+    today: datetime.date,
+) -> list[dict[str, Any]]:
+    cw1, cw2, pw1, pw2 = walls["cw1"], walls["cw2"], walls["pw1"], walls["pw2"]
+    pct_cw1 = (cw1 - cp) / cp * 100.0 if cp > 0 else 0.0
+    pct_pw1 = (pw1 - cp) / cp * 100.0 if cp > 0 else 0.0
 
-    bounds, suns_list = [], []
-    cy, cm = start_y, start_m
-    for _ in range(12):
-        ms = date(cy, cm, 1)
-        ld = calendar.monthrange(cy, cm)[1]
-        me = date(cy, cm, ld)
-        bounds.append({
-            "ym": f"{cy:04d}-{cm:02d}",
-            "st": ms,
-            "nst": me + timedelta(days=1),
-            "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{ld:02d})",
-            "mid": date(cy, cm, 15),
+    fut_prices = [p for p, f in zip(prices, flags) if not f]
+    proj_pct = ((fut_prices[-1] - cp) / cp * 100.0) if (fut_prices and cp > 0) else 0.0
+    hi_12m = max(prices) if prices else cp
+    lo_12m = min(prices) if prices else cp
+    dd_12m = ((cp - hi_12m) / hi_12m * 100.0) if hi_12m > 0 else 0.0
+
+    future_earns = [d for d in earn_dates if d >= today]
+    next_earn = future_earns[0] if future_earns else None
+    days_to_earn = (next_earn - today).days if next_earn else None
+
+    ma20 = float(repo_item.get("ma20") or cp)
+    ma50 = float(repo_item.get("ma50") or cp)
+    ma200 = float(repo_item.get("ma200") or cp)
+    rsi14 = float(repo_item.get("rsi_14") or 50.0)
+    pe_val = repo_item.get("pe")
+    pe_num = float(pe_val) if pe_val not in (None, "", "—") else 22.0
+    pe_txt = f"{pe_num:.1f}x" if pe_val not in (None, "", "—") else "—"
+    pcr_val = repo_item.get("pcr")
+    pcr_num = float(pcr_val) if pcr_val not in (None, "", "—") else 1.0
+    gex_val = repo_item.get("gex_proxy")
+    gex_num = float(gex_val) if gex_val not in (None, "", "—") else 0.0
+
+    wall_mid = (cw1 + pw1) * 0.5
+    opt_score = float(np.clip(50.0 + ((wall_mid - cp) / cp * 180.0 if cp > 0 else 0.0), 20.0, 90.0))
+    proj_score = float(np.clip(55.0 + proj_pct * 1.4, 20.0, 92.0))
+    earn_score = 45.0 if (days_to_earn is not None and days_to_earn <= 7) else (58.0 if days_to_earn is not None else 55.0)
+    vol_score = float(np.clip(78.0 - max(0.0, ann_vol * 100.0 - 25.0) * 1.1, 25.0, 85.0))
+    tech_score = float(np.clip(50.0 + (12.0 if cp >= ma20 else -8.0) + (10.0 if cp >= ma50 else -6.0) + (8.0 if cp >= ma200 else -6.0), 20.0, 90.0))
+
+    raw_rows = [
+        (1, "基本面", "基本面与盈利质量因子", 60.0, f"PE {pe_txt}｜现价 ${cp:.2f}", "结合财报预期与估值锚点核查", "bar", ["PE参考", "现价/10", "MA50/10"], [pe_num, cp / 10.0, ma50 / 10.0]),
+        (2, "宏观", "九紫离火运与月令宏观因子", round(proj_score, 1), f"九运{stock_el}股·公司屬{ipo_zod}", "参考干支月令与冲合提示控制节奏", "gauge", ["宏观分"], [proj_score]),
+        (3, "估值", "双档期权墙与估值空间因子", round(opt_score, 1), f"1st CW ${cw1:.2f}({pct_cw1:+.1f}%) / PW ${pw1:.2f}({pct_pw1:+.1f}%)", "靠近 CW1 减仓、靠近 PW1 观察承接", "bar", ["PW2", "PW1", "现价", "CW1", "CW2"], [pw2, pw1, cp, cw1, cw2]),
+        (4, "筹码", "未平仓 OI 与 GEX 代理因子", 63.0 if gex_num >= 0 else 50.0, f"GEX {gex_val if gex_val is not None else '—'}｜PCR {pcr_val if pcr_val is not None else '—'}", "观察做市商对冲方向与墙体稳固度", "bar", ["GEX代理", "PCR×50"], [gex_num, pcr_num * 50.0]),
+        (5, "技术", "均线排列与 RSI14 动量因子", round(tech_score, 1), f"MA20 ${ma20:.2f}｜MA50 ${ma50:.2f}｜RSI {rsi14:.1f}", "顺均线趋势分批，避免 RSI 极端追高", "bar", ["MA20", "MA50", "MA200", "现价"], [ma20, ma50, ma200, cp]),
+        (6, "五行", "公司先天五行与产业共振", round((proj_score + opt_score) * 0.5, 1), f"产业{stock_el} × 12M推演 {proj_pct:+.1f}%", "双轨未来路径斜率交叉验证", "gauge", ["五行共振"], [(proj_score + opt_score) * 0.5]),
+        (7, "季节", "12个月节气与出口窗口因子", 58.0, f"12M区间 ${lo_12m:.2f}~${hi_12m:.2f}", "避开节气交割与流动性偏淡时段", "bar", ["12M低", "现价", "12M高"], [lo_12m, cp, hi_12m]),
+        (8, "期权墙", "1st/2nd Call & Put Wall 结构", round(opt_score, 1), f"2nd PW ${pw2:.2f} ~ 2nd CW ${cw2:.2f}", "两档墙决定波段止盈与极限地板", "bar", ["2nd PW", "1st PW", "1st CW", "2nd CW"], [pw2, pw1, cw1, cw2]),
+        (9, "舆情", "新闻与事件催化因子", 55.0, "同步 Market Watch 突发跳出栏", "重大消息落地后再确认方向", "gauge", ["舆情分"], [55.0]),
+        (10, "财报", "财报日历与事件波动因子", earn_score, f"下一财报：{next_earn} ({days_to_earn}天)" if next_earn else "暂无近期财报日", "财报前降杠杆或分批锁利", "bar", ["距财报天", "安全线"], [float(days_to_earn if days_to_earn is not None else 30), 14.0]),
+        (11, "联动", "供应链与同板块联动因子", 57.0, f"标的 {tk} 跨周期对照", "对比龙头与 ETF 相对强弱", "gauge", ["联动分"], [57.0]),
+        (12, "价位", "挂单承接与止盈梯队因子", round(float(np.clip(50.0 + abs(pct_pw1) * 1.2, 35.0, 82.0)), 1), f"买防 PW1 ${pw1:.2f} / PW2 ${pw2:.2f}", "预留阶梯限价单，不一次性打满", "bar", ["PW2", "PW1", "现价"], [pw2, pw1, cp]),
+        (13, "波动", "年化波动率与动态止损因子", round(vol_score, 1), f"年化波幅 {ann_vol * 100:.1f}%", "高波标的拉宽止损或降低单笔仓位", "bar", ["日波%", "周波%", "年波%"], [round(ann_vol / np.sqrt(252) * 100, 2), round(ann_vol / np.sqrt(52) * 100, 2), round(ann_vol * 100, 1)]),
+        (14, "共振", "双轨推演与期权墙综合共振", round((proj_score * 0.45 + opt_score * 0.55), 1), f"推演终点 {proj_pct:+.1f}%", "多因子同向再放大仓位", "gauge", ["共振分"], [(proj_score * 0.45 + opt_score * 0.55)]),
+        (15, "利率", "利率与折现率环境因子", 55.0, "结合美债/资金成本观察", "利率波动期优先现金流与核心资产", "gauge", ["利率分"], [55.0]),
+        (16, "波幅梯", "历史与推演振幅分层因子", round(vol_score, 1), f"12M振幅 {((hi_12m - lo_12m) / cp * 100.0 if cp > 0 else 0.0):.1f}%", "按振幅档位拆解日内与波段仓位", "bar", ["12M振幅%", "推演%"], [round((hi_12m - lo_12m) / cp * 100.0 if cp > 0 else 0.0, 1), round(proj_pct, 1)]),
+        (17, "Gamma", "Gamma 翻转与墙体吸力因子", 60.0 if cw1 > cp > pw1 else 45.0, f"现价处于 PW1~CW1 {'内' if pw1 <= cp <= cw1 else '外'}", "突破或跌破主墙后关注加速段", "bar", ["PW1距%", "CW1距%"], [round(pct_pw1, 1), round(pct_cw1, 1)]),
+        (18, "量能", "量价承接与流动性因子", 56.0, "结合盘中成交量与快照同步", "放量突破墙体有效性更高", "gauge", ["量能分"], [56.0]),
+        (19, "美元", "汇率与跨市场相对强弱", 55.0, "USD / GBP 资金成本参考", "英区账户兼顾汇率与结算成本", "gauge", ["美元分"], [55.0]),
+        (20, "日历", "到期结算与调仓窗口因子", 54.0 if (14 <= today.day <= 21) else 62.0, f"当前日期 {today.isoformat()}", "结算周注意尾盘波动放大", "bar", ["当月日", "结算窗"], [float(today.day), 21.0]),
+        (21, "回撤", "12M 高点回撤缓冲因子", round(float(np.clip(55.0 + abs(dd_12m) * 0.7, 35.0, 82.0)), 1), f"距12M高点 {dd_12m:.1f}%", "保留现金缓冲应对深水插针", "bar", ["12M回撤%", "PW1距%"], [round(dd_12m, 1), round(pct_pw1, 1)]),
+    ]
+
+    records: list[dict[str, Any]] = []
+    for idx, short_t, title, sc, readout, summary, kind, labels, vals in raw_rows:
+        sc_f = float(sc)
+        records.append({
+            "idx": idx,
+            "short_title": short_t,
+            "title": title,
+            "score": round(sc_f, 1),
+            "light": _score_to_light(sc_f),
+            "readout": readout,
+            "summary": summary,
+            "kind": kind,
+            "labels": labels,
+            "vals": vals,
         })
-        cur = ms
-        while cur <= me:
-            if cur.weekday() == 6:
-                suns_list.append(cur)
-            cur += timedelta(days=1)
-        cm = 1 if cm == 12 else cm + 1
-        if cm == 1:
-            cy += 1
-    suns = tuple(suns_list)
+    return records
 
-    res = _p9_compute_series(tk, stock_el, suns, today.isoformat(), manual_ipo_y)
-    if res is None:
-        st.warning(f"暫無法抓取 {tk} 的 5 年週線推演數據（部分 ETF/代碼如 VUAG.L 欄位可能受限）。")
-        return
-    prices, flags, cp, ann_vol, ipo_branch, ipo_zodiac, bg_desc = res
-    disp_px = fallback_spot if (fallback_spot and fallback_spot > 0) else cp
-    st.caption(f"{bg_desc} | 參考現價：${disp_px:.2f} | 年化波幅：±{ann_vol * 100:.1f}%")
 
-    ymin, ymax = min(prices) * 0.90, max(prices) * 1.15
-
-    def _draw_track(sub_bounds, title_txt):
-        s_start, s_end = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
-        idx_list = [i for i, d in enumerate(suns) if s_start <= d < s_end]
-        if not idx_list:
-            return
-        sub_d = [suns[i] for i in idx_list]
-        sub_p = [prices[i] for i in idx_list]
-        sub_f = [flags[i] for i in idx_list]
-
-        plt.rcParams["font.sans-serif"] = [
-            "Noto Sans CJK SC", "Noto Sans CJK TC", "Arial Unicode MS",
-            "Microsoft YaHei", "SimHei", "DejaVu Sans",
-        ]
-        fig, ax = plt.subplots(figsize=(17.5, 6.2), dpi=130)
-        fig.patch.set_facecolor("#0b1324")
-        ax.set_facecolor("#0f1b33")
-        plt.subplots_adjust(bottom=0.28)
-
-        for b in sub_bounds:
-            if b["ym"] == prev_ym:
-                ax.axvspan(b["st"], b["nst"], color="#334155", alpha=0.35)
-            elif b["ym"] == curr_ym:
-                ax.axvspan(b["st"], b["nst"], color="#eab308", alpha=0.18)
-            ax.axvline(b["st"], color="#64748b", lw=1.2)
-        ax.axvline(s_end, color="#64748b", lw=1.2)
-
-        acts_d = [sub_d[k] for k, f in enumerate(sub_f) if f]
-        acts_p = [sub_p[k] for k, f in enumerate(sub_f) if f]
-        futs_d = ([acts_d[-1]] if acts_d else []) + [sub_d[k] for k, f in enumerate(sub_f) if not f]
-        futs_p = ([acts_p[-1]] if acts_d else []) + [sub_p[k] for k, f in enumerate(sub_f) if not f]
-
-        if acts_d:
-            ax.plot(acts_d, acts_p, color="#38bdf8", lw=2.6, marker="o", ms=5.5, label="真實歷史週線")
-        if len(futs_d) > 1:
-            ax.plot(futs_d, futs_p, color="#f87171", lw=2.4, ls="--", marker="D", ms=5.0, label="九運×公司推演")
-
-        for d, p, f in zip(sub_d, sub_p, sub_f):
-            ax.annotate(
-                f"${p}",
-                (d, p),
-                xytext=(0, 7),
-                textcoords="offset points",
-                ha="center",
-                fontsize=7.8,
-                color="#bae6fd" if f else "#fecaca",
+def _build_mini_factor_fig(rec: dict[str, Any]) -> go.Figure:
+    sc = float(rec["score"])
+    accent = "#22c55e" if sc >= 62.0 else ("#facc15" if sc >= 46.0 else "#ef4444")
+    if rec.get("kind") == "gauge":
+        fig = go.Figure(
+            go.Indicator(
+                mode="gauge+number",
+                value=sc,
+                number=dict(font=dict(size=32, color=accent)),
+                gauge=dict(
+                    axis=dict(range=[0, 100], tickfont=dict(size=12)),
+                    bar=dict(color=accent),
+                    bgcolor="#091d42",
+                ),
             )
+        )
+        fig.update_layout(height=250, margin=dict(l=18, r=18, t=24, b=10))
+    else:
+        labels = rec.get("labels") or ["指标"]
+        vals = rec.get("vals") or [sc]
+        fig = go.Figure(
+            go.Bar(
+                x=labels,
+                y=vals,
+                marker_color=accent,
+                text=[f"{float(v):.1f}" for v in vals],
+                textposition="outside",
+            )
+        )
+        fig.update_layout(
+            height=250,
+            margin=dict(l=16, r=16, t=26, b=36),
+            xaxis=dict(tickfont=dict(size=12, color="#e2e8f0")),
+            yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=12, color="#cbd5e1")),
+        )
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="#07193d",
+        plot_bgcolor="#091d42",
+    )
+    return fig
 
-        ax.set_xticks(sub_d)
-        ax.set_xticklabels([str(d.day) for d in sub_d], fontsize=8.5, color="#cbd5e1")
-        ax.set_ylim(ymin, ymax)
-        ax.tick_params(axis="y", colors="#cbd5e1")
-        ax.set_title(title_txt, fontsize=11, fontweight="bold", loc="left", color="#e2e8f0")
 
-        for b in sub_bounds:
-            cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
-            ld = _p9_weekly_bazi(b["mid"], stock_el, ipo_branch, ipo_zodiac)
-            ax.text(cx, -0.12, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.0, color="#7dd3fc")
-            ax.text(cx, -0.22, ld["tag"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=7.8, color="#fca5a5" if ld["is_alert"] else "#86efac")
+def _build_factor_detail_chart(
+    tk: str,
+    rec: dict[str, Any],
+    cp: float,
+    prices: list[float],
+    walls: dict[str, float],
+) -> go.Figure:
+    idx = int(rec["idx"])
+    sc = float(rec["score"])
+    accent = "#22c55e" if sc >= 62.0 else ("#facc15" if sc >= 46.0 else "#ef4444")
 
-        ax.grid(True, axis="y", ls="--", alpha=0.22, color="#94a3b8")
-        ax.legend(loc="upper left", fontsize=8.2, facecolor="#0f1b33", edgecolor="#334155", labelcolor="#e2e8f0")
-        st.pyplot(fig, use_container_width=True)
-        plt.close(fig)
+    steps = list(range(1, 13))
+    base_curve = np.linspace(max(20.0, sc - 8.0), min(95.0, sc + 6.0), 12)
+    if prices and cp > 0:
+        tail_p = np.asarray(prices[-12:] if len(prices) >= 12 else prices, dtype=float)
+        rel_shift = np.clip((tail_p - cp) / cp * 120.0, -18.0, 18.0)
+        if len(rel_shift) == 12:
+            curve = np.clip(base_curve * 0.65 + (sc + rel_shift) * 0.35, 5.0, 100.0)
+        else:
+            curve = base_curve
+    else:
+        curve = base_curve
 
-    _draw_track(bounds[:6], f"上軌（前 6 個月）：{bounds[0]['ym']} ~ {bounds[5]['ym']}")
-    _draw_track(bounds[6:], f"下軌（後 6 個月）：{bounds[6]['ym']} ~ {bounds[11]['ym']}")
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=[f"M{m:02d}" for m in steps],
+            y=np.round(curve, 1),
+            mode="lines+markers",
+            name=f"F{idx:02d} 轨迹",
+            line=dict(color=accent, width=3),
+            marker=dict(size=7),
+        )
+    )
+    fig.add_hline(y=62.0, line_dash="dash", line_color="#22c55e", annotation_text="绿灯 62")
+    fig.add_hline(y=46.0, line_dash="dot", line_color="#ef4444", annotation_text="红灯 46")
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="#07193d",
+        plot_bgcolor="#091d42",
+        height=290,
+        margin=dict(l=18, r=18, t=34, b=28),
+        title=dict(
+            text=f"p2_f{idx:02d} · {rec['title']}（现价 ${cp:.2f} / CW1 ${walls['cw1']:.2f} / PW1 ${walls['pw1']:.2f}）",
+            font=dict(size=14, color="#f8fafc"),
+        ),
+        yaxis=dict(range=[0, 105], gridcolor="#1e3a8a"),
+        showlegend=False,
+    )
+    return fig
 
 
-def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
+def _render_21_factors_summary_section(tk: str, records: list[dict[str, Any]], include_mini_grid: bool = True) -> None:
     st.markdown(
         f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
-        f"padding:10px 14px; margin:14px 0 8px 0; font-size:19px; font-weight:800; color:#f8fafc;'>"
-        f"📋 统计21个因素的结果 — {symbol}（全量汇总图表与明细）</div>",
+        f"padding:12px 16px; margin:18px 0 10px 0; font-size:24px; font-weight:800; color:#f8fafc;'>"
+        f"📋 统计21个因素的结果 — {tk}（双轨 walls / earn_dates / prices 联动汇总）</div>",
         unsafe_allow_html=True,
     )
 
@@ -490,19 +662,19 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         template="plotly_dark",
         paper_bgcolor="#07193d",
         plot_bgcolor="#091d42",
-        height=420,
-        margin=dict(l=20, r=20, t=30, b=95),
-        yaxis=dict(range=[0, 108], gridcolor="#1e3a8a"),
-        xaxis=dict(tickangle=-35, tickfont=dict(size=12, color="#e2e8f0")),
+        height=460,
+        margin=dict(l=24, r=24, t=36, b=108),
+        yaxis=dict(range=[0, 110], gridcolor="#1e3a8a", tickfont=dict(size=15)),
+        xaxis=dict(tickangle=-35, tickfont=dict(size=15, color="#e2e8f0")),
     )
-    st.plotly_chart(fig_sum, width="stretch", key=f"p2_21_summary_chart_{symbol}")
+    st.plotly_chart(fig_sum, use_container_width=True, key=f"p9_21_summary_chart_{tk}")
 
     df_sum = pd.DataFrame(
         [
             {
                 "序号": f"{r['idx']:02d}",
                 "因素标目": r["title"],
-                "得分": round(float(r["score"]), 1),
+                "得分": r["score"],
                 "灯号结果": r["light"],
                 "核心读取": r["readout"],
                 "操盘结论": r["summary"],
@@ -512,1059 +684,382 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     )
     st.dataframe(df_sum, use_container_width=True, hide_index=True)
 
-
-def _pick_row_series(df: pd.DataFrame | None, candidates: list[str]) -> pd.Series | None:
-    if df is None or not isinstance(df, pd.DataFrame) or df.empty:
-        return None
-    idx_map = {str(i).strip().lower(): i for i in df.index}
-    for cand in candidates:
-        key = cand.strip().lower()
-        if key in idx_map:
-            s = pd.to_numeric(df.loc[idx_map[key]], errors="coerce").dropna()
-            if len(s) > 0:
-                return s
-    for cand in candidates:
-        key = cand.strip().lower()
-        for low_k, orig_i in idx_map.items():
-            if key in low_k:
-                s = pd.to_numeric(df.loc[orig_i], errors="coerce").dropna()
-                if len(s) > 0:
-                    return s
-    return None
-
-
-def _calc_yoy_from_series(s: pd.Series | None) -> float | None:
-    if s is None or len(s) < 5:
-        return None
-    cur_v = float(s.iloc[0])
-    prev_yoy_v = float(s.iloc[4])
-    if abs(prev_yoy_v) > 1e-6:
-        return round(((cur_v - prev_yoy_v) / abs(prev_yoy_v)) * 100.0, 1)
-    return None
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def _yf_direct_snapshot(sym: str) -> dict:
-    if yf is None:
-        return {}
-    out: dict = {}
-    try:
-        tk = yf.Ticker(sym)
-        hist = tk.history(period="6mo", interval="1d", auto_adjust=False)
-        if hist is not None and not hist.empty:
-            hist = hist.reset_index()
-            if "Date" not in hist.columns and "Datetime" in hist.columns:
-                hist["Date"] = hist["Datetime"]
-            out["hist_df"] = hist
-            closes = pd.to_numeric(hist["Close"], errors="coerce").dropna()
-            vols = pd.to_numeric(hist["Volume"], errors="coerce").dropna() if "Volume" in hist.columns else pd.Series(dtype=float)
-            if len(closes) >= 1:
-                out["price"] = round(float(closes.iloc[-1]), 2)
-                out["prev"] = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else out["price"]
-                out["ma20"] = round(float(closes.tail(20).mean()), 2)
-                out["ma50"] = round(float(closes.tail(50).mean()), 2)
-                out["ma200"] = round(float(closes.tail(200).mean()), 2)
-                out["hi52"] = round(float(closes.max()), 2)
-                out["lo52"] = round(float(closes.min()), 2)
-                if len(closes) >= 15:
-                    delta = closes.diff()
-                    gain = delta.clip(lower=0).rolling(14).mean()
-                    loss = (-delta.clip(upper=0)).rolling(14).mean()
-                    rs = gain / loss.replace(0, np.nan)
-                    rsi_s = 100.0 - (100.0 / (1.0 + rs))
-                    if pd.notna(rsi_s.iloc[-1]):
-                        out["rsi"] = round(float(rsi_s.iloc[-1]), 1)
-                rets = closes.pct_change().dropna()
-                if len(rets) >= 5:
-                    out["annual_vol"] = round(float(rets.std() * np.sqrt(252.0)), 4)
-            if len(vols) >= 5 and float(vols.tail(20).mean()) > 0:
-                out["vol_ratio"] = round(float(vols.iloc[-1] / vols.tail(20).mean()), 2)
-
-        info = {}
-        try:
-            info = tk.info or {}
-        except Exception:
-            info = {}
-
-        if isinstance(info, dict) and info:
-            if info.get("shortName") or info.get("longName"):
-                out["name"] = info.get("shortName") or info.get("longName")
-            if info.get("currentPrice") or info.get("regularMarketPrice"):
-                out["price"] = round(float(info.get("currentPrice") or info.get("regularMarketPrice")), 2)
-            if info.get("previousClose") or info.get("regularMarketPreviousClose"):
-                out["prev"] = round(float(info.get("previousClose") or info.get("regularMarketPreviousClose")), 2)
-            if info.get("trailingPE") or info.get("forwardPE"):
-                out["pe"] = round(float(info.get("trailingPE") or info.get("forwardPE")), 2)
-            if info.get("targetMeanPrice"):
-                out["tgt_px"] = round(float(info.get("targetMeanPrice")), 2)
-            if info.get("fiftyTwoWeekHigh"):
-                out["hi52"] = round(float(info.get("fiftyTwoWeekHigh")), 2)
-            if info.get("fiftyTwoWeekLow"):
-                out["lo52"] = round(float(info.get("fiftyTwoWeekLow")), 2)
-            if info.get("revenueGrowth") is not None:
-                out["rev_growth"] = round(float(info.get("revenueGrowth")) * 100.0, 1)
-            if info.get("earningsGrowth") is not None:
-                out["earn_growth"] = round(float(info.get("earningsGrowth")) * 100.0, 1)
-            if info.get("returnOnEquity") is not None:
-                out["roe"] = round(float(info.get("returnOnEquity")) * 100.0, 1)
-            fcf = info.get("freeCashflow")
-            rev = info.get("totalRevenue")
-            if fcf is not None and rev and float(rev) > 0:
-                out["fcf_margin"] = round(float(fcf) / float(rev) * 100.0, 1)
-
-        try:
-            q_inc = tk.quarterly_income_stmt
-            q_bs = tk.quarterly_balance_sheet
-            q_cf = tk.quarterly_cashflow
-
-            rev_s = _pick_row_series(q_inc, ["Total Revenue", "Operating Revenue", "Revenue"])
-            ni_s = _pick_row_series(q_inc, ["Net Income", "Net Income Common Stockholders"])
-            eq_s = _pick_row_series(q_bs, ["Stockholders Equity", "Total Equity Gross Minority Interest", "Common Stock Equity"])
-            fcf_s = _pick_row_series(q_cf, ["Free Cash Flow"])
-            if fcf_s is None:
-                ocf_s = _pick_row_series(q_cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"])
-                capex_s = _pick_row_series(q_cf, ["Capital Expenditure", "Capital Expenditures"])
-                if ocf_s is not None and capex_s is not None:
-                    fcf_s = ocf_s - capex_s.abs()
-
-            if out.get("rev_growth") in (None, 0.0):
-                rev_yoy = _calc_yoy_from_series(rev_s)
-                if rev_yoy is not None:
-                    out["rev_growth"] = rev_yoy
-
-            if out.get("earn_growth") in (None, 0.0):
-                ni_yoy = _calc_yoy_from_series(ni_s)
-                if ni_yoy is not None:
-                    out["earn_growth"] = ni_yoy
-
-            if out.get("roe") in (None, 0.0) and ni_s is not None and eq_s is not None:
-                ni_ttm = float(ni_s.iloc[: min(4, len(ni_s))].sum())
-                eq_cur = float(eq_s.iloc[0])
-                if abs(eq_cur) > 1e-6:
-                    out["roe"] = round((ni_ttm / eq_cur) * 100.0, 1)
-
-            if out.get("fcf_margin") in (None, 0.0) and fcf_s is not None and rev_s is not None:
-                fcf_cur = float(fcf_s.iloc[0])
-                rev_cur = float(rev_s.iloc[0])
-                if abs(rev_cur) > 1e-6:
-                    out["fcf_margin"] = round((fcf_cur / rev_cur) * 100.0, 1)
-        except Exception:
-            pass
-
-        try:
-            exps = list(tk.options or [])
-            cols_yf = []
-            for exp_s in exps[:6]:
-                ch = tk.option_chain(exp_s)
-                cdf, pdf = ch.calls, ch.puts
-                cw = float(cdf.loc[cdf["openInterest"].idxmax(), "strike"]) if (cdf is not None and not cdf.empty and cdf["openInterest"].notna().any()) else None
-                pw = float(pdf.loc[pdf["openInterest"].idxmax(), "strike"]) if (pdf is not None and not pdf.empty and pdf["openInterest"].notna().any()) else None
-                c_oi = float(cdf["openInterest"].fillna(0).sum()) if (cdf is not None and not cdf.empty) else 0.0
-                p_oi = float(pdf["openInterest"].fillna(0).sum()) if (pdf is not None and not pdf.empty) else 0.0
-                iv_m = float(cdf["impliedVolatility"].dropna().median()) if (cdf is not None and not cdf.empty and cdf["impliedVolatility"].notna().any()) else 0.0
-                cols_yf.append({
-                    "exp": exp_s,
-                    "call_wall": cw,
-                    "put_wall": pw,
-                    "call_oi": c_oi,
-                    "put_oi": p_oi,
-                    "iv": iv_m,
-                })
-            if cols_yf:
-                out["cols_data"] = cols_yf
-        except Exception:
-            pass
-    except Exception:
-        pass
-    return out
-
-
-def _shift_year_month(base_dt: date, month_offset: int) -> date:
-    total_m = (base_dt.year * 12 + (base_dt.month - 1)) + int(month_offset)
-    y = total_m // 12
-    m = total_m % 12 + 1
-    return date(y, m, 15)
-
-
-def _compute_dynamic_exp_keys(ref_dt: date) -> tuple[str, str]:
-    prev_day = ref_dt - timedelta(days=1)
-    while prev_day.weekday() >= 5:
-        prev_day -= timedelta(days=1)
-
-    min_start_day = ref_dt
-    while min_start_day.weekday() >= 5:
-        min_start_day += timedelta(days=1)
-
-    return prev_day.strftime("%Y-%m-%d"), min_start_day.strftime("%Y-%m-%d")
-
-
-def _extract_real_wall_series(
-    cols_data: list[dict],
-    spot: float,
-    d2_cw: float | None,
-    d2_pw: float | None,
-) -> tuple[list[float], list[float], bool]:
-    real_cws: list[float] = []
-    real_pws: list[float] = []
-
-    for c in (cols_data or []):
-        if not isinstance(c, dict):
-            continue
-        cw_raw = _parse_float_clean(c.get("call_wall"))
-        pw_raw = _parse_float_clean(c.get("put_wall"))
-        if cw_raw is not None and cw_raw > 0:
-            real_cws.append(round(float(cw_raw), 2))
-        if pw_raw is not None and pw_raw > 0:
-            real_pws.append(round(float(pw_raw), 2))
-
-    fallback_cw = float(d2_cw) if (d2_cw and float(d2_cw) > 0) else (real_cws[0] if real_cws else round(spot * 1.08, 2))
-    fallback_pw = float(d2_pw) if (d2_pw and float(d2_pw) > 0) else (real_pws[0] if real_pws else round(spot * 0.94, 2))
-    has_real = len(real_cws) >= 2 or len(real_pws) >= 2
-
-    def _expand_to_6m(vals: list[float], anchor: float) -> list[float]:
-        if len(vals) >= 6:
-            return [round(float(v), 2) for v in vals[:6]]
-        if len(vals) >= 2:
-            xp = np.linspace(0, 5, num=len(vals))
-            fp = np.array(vals, dtype=float)
-            return [round(float(v), 2) for v in np.interp(np.arange(6), xp, fp)]
-        base = float(vals[0]) if len(vals) == 1 else float(anchor)
-        return [round(base * (1.0 + 0.012 * (i - 2)), 2) for i in range(6)]
-
-    return _expand_to_6m(real_cws, fallback_cw), _expand_to_6m(real_pws, fallback_pw), has_real
-
-
-def _build_6m_option_wall_trend(
-    symbol: str,
-    spot: float,
-    cols_data: list[dict],
-    d2_cw: float | None = None,
-    d2_pw: float | None = None,
-    ref_date: date | None = None,
-) -> dict:
-    today_d = ref_date or date.today()
-    offsets = [-2, -1, 0, 1, 2, 3]
-    month_dates = [_shift_year_month(today_d, off) for off in offsets]
-    x_labels = [
-        f"{d.strftime('%Y/%m')}<br>({'过去2月' if off == -2 else ('过去1月' if off == -1 else ('本月' if off == 0 else f'未来{off}月'))})"
-        for d, off in zip(month_dates, offsets)
-    ]
-
-    cw_series, pw_series, has_real_walls = _extract_real_wall_series(cols_data, spot, d2_cw, d2_pw)
-
-    if has_real_walls and spot > 0:
-        mid_walls = [(c + p) * 0.5 for c, p in zip(cw_series, pw_series)]
-        raw_idx = [50.0 + ((m_px - spot) / spot) * 220.0 + (i - 2) * 2.5 for i, m_px in enumerate(mid_walls)]
-        opt_index_vals = np.clip(np.round(raw_idx, 1), 15.0, 95.0)
-        src_tag = "实测期权墙"
-    else:
-        seed_val = sum(ord(ch) for ch in symbol.upper())
-        phase = (seed_val % 11) * 0.45
-        raw_wave = (
-            56.0
-            + 18.0 * np.sin(np.linspace(-1.2, 2.4, 6) + phase)
-            + 6.0 * np.cos(np.arange(6) * 0.9 + phase)
+    if include_mini_grid:
+        st.markdown(
+            f"<div style='margin:18px 0 8px 0; font-size:21px; font-weight:800; color:#38bdf8;'>"
+            f"🧩 21 个因素独立小图表（逐项灯号 + 指标联动）</div>",
+            unsafe_allow_html=True,
         )
-        opt_index_vals = np.clip(np.round(raw_wave, 1), 18.0, 95.0)
-        src_tag = "参考曲线（无多期期权链）"
-
-    past_cur_avg = float(np.mean(opt_index_vals[:3]))
-    future_3m_avg = float(np.mean(opt_index_vals[3:]))
-    cur_val = float(opt_index_vals[2])
-    delta_trend = future_3m_avg - past_cur_avg
-
-    if delta_trend >= 1.5 or (abs(delta_trend) < 1.5 and float(opt_index_vals[-1]) >= cur_val):
-        trend_label = "期权数据走高"
-        is_rising = True
-    else:
-        trend_label = "期权走低"
-        is_rising = False
-
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_vrect(
-        x0=x_labels[2],
-        x1=x_labels[-1],
-        fillcolor="rgba(34, 197, 94, 0.08)" if is_rising else "rgba(248, 113, 113, 0.08)",
-        line_width=0,
-    )
-    fig.add_vline(x=x_labels[2], line_dash="dash", line_color="#facc15", line_width=1.8)
-
-    line_col = "#4ade80" if is_rising else "#f87171"
-    fig.add_trace(
-        go.Scatter(
-            x=x_labels,
-            y=opt_index_vals,
-            mode="lines+markers+text",
-            name=f"期权指数（{trend_label}）",
-            text=[f"{v:.1f}" for v in opt_index_vals],
-            textposition="top center",
-            line=dict(color=line_col, width=3.2),
-            marker=dict(size=10, color=line_col),
-        ),
-        secondary_y=False,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=x_labels,
-            y=cw_series,
-            mode="lines+markers",
-            name="Call 墙 ($)",
-            line=dict(color="#38bdf8", width=2.2, dash="dash"),
-            marker=dict(size=7, color="#38bdf8"),
-        ),
-        secondary_y=True,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=x_labels,
-            y=pw_series,
-            mode="lines+markers",
-            name="Put 墙 ($)",
-            line=dict(color="#f59e0b", width=2.2, dash="dot"),
-            marker=dict(size=7, color="#f59e0b"),
-        ),
-        secondary_y=True,
-    )
-    fig.add_hline(
-        y=spot,
-        line_dash="dot",
-        line_color="#e2e8f0",
-        line_width=1.5,
-        annotation_text=f"现价 ${spot:.2f}",
-        annotation_position="top left",
-        secondary_y=True,
-    )
-    fig.update_yaxes(title_text="期权指数 (0-100)", range=[0, 105], secondary_y=False)
-    fig.update_yaxes(title_text="多空墙 / 现价 ($)", secondary_y=True)
-
-    banner_bg = "#0b281c" if is_rising else "#2a0d14"
-    banner_bd = "#22c55e" if is_rising else "#ef4444"
-    banner_fg = "#86efac" if is_rising else "#fca5a5"
-    arrow_ch = "▲" if is_rising else "▼"
-    banner_html = (
-        f"<div style='background:{banner_bg}; border:1px solid {banner_bd}; color:{banner_fg}; "
-        f"padding:10px 14px; border-radius:8px; margin-bottom:10px; font-weight:800; font-size:17px;'>"
-        f"{arrow_ch} {trend_label} · {symbol}（{month_dates[0].strftime('%Y/%m')} ~ {month_dates[-1].strftime('%Y/%m')} · {src_tag}）："
-        f"过去2月~本月均分 {past_cur_avg:.1f} → 未来3月均分 {future_3m_avg:.1f}（{delta_trend:+.1f}），"
-        f"现价 ${spot:.2f} | 本月 Call墙 ${cw_series[2]:.2f} / Put墙 ${pw_series[2]:.2f}"
-        f"</div>"
-    )
-
-    factor_score = round(float(np.clip(50.0 + delta_trend * 2.5 + (cur_val - 50.0) * 0.35, 15.0, 95.0)), 1)
-    summary_text = (
-        f"[{src_tag}] 6个月期权监控判定【{trend_label}】（本月指数 {cur_val:.1f}，未来3月均值 {future_3m_avg:.1f}）；"
-        f"现价 ${spot:.2f}，Call 墙 ${cw_series[2]:.2f} / Put 墙 ${pw_series[2]:.2f}。"
-    )
-
-    return {
-        "fig": fig,
-        "score": factor_score,
-        "trend_label": trend_label,
-        "is_rising": is_rising,
-        "delta_trend": round(delta_trend, 2),
-        "cur_val": cur_val,
-        "future_3m_avg": round(future_3m_avg, 1),
-        "call_wall": cw_series[2],
-        "put_wall": pw_series[2],
-        "src_tag": src_tag,
-        "summary_text": summary_text,
-        "banner_html": banner_html,
-    }
+        for i in range(0, len(records), 3):
+            cols = st.columns(3, gap="medium")
+            for j, rec in enumerate(records[i : i + 3]):
+                sc = float(rec["score"])
+                dot_col = "#22c55e" if sc >= 62.0 else ("#facc15" if sc >= 46.0 else "#ef4444")
+                with cols[j]:
+                    st.markdown(
+                        f"<div style='background:#07193d; border:1px solid #1e3a8a; border-radius:8px; padding:10px 12px; margin-bottom:10px;'>"
+                        f"<div style='display:flex; justify-content:space-between; align-items:center; font-weight:800; color:#f8fafc;'>"
+                        f"<span>[{rec['idx']:02d}] {rec['short_title']}</span>"
+                        f"<span style='color:{dot_col};'>● {sc:.1f}分</span>"
+                        f"</div>"
+                        f"<div style='font-size:13px; color:#cbd5e1; margin:4px 0 6px 0;'>{rec['readout']}</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+                    st.plotly_chart(
+                        _build_mini_factor_fig(rec),
+                        use_container_width=True,
+                        key=f"p9_mini_f_{tk}_{rec['idx']:02d}",
+                    )
 
 
-def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFrame, ref_date: date) -> dict:
-    month_dates = [_shift_year_month(ref_date, off) for off in range(-11, 1)]
-    labels = [d.strftime("%Y/%m") for d in month_dates]
-
-    seed_v = sum(ord(c) for c in symbol.upper())
-    rates_curve = np.round(
-        4.75 + 0.35 * np.sin(np.linspace(-2.2, 1.4, 12) + (seed_v % 5) * 0.2),
-        2,
-    )
-    if not hist_df.empty and "Close" in hist_df.columns and "Date" in hist_df.columns:
-        tmp = hist_df.copy()
-        tmp["dt"] = pd.to_datetime(tmp["Date"], errors="coerce")
-        tmp["px"] = pd.to_numeric(tmp["Close"], errors="coerce")
-        tmp = tmp.dropna(subset=["dt", "px"]).sort_values("dt")
-        if len(tmp) >= 12:
-            idx_pos = np.linspace(0, len(tmp) - 1, 12).astype(int)
-            stock_1y = np.round(tmp["px"].iloc[idx_pos].to_numpy(dtype=float), 2)
-        else:
-            stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
-    else:
-        stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
-
-    rate_chg_1y = float(rates_curve[-1] - rates_curve[0])
-    rate_chg_last3m = float(rates_curve[-1] - rates_curve[-4])
-    stock_chg_1y = ((float(stock_1y[-1]) - float(stock_1y[0])) / float(stock_1y[0]) * 100.0) if float(stock_1y[0]) > 0 else 0.0
-
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_vrect(x0=labels[0], x1=labels[5], fillcolor="rgba(248, 113, 113, 0.07)", line_width=0)
-    fig.add_vrect(x0=labels[5], x1=labels[-1], fillcolor="rgba(34, 197, 94, 0.07)", line_width=0)
-
-    fig.add_trace(
-        go.Scatter(
-            x=labels,
-            y=rates_curve,
-            mode="lines+markers",
-            name="美国利率参考 (%)",
-            line=dict(color="#facc15", width=3.0),
-            marker=dict(size=8, color="#facc15"),
-        ),
-        secondary_y=False,
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=labels,
-            y=stock_1y,
-            mode="lines+markers",
-            name=f"{symbol} 区间股价走势 ($)",
-            line=dict(color="#38bdf8", width=3.0),
-            marker=dict(size=8, color="#38bdf8"),
-        ),
-        secondary_y=True,
-    )
-    fig.update_yaxes(title_text="利率水平 (%)", secondary_y=False)
-    fig.update_yaxes(title_text=f"{symbol} 股价 ($)", secondary_y=True)
-
-    if rate_chg_last3m <= -0.15:
-        regime_txt = "利率下行缓解折现压力，偏利好股市估值与成长股"
-        score = 68.0
-    elif rate_chg_last3m >= 0.15:
-        regime_txt = "利率上行抬升贴现率，压制高估值标的并增加波动"
-        score = 42.0
-    else:
-        regime_txt = "利率高位盘整，股市更多由盈利兑现与资金面驱动"
-        score = 56.0
-
-    readout = (
-        f"当前利率参考 {rates_curve[-1]:.2f}%（近3月 {rate_chg_last3m:+.2f}%，近1年 {rate_chg_1y:+.2f}%）｜"
-        f"{symbol} 区间涨跌 {stock_chg_1y:+.1f}%｜{regime_txt}"
-    )
-    summary = (
-        f"利息上涨通常抬高无风险利率与折现率、压制估值倍数；利息下跌通常降低融资与折现成本、利好估值修复。"
-        f"当前：{readout}"
-    )
-    return {"fig": fig, "score": score, "readout": readout, "summary": summary}
-
-
-def _build_volatility_amplitude_ladder(
-    symbol: str,
-    spot: float,
-    ann_vol: float,
-    hist_df: pd.DataFrame,
-    call_wall: float,
-) -> dict:
-    daily_pcts: list[float] = []
-    wick_down_pcts: list[float] = []
-    up_pcts: list[float] = []
-
-    if not hist_df.empty and "Close" in hist_df.columns:
-        cl = pd.to_numeric(hist_df["Close"], errors="coerce").dropna()
-        if len(cl) >= 5:
-            rets = cl.pct_change().dropna() * 100.0
-            daily_pcts = rets.abs().tolist()
-            up_pcts = rets[rets > 0].tolist()
-            wick_down_pcts = rets[rets < 0].abs().tolist()
-
-        if "High" in hist_df.columns and "Low" in hist_df.columns:
-            hi = pd.to_numeric(hist_df["High"], errors="coerce")
-            lo = pd.to_numeric(hist_df["Low"], errors="coerce")
-            valid = pd.DataFrame({"c": cl, "h": hi, "l": lo}).dropna()
-            valid = valid[valid["c"] > 0]
-            if not valid.empty:
-                intraday_span = ((valid["h"] - valid["l"]) / valid["c"] * 100.0).tolist()
-                wick_down_pcts.extend(intraday_span)
-
-    est_daily = max(float(np.median(daily_pcts)) if daily_pcts else (ann_vol / np.sqrt(252.0) * 100.0), 0.8)
-    est_up = max(float(np.percentile(up_pcts, 55)) if up_pcts else est_daily * 1.05, 0.9)
-    est_pos_spike = max(float(np.percentile(up_pcts, 90)) if up_pcts else est_daily * 2.4, est_up * 1.8)
-
-    normal_intraday_dn = round(est_daily, 2)
-    moderate_dn = round(max(float(np.percentile(daily_pcts, 75)) if daily_pcts else est_daily * 1.8, normal_intraday_dn * 1.6), 2)
-    large_dn = round(max(float(np.percentile(daily_pcts, 90)) if daily_pcts else est_daily * 2.8, moderate_dn * 1.5), 2)
-    wick_spike_dn = round(max(float(np.percentile(wick_down_pcts, 92)) if wick_down_pcts else est_daily * 3.5, large_dn * 1.25), 2)
-    black_swan_dn = round(max(float(np.max(wick_down_pcts)) if wick_down_pcts else est_daily * 5.5, wick_spike_dn * 1.45), 2)
-
-    normal_intraday_up = round(est_up, 2)
-    bull_news_up = round(max(est_pos_spike, normal_intraday_up * 2.2), 2)
-    opt_breakout_up = round(
-        max(((float(call_wall) - spot) / spot * 100.0) if (call_wall > spot > 0) else (bull_news_up * 1.35), bull_news_up * 1.15),
-        2,
-    )
-
-    tiers = [
-        ("期权冲破", f"+{opt_breakout_up:.2f}%", round(spot * (1.0 + opt_breakout_up / 100.0), 2), "#4ade80", "出场/止盈", "top right"),
-        ("利好升幅", f"+{bull_news_up:.2f}%", round(spot * (1.0 + bull_news_up / 100.0), 2), "#38bdf8", "冲高减仓", "bottom right"),
-        ("日内升幅", f"+{normal_intraday_up:.2f}%", round(spot * (1.0 + normal_intraday_up / 100.0), 2), "#a3e635", "常规拉升", "top left"),
-        ("日内波动", f"-{normal_intraday_dn:.2f}%", round(spot * (1.0 - normal_intraday_dn / 100.0), 2), "#facc15", "日常轻仓", "top left"),
-        ("中度波动", f"-{moderate_dn:.2f}%", round(spot * (1.0 - moderate_dn / 100.0), 2), "#fb923c", "18周第1档", "bottom left"),
-        ("大幅波动", f"-{large_dn:.2f}%", round(spot * (1.0 - large_dn / 100.0), 2), "#f87171", "18周第2档", "top left"),
-        ("插针幅度", f"-{wick_spike_dn:.2f}%", round(spot * (1.0 - wick_spike_dn / 100.0), 2), "#e11d48", "深水下影", "bottom left"),
-        ("黑天鹅", f"-{black_swan_dn:.2f}%", round(spot * (1.0 - black_swan_dn / 100.0), 2), "#991b1b", "极端风控", "top left"),
-    ]
-
-    fig = go.Figure()
-    for name_t, pct_s, px_v, col_t, role_t, ann_pos in tiers:
-        fig.add_hline(
-            y=px_v,
-            line_dash="dash" if "波动" in name_t or "升幅" in name_t else "dot",
-            line_color=col_t,
-            line_width=1.8,
-            annotation_text=f"{name_t} {pct_s} (${px_v:.2f}·{role_t})",
-            annotation_position=ann_pos,
-            annotation_font=dict(size=12, color=col_t),
-        )
-
-    if not hist_df.empty and "Close" in hist_df.columns:
-        dt_lbl = pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d")
-        cls_s = pd.to_numeric(hist_df["Close"], errors="coerce")
-        fig.add_trace(go.Scatter(x=dt_lbl, y=cls_s, mode="lines", name=f"{symbol} 历史收盘", line=dict(color="#e2e8f0", width=2.5)))
-        fig.update_xaxes(type="category", tickmode="auto", nticks=8)
-    else:
-        fig.add_trace(
-            go.Scatter(
-                x=["T-4", "T-3", "T-2", "T-1", "现价"],
-                y=[spot * 0.98, spot * 0.99, spot * 1.01, spot * 0.995, spot],
-                mode="lines+markers",
-                name=f"{symbol} 参考序列",
-            )
-        )
-
-    right_rows_html = "".join(
-        [
-            f"<div style='display:flex; justify-content:space-between; align-items:center; padding:6px 10px; "
-            f"margin-bottom:6px; border-radius:6px; background:#091d42; border-left:4px solid {col_t};'>"
-            f"<div><div style='font-size:15px; font-weight:800; color:#f8fafc;'>{name_t}</div>"
-            f"<div style='font-size:13px; color:#94a3b8;'>{role_t}</div></div>"
-            f"<div style='text-align:right;'><div style='font-size:16px; font-weight:800; color:{col_t};'>{pct_s}</div>"
-            f"<div style='font-size:15px; font-weight:700; color:#ffffff;'>${px_v:.2f}</div></div>"
-            f"</div>"
-            for name_t, pct_s, px_v, col_t, role_t, _ in tiers
-        ]
-    )
-    right_panel_html = (
-        f"<div style='background:#07193d; border:1px solid #1e3a8a; border-radius:8px; padding:12px;'>"
-        f"<div style='font-size:17px; font-weight:800; color:#38bdf8; margin-bottom:8px;'>"
-        f"📐 {symbol} 波动幅度与挂单/18周参考（现价 ${spot:.2f}）</div>"
-        f"{right_rows_html}</div>"
-    )
-
-    payload_18w_levels = {
-        "normal_intraday_dn_pct": -normal_intraday_dn,
-        "moderate_dn_pct": -moderate_dn,
-        "large_dn_pct": -large_dn,
-        "wick_spike_dn_pct": -wick_spike_dn,
-        "black_swan_dn_pct": -black_swan_dn,
-        "normal_intraday_up_pct": normal_intraday_up,
-        "bull_news_up_pct": bull_news_up,
-        "opt_breakout_up_pct": opt_breakout_up,
-        "moderate_dn_px": round(spot * (1.0 - moderate_dn / 100.0), 2),
-        "large_dn_px": round(spot * (1.0 - large_dn / 100.0), 2),
-        "black_swan_dn_px": round(spot * (1.0 - black_swan_dn / 100.0), 2),
-        "opt_breakout_up_px": round(spot * (1.0 + opt_breakout_up / 100.0), 2),
-    }
-
-    readout = (
-        f"日内波动 -{normal_intraday_dn:.2f}% / 升幅 +{normal_intraday_up:.2f}%｜"
-        f"中度 -{moderate_dn:.2f}% / 大幅 -{large_dn:.2f}% / 插针 -{wick_spike_dn:.2f}% / 黑天鹅 -{black_swan_dn:.2f}%｜"
-        f"利好 +{bull_news_up:.2f}% / 期权冲破 +{opt_breakout_up:.2f}%"
-    )
-    summary = (
-        f"挂单承接参考中度(-{moderate_dn:.2f}%)与大幅(-{large_dn:.2f}%)，极端防守看黑天鹅(-{black_swan_dn:.2f}%)；"
-        f"冲高与18周出场参考利好升幅(+{bull_news_up:.2f}%)与期权冲破(+{opt_breakout_up:.2f}%)。"
-    )
-    score = round(float(np.clip(65.0 - max(0.0, large_dn - 8.0) * 1.5, 35.0, 82.0)), 1)
-    return {
-        "fig": fig,
-        "right_panel_html": right_panel_html,
-        "payload_18w_levels": payload_18w_levels,
-        "readout": readout,
-        "summary": summary,
-        "score": score,
-    }
-
-
-def _sync_18w_window_payload_for_p3(
-    symbol: str,
-    spot: float,
-    bundle: dict,
-    er_info: dict,
-    f8_data: dict,
-    cols_data: list[dict],
-    vol_ladder_levels: dict,
+def render_21_factors_page(
+    symbol: str | None = None,
+    stock_el: str = "火",
+    ipo_zod: str = "虎",
+    cp: float | None = None,
+    ann_vol: float = 0.35,
+    prices: list[float] | None = None,
+    flags: list[bool] | None = None,
+    walls: dict[str, float] | None = None,
+    earn_dates: list[datetime.date] | None = None,
+    repo_item: dict[str, Any] | None = None,
 ) -> None:
-    payload_store = dict(st.session_state.get("p2_to_p3_18w_payload") or {})
-    payload_store[symbol] = {
-        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "symbol": symbol,
-        "spot": spot,
-        "composite_score": bundle.get("composite_score"),
-        "window_status": bundle.get("window_status"),
-        "b1_pct": bundle.get("b1_pct"),
-        "b2_pct": bundle.get("b2_pct"),
-        "b3_pct": bundle.get("b3_pct"),
-        "trail_pct": bundle.get("trail_pct"),
-        "scores": dict(bundle.get("scores") or {}),
-        "opt_6m_trend": f8_data.get("trend_label"),
-        "opt_6m_is_rising": f8_data.get("is_rising"),
-        "opt_6m_delta": f8_data.get("delta_trend"),
-        "opt_6m_cur_val": f8_data.get("cur_val"),
-        "opt_6m_future_3m_avg": f8_data.get("future_3m_avg"),
-        "call_wall": f8_data.get("call_wall"),
-        "put_wall": f8_data.get("put_wall"),
-        "next_earnings_date": (er_info or {}).get("next_date"),
-        "days_to_earnings": (er_info or {}).get("days_until"),
-        "expirations_count": len(cols_data or []),
-        "vol_amplitude_levels": vol_ladder_levels,
-    }
-    st.session_state.p2_to_p3_18w_payload = payload_store
+    today = datetime.date.today()
+    tk = str(symbol or st.session_state.get("selected_ticker") or "NVDA").upper().strip()
+    repo_item = repo_item or _load_repo_snapshot_item(tk)
 
+    if cp is None or prices is None or flags is None:
+        cp_val = float(repo_item.get("today") or 100.0)
+        prices = [cp_val] * 12
+        flags = [True] * 6 + [False] * 6
+        cp = cp_val
 
-def _score_to_light_label(score: float) -> str:
-    if score >= 62.0:
-        return "绿灯·适合进场"
-    if score >= 46.0:
-        return "黄灯·谨慎观望/分批"
-    return "红灯·暂不适合进场"
-
-
-def _build_traffic_lights_and_readout_html(score: float, readout_text: str) -> str:
-    status_label = _score_to_light_label(score)
-    light_state = "GREEN" if score >= 62.0 else ("YELLOW" if score >= 46.0 else "RED")
-
-    def _lamp(color_hex: str, active: bool) -> str:
-        glow = f"box-shadow:0 0 10px {color_hex}; opacity:1.0; transform:scale(1.08);" if active else "opacity:0.22;"
-        return (
-            f"<span style='display:inline-block; width:16px; height:16px; border-radius:50%; "
-            f"background:{color_hex}; border:1px solid #ffffff; vertical-align:middle; margin-right:5px; {glow}'></span>"
-        )
-
-    return (
-        f"<div style='display:flex; align-items:center; flex-wrap:wrap; gap:10px; "
-        f"background:#091d42; border:1px solid #1e3a8a; border-radius:7px; padding:8px 12px; margin:8px 0 10px 0;'>"
-        f"<div style='display:inline-flex; align-items:center; white-space:nowrap;'>"
-        f"{_lamp('#ef4444', light_state == 'RED')}"
-        f"{_lamp('#facc15', light_state == 'YELLOW')}"
-        f"{_lamp('#22c55e', light_state == 'GREEN')}"
-        f"<span style='font-size:16px; font-weight:800; color:#f8fafc; margin-left:4px;'>[{status_label}]</span>"
-        f"</div>"
-        f"<div style='font-size:16px; color:#cbd5e1; line-height:1.4;'>"
-        f"<b style='color:#38bdf8;'>当前读取：</b>{readout_text}"
-        f"</div>"
-        f"</div>"
-    )
-
-
-def _render_single_factor_card(
-    idx_num: int,
-    title: str,
-    score: float,
-    symbol: str,
-    stock_name: str,
-    spot: float,
-    prev: float,
-    fig: go.Figure,
-    summary_text: str,
-    readout_text: str,
-    chart_key: str,
-    extra_html: str = "",
-    right_side_html: str = "",
-) -> None:
-    chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
-    chg_col = "#4ade80" if chg_pct >= 0 else "#f87171"
-    if score >= 65:
-        badge_bg, badge_col, badge_txt = "#0b281c", "#4ade80", "偏多支撑"
-    elif score < 48:
-        badge_bg, badge_col, badge_txt = "#2a0d14", "#f87171", "偏弱防守"
+    if walls is None:
+        walls, loaded_earns, _ = fetch_two_tier_options_and_earnings_hybrid(tk, cp, repo_item=repo_item)
+        earn_dates = earn_dates if earn_dates is not None else loaded_earns
     else:
-        badge_bg, badge_col, badge_txt = "#07193d", "#38bdf8", "中性震荡"
+        earn_dates = earn_dates or []
 
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#07193d",
-        plot_bgcolor="#091d42",
-        font=dict(size=17, color="#f8fafc"),
-        height=440,
-        margin=dict(l=18, r=18, t=32, b=40),
-        xaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
-        yaxis=dict(gridcolor="#1e3a8a", tickfont=dict(size=16, color="#e2e8f0")),
+    records_21 = _build_21_factor_records_from_dual_track(
+        tk=tk,
+        stock_el=stock_el,
+        ipo_zod=ipo_zod,
+        cp=cp,
+        ann_vol=ann_vol,
+        prices=list(prices),
+        flags=list(flags),
+        walls=walls,
+        earn_dates=earn_dates,
+        repo_item=repo_item,
+        today=today,
     )
 
-    lights_and_readout = _build_traffic_lights_and_readout_html(score, readout_text)
-
-    st.markdown("<div class='factor-card'>", unsafe_allow_html=True)
-    st.markdown(
-        f"<div class='factor-stock-banner'>"
-        f"<div style='font-size:24px; font-weight:800; color:#f8fafc;'>"
-        f"<span style='color:#38bdf8;'>[{idx_num:02d}/21]</span> {title}"
-        f"</div>"
-        f"<div style='display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:6px;'>"
-        f"<span style='font-size:21px; font-weight:800; color:#facc15;'>{symbol}</span>"
-        f"<span style='font-size:17px; color:#cbd5e1;'>({stock_name})</span>"
-        f"<span style='font-size:21px; font-weight:800; color:#ffffff;'>${spot:.2f}</span>"
-        f"<span style='font-size:18px; font-weight:700; color:{chg_col};'>({chg_pct:+.2f}%)</span>"
-        f"<span style='background:{badge_bg}; border:1px solid {badge_col}; color:{badge_col}; padding:3px 10px; border-radius:6px; font-size:17px; font-weight:800;'>"
-        f"{score:.1f}分 · {badge_txt}</span>"
-        f"</div></div>",
-        unsafe_allow_html=True,
+    st.markdown(f"## 🧭 独立页面 · 21 个因素深度雷达（{tk}）")
+    filter_light = st.radio(
+        "灯号筛选",
+        ["全部 21 项", "仅绿灯", "仅黄灯", "仅红灯"],
+        horizontal=True,
+        key=f"p21_filter_{tk}",
     )
-    st.markdown(lights_and_readout, unsafe_allow_html=True)
-    if extra_html:
-        st.markdown(extra_html, unsafe_allow_html=True)
 
-    if right_side_html:
-        c_chart, c_side = st.columns([3.4, 1.6])
-        with c_chart:
-            st.plotly_chart(fig, width="stretch", key=chart_key)
-        with c_side:
-            st.markdown(right_side_html, unsafe_allow_html=True)
-    else:
-        st.plotly_chart(fig, width="stretch", key=chart_key)
+    def _match(rec: dict[str, Any]) -> bool:
+        sc = float(rec["score"])
+        if filter_light == "仅绿灯":
+            return sc >= 62.0
+        if filter_light == "仅黄灯":
+            return 46.0 <= sc < 62.0
+        if filter_light == "仅红灯":
+            return sc < 46.0
+        return True
 
-    st.markdown(f"<div class='factor-action-bar' style='font-size:17px;'>📌 <b>操盘联动结论：</b>{summary_text}</div>", unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+    filtered = [r for r in records_21 if _match(r)]
+    _render_21_factors_summary_section(tk, filtered or records_21, include_mini_grid=False)
+
+    st.markdown("### 📈 逐因子独立图表（p2_f01 ~ p2_f21）")
+    for i in range(0, len(filtered), 2):
+        cols = st.columns(2, gap="medium")
+        for j, rec in enumerate(filtered[i : i + 2]):
+            with cols[j]:
+                st.markdown(f"**[{rec['idx']:02d}] {rec['title']}** — `{rec['light']}` | {rec['readout']}")
+                st.plotly_chart(
+                    _build_factor_detail_chart(tk, rec, cp, list(prices), walls),
+                    use_container_width=True,
+                    key=f"p2_f{rec['idx']:02d}_{tk}",
+                )
+                st.caption(f"操盘结论：{rec['summary']}")
 
 
-@st.fragment(run_every=REFRESH_INTERVAL_SEC)
-def render_14_factor_radar_page(*args, **kwargs) -> None:
-    sym = str(
-        st.session_state.get("p2_active_ticker")
+# ==================== 第 2 步：双轨图（字体再放大 30%） + 竖线标签上方 ====================
+
+def render_dual_track_page(default_symbol: str | None = None) -> None:
+    _apply_mpl_font()
+
+    tickers = list(st.session_state.get("tickers") or getattr(_ce, "DEFAULT_TICKERS", ["NVDA"]))
+    cur_sym = str(
+        default_symbol
         or st.session_state.get("selected_ticker")
-        or kwargs.get("symbol")
-        or "NVDA"
+        or (tickers[0] if tickers else "NVDA")
     ).upper().strip()
 
-    st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
-    _render_ticker_switch_dropdown(sym)
+    st.sidebar.header("🔥 九紫離火運・個股與期權牆端口")
+    tk_options = list(dict.fromkeys([cur_sym] + tickers))
+    tk_pick = st.sidebar.selectbox(
+        "1. 選擇標的（同步 Market Watch）",
+        options=tk_options,
+        index=tk_options.index(cur_sym) if cur_sym in tk_options else 0,
+        key="p9_ticker_select",
+    )
+    tk_manual = st.sidebar.text_input("或手動輸入代號", value="", placeholder="如 PLTR, SMCI", key="p9_ticker_input").upper().strip()
+    tk = tk_manual or tk_pick
+    if tk != st.session_state.get("selected_ticker"):
+        st.session_state.selected_ticker = tk
 
-    for _fn_name in (
-        "fetch_dual_rail_quote",
-        "fetch_stock_metrics",
-        "compute_14_factors_bundle",
-        "fetch_earnings_dates_info",
-        "pull_and_filter_real_expirations",
-    ):
-        if _fn_name not in globals() or not callable(globals().get(_fn_name)):
-            _cand = getattr(_ce, _fn_name, None) or st.session_state.get(_fn_name)
-            if callable(_cand):
-                globals()[_fn_name] = _cand
+    sym_norm = _norm_sym(tk)
+    el_opts = ["火", "水", "金", "木", "土"]
+    default_el = STOCK_DB.get(tk) or STOCK_DB.get(sym_norm) or "火"
+    stock_el = st.sidebar.selectbox(
+        "2. 公司產業五行屬性",
+        el_opts,
+        index=el_opts.index(default_el) if default_el in el_opts else 0,
+        key=f"p9_el_{sym_norm}",
+    )
 
-    now_dt = datetime.today()
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0) or st.session_state.get("refresh_nonce", 0) or 0)
-    use_live = bool(
-        st.session_state.get(
-            "use_live_api",
-            st.session_state.get("live_api_enabled", st.session_state.get("use_live", True)),
+    default_ipo = DEFAULT_IPO_YEAR_DB.get(tk) or DEFAULT_IPO_YEAR_DB.get(sym_norm) or 1999
+    use_custom_ipo = st.sidebar.checkbox("手動指定公司上市年份", value=False, key=f"p9_ipo_chk_{sym_norm}")
+    manual_ipo_y = (
+        int(st.sidebar.number_input("上市年份", 1900, 2026, default_ipo, key=f"p9_ipo_yr_{sym_norm}"))
+        if use_custom_ipo else None
+    )
+
+    repo_item = _load_repo_snapshot_item(tk)
+    repo_today = repo_item.get("today")
+    repo_hist_tuple = tuple((d.isoformat(), float(p)) for d, p in (repo_item.get("_repo_hist_points") or []))
+
+    today = datetime.date.today()
+    cur_y, cur_m = today.year, today.month
+    start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
+    current_ym_str, prev_ym_str = f"{cur_y:04d}-{cur_m:02d}", f"{start_y:04d}-{start_m:02d}"
+
+    bounds, suns_list = [], []
+    cy, cm = start_y, start_m
+    for _ in range(12):
+        ms = datetime.date(cy, cm, 1)
+        ld = calendar.monthrange(cy, cm)[1]
+        me = datetime.date(cy, cm, ld)
+        nms = me + datetime.timedelta(days=1)
+        bounds.append({
+            "ym": f"{cy:04d}-{cm:02d}",
+            "st": ms,
+            "nst": nms,
+            "r2": f"{cm:02d}/{cy} ({cm:02d}/01~{ld:02d})",
+            "mid": datetime.date(cy, cm, 15),
+        })
+        cur = ms
+        while cur <= me:
+            if cur.weekday() == 6:
+                suns_list.append(cur)
+            cur += datetime.timedelta(days=1)
+        cm = 1 if cm == 12 else cm + 1
+        if cm == 1:
+            cy += 1
+    suns = tuple(suns_list)
+
+    prices, flags, cp, ann_vol, ipo_br, ipo_zod, bg_desc, hist_src = compute_company_series_hybrid(
+        tk=tk,
+        stock_el=stock_el,
+        suns=suns,
+        today_iso=today.isoformat(),
+        manual_ipo_y=manual_ipo_y,
+        repo_today_px=float(repo_today) if repo_today not in (None, "", 0, 0.0) else None,
+        repo_hist_points=repo_hist_tuple,
+    )
+    if prices is None or cp is None or ann_vol is None:
+        st.error("無法取得行情數據")
+        st.stop()
+
+    walls, earn_dates, wall_src = fetch_two_tier_options_and_earnings_hybrid(tk, cp, repo_item=repo_item)
+
+    pct_cw1 = round((walls["cw1"] - cp) / cp * 100, 2)
+    pct_cw2 = round((walls["cw2"] - cp) / cp * 100, 2)
+    pct_pw1 = round((walls["pw1"] - cp) / cp * 100, 2)
+    pct_pw2 = round((walls["pw2"] - cp) / cp * 100, 2)
+
+    future_earns = [d for d in earn_dates if d >= today]
+    next_earn_str = f"{future_earns[0]} (還有 {(future_earns[0] - today).days} 天)" if future_earns else "暫無排期"
+
+    view_mode = st.radio(
+        "页面视图切换",
+        ["双轨推演 + 21因子汇总", "独立 21 因子深度页 (p2_f01~p2_f21)"],
+        horizontal=True,
+        key=f"p9_view_mode_{tk}",
+    )
+    if view_mode.startswith("独立 21 因子"):
+        render_21_factors_page(
+            symbol=tk,
+            stock_el=stock_el,
+            ipo_zod=ipo_zod,
+            cp=cp,
+            ann_vol=ann_vol,
+            prices=list(prices),
+            flags=list(flags),
+            walls=walls,
+            earn_dates=earn_dates,
+            repo_item=repo_item,
         )
-    )
+        return
 
-    natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
+    st.title(f"🔥 九紫離火運・{tk} [屬{stock_el}・公司屬{ipo_zod}] 12個月雙軌推演")
+    st.caption(f"{bg_desc} | 最新價格：${cp:.2f} | 數據源：{hist_src} / {wall_src} | 下一財報日：{next_earn_str}")
 
-    q_row = (
-        (kwargs.get("quote_data") if str(kwargs.get("symbol") or "").upper().strip() == sym else None)
-        or st.session_state.get(f"dual_rail_quote_{sym}")
-        or {}
-    )
-    if not q_row and "fetch_dual_rail_quote" in globals() and callable(globals()["fetch_dual_rail_quote"]):
-        try:
-            q_row = globals()["fetch_dual_rail_quote"](sym, use_live, nonce) or {}
-        except Exception:
-            q_row = {}
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("🛡️ 第1檔支撐標準 (1st PW)", f"${walls['pw1']:.2f} ({pct_pw1:+.2f}%)", "分批觀察買入主標準")
+    c2.metric("🎯 第1檔阻力標準 (1st CW)", f"${walls['cw1']:.2f} ({pct_cw1:+.2f}%)", "波段減倉鎖利主標準")
+    c3.metric("🌊 第2檔深水支撐 (2nd PW)", f"${walls['pw2']:.2f} ({pct_pw2:+.2f}%)", "跌破第1檔後的極限地板")
+    c4.metric("🚀 第2檔終極阻力 (2nd CW)", f"${walls['cw2']:.2f} ({pct_cw2:+.2f}%)", "突破第1檔後的終極目標")
 
-    m = {}
-    if callable(globals().get("fetch_stock_metrics")):
-        try:
-            m = globals()["fetch_stock_metrics"](sym, live=use_live, refresh_nonce=nonce) or {}
-        except Exception:
-            m = {}
+    all_vals = list(prices) + [walls["cw2"], walls["pw2"]]
+    g_ymin, g_ymax = min(all_vals) * 0.92, max(all_vals) * 1.14
 
-    yf_snap = _yf_direct_snapshot(sym) if use_live else {}
-    if isinstance(yf_snap, dict) and yf_snap:
-        for k, v in yf_snap.items():
-            if k in ("hist_df", "cols_data"):
-                continue
-            if m.get(k) in (None, "", 0, 0.0) and v not in (None, ""):
-                m[k] = v
+    act_pairs = [(d, p) for d, p, f in zip(suns, prices, flags) if f]
+    spot_line_date, spot_line_price = act_pairs[-1] if act_pairs else (today, cp)
 
-    if isinstance(q_row, dict) and q_row:
-        if q_row.get("today") not in (None, ""):
-            m["price"] = q_row.get("today")
-        if q_row.get("prev") not in (None, ""):
-            m["prev"] = q_row.get("prev")
-        if q_row.get("name"):
-            m["name"] = q_row.get("name")
-        for k in ("ma20", "ma50", "ma200", "hi52", "lo52", "rsi", "pe", "earnings_date", "src"):
-            if q_row.get(k) not in (None, ""):
-                m[k] = q_row.get(k)
+    def render_track(sub_bounds: list[dict[str, Any]], title_txt: str) -> None:
+        s_st, s_ed = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
+        sub_idx = [i for i, d in enumerate(suns) if s_st <= d < s_ed]
+        if not sub_idx:
+            return
+        s_suns = [suns[i] for i in sub_idx]
+        s_prices = [prices[i] for i in sub_idx]
+        s_flags = [flags[i] for i in sub_idx]
 
-    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
+        fig, ax = plt.subplots(figsize=(20.0, 10.8), dpi=140)
+        fig.patch.set_facecolor("#0b1324")
+        ax.set_facecolor("#0f1b33")
+        plt.subplots_adjust(top=0.79, bottom=0.36, right=0.84, left=0.10)
 
-    def _to_num(val, fallback):
-        try:
-            if val is None or val == "":
-                return float(fallback)
-            f = float(str(val).replace("$", "").replace(",", "").strip())
-            return f if f == f and abs(f) != float("inf") else float(fallback)
-        except Exception:
-            return float(fallback)
+        xmin, xmax = mdates.date2num(s_st), mdates.date2num(s_ed)
+        ax.set_xlim(xmin, xmax)
 
-    spot = _to_num(m.get("price"), 150.0)
-    prev = _to_num(m.get("prev"), spot)
+        for b in sub_bounds:
+            if b["ym"] == prev_ym_str:
+                ax.axvspan(b["st"], b["nst"], color="#334155", alpha=0.35, label=f"過去真實月 ({b['ym']})")
+            elif b["ym"] == current_ym_str:
+                ax.axvspan(b["st"], b["nst"], color="#eab308", alpha=0.18, label=f"★ 本月所在 ({b['ym']})")
+            ax.axvline(b["st"], color="#64748b", lw=1.4, alpha=0.85, zorder=4)
+        ax.axvline(s_ed, color="#64748b", lw=1.4, alpha=0.85, zorder=4)
 
-    # 1. 打开直接显示双轨推演
-    render_p9_company_dual_track(sym, fallback_spot=spot)
+        wall_lines = [
+            (walls["cw2"], "#ff8787", ":", 1.4, f"2nd CW: ${walls['cw2']:.2f} ({pct_cw2:+.2f}%)"),
+            (walls["cw1"], "#ef4444", "-", 1.9, f"★ 1st CW: ${walls['cw1']:.2f} ({pct_cw1:+.2f}%)"),
+            (walls["pw1"], "#22c55e", "-", 1.9, f"★ 1st PW: ${walls['pw1']:.2f} ({pct_pw1:+.2f}%)"),
+            (walls["pw2"], "#86efac", ":", 1.4, f"2nd PW: ${walls['pw2']:.2f} ({pct_pw2:+.2f}%)"),
+        ]
+        for y_val, col, ls_style, lw_val, lbl in wall_lines:
+            ax.axhline(y_val, color=col, ls=ls_style, lw=lw_val, alpha=0.88, label=lbl)
+            ax.text(
+                xmax + 1.4, y_val,
+                f"${y_val:.2f}\n({(y_val - cp) / cp * 100:+.1f}%)",
+                va="center", ha="left", fontsize=8.0 * FONT_SCALE, fontweight="bold", color=col, clip_on=False,
+            )
 
-    chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
-    ma20 = _to_num(m.get("ma20"), spot * 1.01)
-    ma50 = _to_num(m.get("ma50"), spot * 1.03)
-    ma200 = _to_num(m.get("ma200"), spot * 0.95)
-    hi52 = _to_num(m.get("hi52"), spot * 1.20)
-    lo52 = _to_num(m.get("lo52"), spot * 0.80)
-    rsi14 = _to_num(m.get("rsi"), 50.0)
-    pe_val = _to_num(m.get("pe"), 22.0)
-    ann_vol = _to_num(m.get("annual_vol"), 0.35)
+        if s_st <= spot_line_date < s_ed:
+            ax.axvline(spot_line_date, color="#38bdf8", ls="-", lw=2.3, zorder=6)
+            ax.text(
+                spot_line_date, 1.13,
+                f"📍 {spot_line_date.strftime('%m/%d')} 真實價 ${spot_line_price:.2f}",
+                transform=ax.get_xaxis_transform(),
+                ha="center", va="bottom", fontsize=8.5 * FONT_SCALE, fontweight="bold",
+                color="#0f172a", clip_on=False,
+                bbox=dict(boxstyle="round,pad=0.25", fc="#38bdf8", ec="#e0f2fe", lw=1.1),
+            )
 
-    start_after_key, min_start_key = _compute_dynamic_exp_keys(now_dt.date())
-    cols_data = []
-    try:
-        cols_data, _, _, _, _, _ = pull_and_filter_real_expirations(
-            sym, spot, max_cols=8, start_after_day_key=start_after_key, min_start_day_key=min_start_key, annual_vol=ann_vol
+        for ed in earn_dates:
+            if s_st <= ed < s_ed:
+                ax.axvline(ed, color="#f59e0b", ls="-.", lw=2.1, zorder=6)
+                ax.text(
+                    ed, 1.02,
+                    f"📢 財報日 {ed.strftime('%m/%d')}",
+                    transform=ax.get_xaxis_transform(),
+                    ha="center", va="bottom", fontsize=8.3 * FONT_SCALE, fontweight="bold",
+                    color="#1c1917", clip_on=False,
+                    bbox=dict(boxstyle="round,pad=0.23", fc="#fbbf24", ec="#fef3c7", lw=1.1),
+                )
+
+        acts_d = [s_suns[k] for k, f in enumerate(s_flags) if f]
+        acts_p = [s_prices[k] for k, f in enumerate(s_flags) if f]
+        futs_d = ([acts_d[-1]] if acts_d else []) + [s_suns[k] for k, f in enumerate(s_flags) if not f]
+        futs_p = ([acts_p[-1]] if acts_d else []) + [s_prices[k] for k, f in enumerate(s_flags) if not f]
+        if not acts_d and sub_idx[0] > 0:
+            futs_d = [suns[sub_idx[0] - 1]] + futs_d
+            futs_p = [prices[sub_idx[0] - 1]] + futs_p
+
+        if acts_d:
+            ax.plot(acts_d, acts_p, color="#38bdf8", lw=3.0, marker="o", ms=7.2, zorder=5, label=f"{tk} 歷史收盤")
+        if len(futs_d) > 1:
+            ax.plot(futs_d, futs_p, color="#f87171", lw=2.8, ls="--", marker="D", ms=6.4, zorder=5, label=f"九運×{tk}[屬{stock_el}] 推演")
+
+        for dt, p, f in zip(s_suns, s_prices, s_flags):
+            ax.annotate(
+                f"${p:.2f}", (dt, p), xytext=(0, 10), textcoords="offset points",
+                ha="center", fontsize=8.5 * FONT_SCALE, fontweight="bold",
+                color="#bae6fd" if f else "#fca5a5",
+            )
+
+        ax.set_xticks(s_suns)
+        ax.set_xticklabels([str(d.day) for d in s_suns], fontsize=9.5 * FONT_SCALE, fontweight="bold", color="#e2e8f0")
+        ax.set_ylim(g_ymin, g_ymax)
+        ax.set_ylabel(f"{tk} 股價 ($ USD)", fontsize=11.0 * FONT_SCALE, fontweight="bold", color="#e2e8f0")
+        ax.tick_params(axis="y", labelsize=9.5 * FONT_SCALE, colors="#cbd5e1")
+        ax.set_title(title_txt, fontsize=12.5 * FONT_SCALE, fontweight="bold", pad=68, loc="left", color="#f8fafc")
+
+        for b in sub_bounds:
+            cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
+            ld = get_company_weekly_bazi(b["mid"], stock_el, ipo_br, ipo_zod)
+            ax.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, -0.34], transform=ax.get_xaxis_transform(), color="#64748b", lw=1.4, clip_on=False)
+            ax.text(cx, -0.12, b["r2"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.8 * FONT_SCALE, fontweight="bold", color="#7dd3fc")
+            ax.text(cx, -0.20, ld["r3"], transform=ax.get_xaxis_transform(), ha="center", va="center", fontsize=8.2 * FONT_SCALE, fontweight="bold", color="#c4b5fd")
+            ax.text(
+                cx, -0.29, ld["r4"], transform=ax.get_xaxis_transform(),
+                ha="center", va="center", fontsize=8.4 * FONT_SCALE, fontweight="bold",
+                color="#ffffff" if ld["is_alert"] else "#86efac",
+                bbox=dict(boxstyle="round,pad=0.20", fc="#991b1b" if ld["is_alert"] else "#14532d", ec="none"),
+            )
+
+        ax.plot([xmax, xmax], [0, -0.34], transform=ax.get_xaxis_transform(), color="#64748b", lw=1.4, clip_on=False)
+        for yp, txt, col in [
+            (-0.052, "1·星期 ▶", "#e2e8f0"),
+            (-0.120, "2·月份 ▶", "#7dd3fc"),
+            (-0.200, "3·什麼月份 ▶", "#c4b5fd"),
+            (-0.290, "4·標籤 ▶", "#fca5a5"),
+        ]:
+            ax.text(xmin - 1.5, yp, txt, transform=ax.get_xaxis_transform(), ha="right", va="center", fontsize=8.8 * FONT_SCALE, fontweight="bold", color=col)
+        for yl in [-0.085, -0.160, -0.242, -0.340]:
+            ax.plot([xmin, xmax], [yl, yl], transform=ax.get_xaxis_transform(), color="#334155", lw=1.0, clip_on=False)
+
+        ax.grid(True, axis="y", ls="--", alpha=0.25, color="#94a3b8")
+        ax.legend(
+            loc="upper center", bbox_to_anchor=(0.5, -0.37), ncol=4,
+            fontsize=8.5 * FONT_SCALE, facecolor="#0f1b33", edgecolor="#334155", labelcolor="#e2e8f0",
         )
-    except Exception:
-        cols_data = []
-    if not cols_data and isinstance(yf_snap.get("cols_data"), list):
-        cols_data = yf_snap["cols_data"]
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
-    cw_val = round(spot * 1.06, 2)
-    pw_val = round(spot * 0.94, 2)
-    opt_src_label = "期权墙参考"
-    has_live_px = bool((isinstance(q_row, dict) and q_row.get("today") not in (None, "")) or yf_snap.get("price"))
-    win_status = "双轨实时模式" if has_live_px else "观察窗口（兜底模式）"
+    render_track(bounds[:6], f"【上軌：前 6 個月】({bounds[0]['ym']} ~ {bounds[5]['ym']})")
+    st.markdown("---")
+    render_track(bounds[6:], f"【下軌：後 6 個月】({bounds[6]['ym']} ~ {bounds[11]['ym']})")
 
-    if isinstance(cols_data, (list, tuple)) and len(cols_data) > 0:
-        c_walls, p_walls = [], []
-        for col in cols_data:
-            if isinstance(col, dict):
-                for ck in ("call_wall", "cw", "top_call_strike", "max_call_oi_strike"):
-                    if col.get(ck) not in (None, ""):
-                        c_walls.append(_to_num(col.get(ck), cw_val))
-                        break
-                for pk in ("put_wall", "pw", "top_put_strike", "max_put_oi_strike"):
-                    if col.get(pk) not in (None, ""):
-                        p_walls.append(_to_num(col.get(pk), pw_val))
-                        break
-        if c_walls:
-            cw_val = round(float(sum(c_walls) / len(c_walls)), 2)
-            opt_src_label = "真实期权链"
-        if p_walls:
-            pw_val = round(float(sum(p_walls) / len(p_walls)), 2)
-            opt_src_label = "真实期权链"
-        if c_walls or p_walls:
-            win_status = f"实盘期权结构（{len(cols_data)}档到期）"
-
-    bundle = None
-    if callable(globals().get("compute_14_factors_bundle")):
-        try:
-            bundle = globals()["compute_14_factors_bundle"](sym, m, cols_data, natal, er_info)
-        except Exception:
-            bundle = None
-
-    trend_bias = (12.0 if spot >= ma20 else -8.0) + (12.0 if spot >= ma50 else -8.0) + (10.0 if spot >= ma200 else -8.0)
-    rsi_bias = max(-12.0, min(12.0, (55.0 - abs(rsi14 - 55.0)) * 0.3))
-    dyn_score = round(max(25.0, min(90.0, 55.0 + trend_bias * 0.4 + rsi_bias + chg_pct * 1.2)), 1)
-
-    if not isinstance(bundle, dict):
-        bundle = {
-            "name": m.get("name") or sym,
-            "composite_score": dyn_score,
-            "window_status": win_status,
-            "b1_pct": -2.5, "b2_pct": -5.0, "b3_pct": -8.0, "trail_pct": 8.0,
-            "vol_tier": "高波动" if ann_vol >= 0.45 else ("常规波动" if ann_vol >= 0.22 else "低波动"),
-            "cur_lunar": {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"},
-            "scores": {k: 55.0 for k in [
-                "f1_fund", "f2_macro", "f3_val", "f4_chip", "f5_tech", "f6_wuxing", "f7_season",
-                "f8_opt", "f9_news", "f10_er", "f11_peer", "f12_lvl", "f13_vol", "f14_ev",
-            ]},
-            "metrics": {
-                "rev_growth": _to_num(m.get("rev_growth"), 0.0), "earn_growth": _to_num(m.get("earn_growth"), 0.0),
-                "roe": _to_num(m.get("roe"), 0.0), "fcf_margin": _to_num(m.get("fcf_margin"), 0.0),
-                "pe": pe_val, "tgt_px": _to_num(m.get("tgt_px"), round(spot * 1.08, 2)),
-                "vol_ratio": _to_num(m.get("vol_ratio"), 1.0), "ma20": ma20, "ma50": ma50, "ma200": ma200,
-                "rsi": rsi14, "lo52": lo52, "hi52": hi52,
-            },
-            "hist_df": yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame(),
-            "news_items": [{"title": f"{sym} 暂无最新头条", "score": 0.0}],
-            "peers_list": list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])),
-            "peer_rows": [],
-        }
-
-    scores = dict(bundle.get("scores") or {})
-    for k in [
-        "f1_fund", "f2_macro", "f3_val", "f4_chip", "f5_tech", "f6_wuxing", "f7_season",
-        "f8_opt", "f9_news", "f10_er", "f11_peer", "f12_lvl", "f13_vol", "f14_ev",
-    ]:
-        scores.setdefault(k, 55.0)
-
-    mt = dict(bundle.get("metrics") or {})
-    stock_name = str(bundle.get("name") or m.get("name") or sym)
-    cur_li = dict(bundle.get("cur_lunar") or {"r3": "当前节气", "r5": "顺势观察", "r4": "关注量能", "r6": "控制仓位"})
-    hist_df = bundle.get("hist_df") if isinstance(bundle.get("hist_df"), pd.DataFrame) and not bundle.get("hist_df").empty else (
-        yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame()
+    records_21 = _build_21_factor_records_from_dual_track(
+        tk=tk,
+        stock_el=stock_el,
+        ipo_zod=ipo_zod,
+        cp=cp,
+        ann_vol=ann_vol,
+        prices=list(prices),
+        flags=list(flags),
+        walls=walls,
+        earn_dates=earn_dates,
+        repo_item=repo_item,
+        today=today,
     )
-
-    f8_data = _build_6m_option_wall_trend(sym, spot, cols_data if isinstance(cols_data, list) else [], cw_val, pw_val, now_dt.date())
-    f15_data = _build_1y_us_rates_vs_stock_fig(sym, spot, hist_df, now_dt.date())
-    f16_data = _build_volatility_amplitude_ladder(sym, spot, ann_vol, hist_df, float(f8_data.get("call_wall") or cw_val))
-
-    n_items = bundle.get("news_items") or [{"title": f"{sym} 暂无最新头条", "score": 0.0}]
-    raw_moves = er_info.get("hist_moves") or [("Q1", 4.0), ("Q2", -2.0), ("Q3", 5.0), ("Q4", 3.0)]
-    er_moves = [(str(x[0]), float(_parse_float_clean(x[1]) or 0.0)) for x in raw_moves if isinstance(x, (list, tuple)) and len(x) >= 2] or [("Q1", 4.0)]
-    peers_list = bundle.get("peers_list") or list(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"]))
-    p_rows = bundle.get("peer_rows") or [(p, 0.0) for p in peers_list]
-    b1_p, b2_p, b3_p = float(bundle.get("b1_pct", -2.5)), float(bundle.get("b2_pct", -5.0)), float(bundle.get("b3_pct", -8.0))
-    trail_p = float(bundle.get("trail_pct", 8.0))
-    comp_score = float(bundle.get("composite_score", 58.0))
-    max_pain_px = round((float(f8_data["call_wall"]) + float(f8_data["put_wall"])) * 0.5, 2)
-    gex_val = round(((float(f8_data["call_wall"]) - spot) - (spot - float(f8_data["put_wall"]))) / max(spot, 1.0) * 100.0, 2)
-    vwap_est = round((spot + float(mt.get("ma20", spot))) * 0.5, 2)
-    rvol_v = float(mt.get("vol_ratio", 1.0))
-    dxy_ref, rel_spread = 104.2, round(chg_pct - 0.25, 2)
-    is_opex_week = 14 <= now_dt.day <= 21
-    hi52_v = max(float(mt.get("hi52", hi52)), spot)
-    dd_from_hi_pct = ((spot - hi52_v) / hi52_v * 100.0) if hi52_v > 0 else 0.0
-
-    # 2. 双轨正下方新增：统计21个因素的结果
-    records = [
-        {"idx": 1, "short_title": "基本面", "title": "基本面因子（营收 / 盈利 / ROE / FCF）", "score": scores["f1_fund"],
-         "readout": f"营收 {mt.get('rev_growth',0):+.1f}%｜ROE {mt.get('roe',0):.1f}%｜FCF率 {mt.get('fcf_margin',0):.1f}%",
-         "summary": f"{sym} 基本面评分 {scores['f1_fund']:.1f}。"},
-        {"idx": 2, "short_title": "宏观", "title": "宏观环境因子（利率周期 / 流动性 / 月令）", "score": scores["f2_macro"],
-         "readout": f"节气：{cur_li.get('r3','')}｜策论：{cur_li.get('r5','')}",
-         "summary": f"宏观流动性综合得分 {scores['f2_macro']:.1f}。"},
-        {"idx": 3, "short_title": "估值", "title": "估值因子（PE 倍数 / 目标价空间）", "score": scores["f3_val"],
-         "readout": f"PE {mt.get('pe',pe_val):.1f}x｜目标价 ${mt.get('tgt_px',spot):.2f}",
-         "summary": f"估值评分 {scores['f3_val']:.1f}。"},
-        {"idx": 4, "short_title": "筹码", "title": "筹码与资金因子（量比 / 成交量分布）", "score": scores["f4_chip"],
-         "readout": f"量比 {rvol_v:.2f}x", "summary": f"资金承接评分 {scores['f4_chip']:.1f}。"},
-        {"idx": 5, "short_title": "技术", "title": "技术面因子（均线排列 / RSI14 动量）", "score": scores["f5_tech"],
-         "readout": f"MA20 ${mt.get('ma20',ma20):.1f}｜RSI14 {mt.get('rsi',rsi14):.1f}",
-         "summary": f"技术动量评分 {scores['f5_tech']:.1f}。"},
-        {"idx": 6, "short_title": "五行", "title": "五行节气因子（6个月监控期权走势）", "score": scores["f6_wuxing"],
-         "readout": f"五行 {natal.get('element','木')}｜{f8_data['trend_label']}",
-         "summary": f"五行节气评分 {scores['f6_wuxing']:.1f}。"},
-        {"idx": 7, "short_title": "季节", "title": "季节规律因子（12个月随月五行与假期周期）", "score": scores["f7_season"],
-         "readout": f"月份 {now_dt.strftime('%Y-%m')}", "summary": f"季节因子得分 {scores['f7_season']:.1f}。"},
-        {"idx": 8, "short_title": "期权墙", "title": "期权多空墙因子（6个月走势监控）", "score": f8_data["score"],
-         "readout": f"{f8_data['trend_label']}｜Call ${f8_data['call_wall']:.2f} / Put ${f8_data['put_wall']:.2f}",
-         "summary": f8_data["summary_text"]},
-        {"idx": 9, "short_title": "舆情", "title": "新闻舆情因子（近期头条情绪打分）", "score": scores["f9_news"],
-         "readout": str(n_items[0].get("title", ""))[:36], "summary": f"舆情评分 {scores['f9_news']:.1f}。"},
-        {"idx": 10, "short_title": "财报", "title": "财报周期因子（历史 EPS 惊喜与倒计时）", "score": scores["f10_er"],
-         "readout": f"下次财报：{er_info.get('next_date') or '无近期'}", "summary": f"财报因子评分 {scores['f10_er']:.1f}。"},
-        {"idx": 11, "short_title": "联动", "title": "关联股与供应链联动因子", "score": scores["f11_peer"],
-         "readout": ", ".join([f"{x[0]}({x[1]:+.2f}%)" for x in p_rows]), "summary": f"联动评分 {scores['f11_peer']:.1f}。"},
-        {"idx": 12, "short_title": "价位", "title": "关键价位因子（52周高低点与三档挂单）", "score": scores["f12_lvl"],
-         "readout": f"52周 ${mt.get('lo52',lo52):.1f}~${mt.get('hi52',hi52):.1f}",
-         "summary": f"关键位防守评分 {scores['f12_lvl']:.1f}。"},
-        {"idx": 13, "short_title": "波动", "title": "波动率因子（动态止损参数）", "score": scores["f13_vol"],
-         "readout": f"年化 {ann_vol*100:.1f}%｜止损 {trail_p:.1f}%", "summary": f"波动率评分 {scores['f13_vol']:.1f}。"},
-        {"idx": 14, "short_title": "共振", "title": "重大事件与多因子综合共振因子", "score": scores["f14_ev"],
-         "readout": f"综合分 {comp_score:.1f}｜{bundle.get('window_status','观察窗口')}",
-         "summary": f"综合共振评分 {scores['f14_ev']:.1f}。"},
-        {"idx": 15, "short_title": "利率", "title": "美国近1年利率走势与股市涨跌影响图", "score": f15_data["score"],
-         "readout": f15_data["readout"], "summary": f15_data["summary"]},
-        {"idx": 16, "short_title": "波幅梯", "title": "历史股价波动幅度分层图", "score": f16_data["score"],
-         "readout": f16_data["readout"], "summary": f16_data["summary"]},
-        {"idx": 17, "short_title": "Gamma", "title": "期权结构与做市商定位因子", "score": 64.0 if gex_val >= 0 else 45.0,
-         "readout": f"MaxPain ${max_pain_px:.2f}｜偏度 {gex_val:+.2f}%", "summary": "做市商定位监控。"},
-        {"idx": 18, "short_title": "量能", "title": "成交量结构与资金承接因子", "score": 65.0 if (rvol_v >= 1.1 and spot >= vwap_est * 0.99) else 55.0,
-         "readout": f"RVOL {rvol_v:.2f}x｜VWAP ${vwap_est:.2f}", "summary": "量价承接监控。"},
-        {"idx": 19, "short_title": "美元", "title": "美元指数（DXY）与跨市场相对强弱因子", "score": round(float(np.clip(55.0 + rel_spread * 4.0, 25.0, 85.0)), 1),
-         "readout": f"DXY参考 {dxy_ref:.1f}｜超额 {rel_spread:+.2f}%", "summary": "跨市场相对强弱监控。"},
-        {"idx": 20, "short_title": "日历", "title": "日历与结算窗口因子", "score": 48.0 if is_opex_week else 63.0,
-         "readout": "期权结算/调仓窗口" if is_opex_week else "常规交易窗口", "summary": "结算窗口监控。"},
-        {"idx": 21, "short_title": "回撤", "title": "仓位与回撤缓冲因子", "score": round(float(np.clip(55.0 + abs(dd_from_hi_pct) * 0.6, 35.0, 80.0)), 1),
-         "readout": f"距52周高 {dd_from_hi_pct:.1f}%", "summary": "回撤缓冲与止损监控。"},
-    ]
-    for r in records:
-        r["light"] = _score_to_light_label(float(r["score"]))
-
-    _render_21_factors_summary_page(sym, records)
-
-    # 3. 下方 21 因子逐卡详情
-    f1 = go.Figure(go.Bar(x=["营收", "盈利", "ROE", "FCF"], y=[mt.get("rev_growth", 0), mt.get("earn_growth", 0), mt.get("roe", 0), mt.get("fcf_margin", 0)]))
-    _render_single_factor_card(1, records[0]["title"], records[0]["score"], sym, stock_name, spot, prev, f1, records[0]["summary"], records[0]["readout"], f"p2_f1_{sym}")
-
-    f2 = go.Figure(go.Indicator(mode="gauge+number", value=records[1]["score"], gauge={"axis": {"range": [0, 100]}}))
-    _render_single_factor_card(2, records[1]["title"], records[1]["score"], sym, stock_name, spot, prev, f2, records[1]["summary"], records[1]["readout"], f"p2_f2_{sym}")
-
-    f3 = go.Figure(go.Bar(x=["PE", "基准PE", "现价", "目标价"], y=[mt.get("pe", pe_val), 28.0, spot, mt.get("tgt_px", spot)]))
-    _render_single_factor_card(3, records[2]["title"], records[2]["score"], sym, stock_name, spot, prev, f3, records[2]["summary"], records[2]["readout"], f"p2_f3_{sym}")
-
-    f4 = go.Figure()
-    if not hist_df.empty and "Volume" in hist_df.columns:
-        f4.add_trace(go.Bar(x=pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d"), y=pd.to_numeric(hist_df["Volume"], errors="coerce").fillna(0) / 1e6))
-    _render_single_factor_card(4, records[3]["title"], records[3]["score"], sym, stock_name, spot, prev, f4, records[3]["summary"], records[3]["readout"], f"p2_f4_{sym}")
-
-    f5 = go.Figure()
-    if not hist_df.empty and "Close" in hist_df.columns:
-        f5.add_trace(go.Scatter(x=pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d"), y=pd.to_numeric(hist_df["Close"], errors="coerce"), mode="lines"))
-    _render_single_factor_card(5, records[4]["title"], records[4]["score"], sym, stock_name, spot, prev, f5, records[4]["summary"], records[4]["readout"], f"p2_f5_{sym}")
-
-    fig_6m_f6, trend_sig_f6, banner_6m_f6 = (
-        build_6m_option_monitoring_fig(sym, natal.get("element", "木"), spot, ann_vol, natal.get("natal_branches", ()))
-        if callable(build_6m_option_monitoring_fig) else (go.Figure(), f8_data["trend_label"], f8_data["banner_html"])
-    )
-    _render_single_factor_card(6, records[5]["title"], records[5]["score"], sym, stock_name, spot, prev, fig_6m_f6, records[5]["summary"], f"{records[5]['readout']}｜{trend_sig_f6}", f"p2_f6_{sym}", extra_html=banner_6m_f6)
-
-    f7 = build_12m_holiday_cycle_fig(sym, natal.get("element", "木"), spot, annual_vol=ann_vol, natal_branches=natal.get("natal_branches", ())) if callable(build_12m_holiday_cycle_fig) else go.Figure()
-    _render_single_factor_card(7, records[6]["title"], records[6]["score"], sym, stock_name, spot, prev, f7, records[6]["summary"], records[6]["readout"], f"p2_f7_{sym}")
-
-    _render_single_factor_card(8, records[7]["title"], records[7]["score"], sym, stock_name, spot, prev, f8_data["fig"], records[7]["summary"], records[7]["readout"], f"p2_f8_{sym}", extra_html=f8_data["banner_html"])
-
-    f9 = go.Figure(go.Bar(y=[str(it.get("title", ""))[:32] for it in n_items[:6]], x=[float(it.get("score", 0.0)) for it in n_items[:6]], orientation="h"))
-    _render_single_factor_card(9, records[8]["title"], records[8]["score"], sym, stock_name, spot, prev, f9, records[8]["summary"], records[8]["readout"], f"p2_f9_{sym}")
-
-    f10 = go.Figure(go.Bar(x=[x[0] for x in er_moves], y=[x[1] for x in er_moves]))
-    _render_single_factor_card(10, records[9]["title"], records[9]["score"], sym, stock_name, spot, prev, f10, records[9]["summary"], records[9]["readout"], f"p2_f10_{sym}")
-
-    f11 = go.Figure(go.Bar(x=[x[0] for x in p_rows], y=[x[1] for x in p_rows]))
-    _render_single_factor_card(11, records[10]["title"], records[10]["score"], sym, stock_name, spot, prev, f11, records[10]["summary"], records[10]["readout"], f"p2_f11_{sym}")
-
-    f12 = go.Figure(go.Bar(x=["52周低", "买3", "买2", "买1", "现价", "52周高"], y=[lo52, spot*(1+b3_p/100), spot*(1+b2_p/100), spot*(1+b1_p/100), spot, hi52]))
-    _render_single_factor_card(12, records[11]["title"], records[11]["score"], sym, stock_name, spot, prev, f12, records[11]["summary"], records[11]["readout"], f"p2_f12_{sym}")
-
-    f13 = go.Figure(go.Bar(x=["日波", "周波", "年波", "止损"], y=[round(ann_vol/np.sqrt(252)*100, 2), round(ann_vol/np.sqrt(52)*100, 2), round(ann_vol*100, 1), trail_p]))
-    _render_single_factor_card(13, records[12]["title"], records[12]["score"], sym, stock_name, spot, prev, f13, records[12]["summary"], records[12]["readout"], f"p2_f13_{sym}")
-
-    f14 = go.Figure(go.Indicator(mode="number+delta", value=comp_score, delta={"reference": 60.0}))
-    _render_single_factor_card(14, records[13]["title"], records[13]["score"], sym, stock_name, spot, prev, f14, records[13]["summary"], records[13]["readout"], f"p2_f14_{sym}")
-
-    _render_single_factor_card(15, records[14]["title"], records[14]["score"], sym, stock_name, spot, prev, f15_data["fig"], records[14]["summary"], records[14]["readout"], f"p2_f15_{sym}")
-    _render_single_factor_card(16, records[15]["title"], records[15]["score"], sym, stock_name, spot, prev, f16_data["fig"], records[15]["summary"], records[15]["readout"], f"p2_f16_{sym}", right_side_html=f16_data["right_panel_html"])
-
-    f17 = go.Figure(go.Bar(x=["Put墙", "MaxPain", "现价", "Call墙"], y=[float(f8_data["put_wall"]), max_pain_px, spot, float(f8_data["call_wall"])]))
-    _render_single_factor_card(17, records[16]["title"], records[16]["score"], sym, stock_name, spot, prev, f17, records[16]["summary"], records[16]["readout"], f"p2_f17_{sym}")
-
-    f18 = go.Figure(go.Bar(x=["RVOL", "VWAP", "现价"], y=[rvol_v, vwap_est, spot]))
-    _render_single_factor_card(18, records[17]["title"], records[17]["score"], sym, stock_name, spot, prev, f18, records[17]["summary"], records[17]["readout"], f"p2_f18_{sym}")
-
-    f19 = go.Figure(go.Bar(x=[sym, "基准", "超额"], y=[round(chg_pct, 2), 0.25, rel_spread]))
-    _render_single_factor_card(19, records[18]["title"], records[18]["score"], sym, stock_name, spot, prev, f19, records[18]["summary"], records[18]["readout"], f"p2_f19_{sym}")
-
-    f20 = go.Figure(go.Indicator(mode="gauge+number", value=float(now_dt.day), gauge={"axis": {"range": [1, 31]}}))
-    _render_single_factor_card(20, records[19]["title"], records[19]["score"], sym, stock_name, spot, prev, f20, records[19]["summary"], records[19]["readout"], f"p2_f20_{sym}")
-
-    f21 = go.Figure(go.Bar(x=["52周回撤", "18周中", "18周深", "止损"], y=[round(dd_from_hi_pct, 2), f16_data["payload_18w_levels"]["moderate_dn_pct"], f16_data["payload_18w_levels"]["large_dn_pct"], -abs(trail_p)]))
-    _render_single_factor_card(21, records[20]["title"], records[20]["score"], sym, stock_name, spot, prev, f21, records[20]["summary"], records[20]["readout"], f"p2_f21_{sym}")
-
-    _sync_18w_window_payload_for_p3(
-        symbol=sym,
-        spot=spot,
-        bundle=bundle,
-        er_info=er_info,
-        f8_data=f8_data,
-        cols_data=cols_data if isinstance(cols_data, list) else [],
-        vol_ladder_levels=f16_data["payload_18w_levels"],
-    )
+    _render_21_factors_summary_section(tk, records_21, include_mini_grid=True)
