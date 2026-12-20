@@ -434,6 +434,13 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
     for r in sorted(records, key=lambda x: x["dt"]):
         dedup[r["dt"]] = r
     return list(dedup.values())[-3:]
+_p3_extract_earnings_from_payload
+
+_p3_load_repo_earnings_date
+
+_p3_fetch_yf_earnings_date
+
+_p3_resolve_earnings_date
 
 
 # ==================== 行情、历史波动分档与多到期日期权链 ====================
