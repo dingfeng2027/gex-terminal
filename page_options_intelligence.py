@@ -1153,7 +1153,7 @@ def _p3_render_single_track_fig(
         legend=dict(orientation="h", y=1.14, x=0.01, font=dict(color="#f8fafc", size=15)),
         xaxis=dict(
             tickmode="array", tickvals=x_pos, ticktext=wk_texts,
-            tickangle=0, tickfont=dict(color="#cbd5e1", size=15),
+            tickangle=0, tickfont=dict(color="#cbd5e1", size=18),
         ),
     )
     fig.update_yaxes(
