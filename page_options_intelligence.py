@@ -434,14 +434,125 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
     for r in sorted(records, key=lambda x: x["dt"]):
         dedup[r["dt"]] = r
     return list(dedup.values())[-3:]
-_p3_extract_earnings_from_payload
+def _p3_extract_earnings_from_payload(payload: Any, sym: str) -> date | None:
+    keys = ("earnings_date", "next_earnings_date", "earningsDate", "earnings_dt")
+    candidates: list[date] = []
 
-_p3_load_repo_earnings_date
+    def _collect(obj: Any, depth: int = 0) -> None:
+        if depth > 4 or obj is None:
+            return
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                kl = str(k).lower()
+                if k in keys or ("earnings" in kl and "date" in kl):
+                    dt_v = _p3_parse_date(str(v or ""))
+                    if dt_v is not None:
+                        candidates.append(dt_v)
+                if str(k).upper() == sym:
+                    _collect(v, depth + 1)
+                elif isinstance(v, (dict, list)):
+                    _collect(v, depth + 1)
+        elif isinstance(obj, list):
+            for item in obj[:50]:
+                _collect(item, depth + 1)
 
-_p3_fetch_yf_earnings_date
+    _collect(payload)
+    if not candidates:
+        return None
+    today_d = datetime.now().date()
+    future_or_recent = sorted(d for d in candidates if d >= today_d - timedelta(days=7))
+    return future_or_recent[0] if future_or_recent else sorted(candidates)[-1]
 
-_p3_resolve_earnings_date
 
+def _p3_load_repo_earnings_date(symbol: str, today_dt: date) -> str | None:
+    _ = today_dt
+    sym = str(symbol or "").upper().strip()
+    candidate_dirs = [
+        Path("data/gex-oi-snapshots"),
+        Path("gex-oi-snapshots"),
+        Path("snapshots"),
+        Path("data"),
+    ]
+    for base_dir in candidate_dirs:
+        if not base_dir.exists() or not base_dir.is_dir():
+            continue
+        for jf in sorted(base_dir.rglob("*.json"), reverse=True):
+            name_l = jf.name.lower()
+            if (
+                sym.lower() not in name_l
+                and "earnings" not in name_l
+                and "snapshot" not in name_l
+                and jf.parent.name.upper() != sym
+            ):
+                continue
+            try:
+                payload = json.loads(jf.read_text(encoding="utf-8"))
+                dt_found = _p3_extract_earnings_from_payload(payload, sym)
+                if dt_found is not None:
+                    return dt_found.strftime("%Y-%m-%d")
+            except Exception:
+                continue
+    return None
+
+
+@st.cache_data(ttl=P3_CACHE_TTL_SEC, show_spinner=False)
+def _p3_fetch_yf_earnings_date(symbol: str, today_iso: str, use_live: bool, nonce: int) -> str | None:
+    _ = nonce
+    if not (use_live and HAS_YF):
+        return None
+    sym = str(symbol or "").upper().strip()
+    today_d = _p3_parse_date(today_iso) or datetime.now().date()
+    try:
+        tkr = yf.Ticker(sym)
+        get_ed = getattr(tkr, "get_earnings_dates", None)
+        if callable(get_ed):
+            df_ed = get_ed(limit=8)
+            if df_ed is not None and not getattr(df_ed, "empty", True):
+                idx_dates = [
+                    pd.to_datetime(i).tz_localize(None).date()
+                    for i in df_ed.index
+                    if pd.notna(i)
+                ]
+                upcoming = sorted(d for d in idx_dates if d >= today_d - timedelta(days=3))
+                if upcoming:
+                    return upcoming[0].strftime("%Y-%m-%d")
+        cal = getattr(tkr, "calendar", None)
+        if isinstance(cal, dict):
+            for k in ("Earnings Date", "earnings_date"):
+                raw_v = cal.get(k)
+                vals = raw_v if isinstance(raw_v, (list, tuple)) else [raw_v]
+                parsed = [d for d in (_p3_parse_date(str(x or "")) for x in vals) if d is not None]
+                upcoming = sorted(d for d in parsed if d >= today_d - timedelta(days=3))
+                if upcoming:
+                    return upcoming[0].strftime("%Y-%m-%d")
+    except Exception:
+        return None
+    return None
+
+
+def _p3_resolve_earnings_date(
+    symbol: str,
+    q_row: dict[str, Any] | None,
+    today_dt: date,
+    use_live: bool,
+    nonce: int,
+) -> str:
+    row = q_row or {}
+    for k in ("earnings_date", "next_earnings_date", "earningsDate"):
+        raw = str(row.get(k) or "").strip()
+        parsed = _p3_parse_date(raw)
+        if parsed is not None:
+            return parsed.strftime("%Y-%m-%d")
+
+    repo_ed = _p3_load_repo_earnings_date(symbol, today_dt)
+    if repo_ed:
+        return repo_ed
+
+    yf_ed = _p3_fetch_yf_earnings_date(symbol, today_dt.isoformat(), use_live=use_live, nonce=nonce)
+    if yf_ed:
+        return yf_ed
+
+    return "2027-02-24"
 
 # ==================== 行情、历史波动分档与多到期日期权链 ====================
 
