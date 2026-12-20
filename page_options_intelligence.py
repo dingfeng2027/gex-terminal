@@ -987,20 +987,21 @@ def _p3_render_single_track_fig(
         return
     n_pts = len(track_rows)
     x_pos = list(range(n_pts))
-    wk_texts = [r["wk_label"] for r in track_rows]
+    wk_texts = [str(r["dt"].day) for r in track_rows]
     es = [r["energy"] for r in track_rows]
     ps = [r["price"] for r in track_rows]
 
     min_i = int(np.argmin(es))
     max_i = int(np.argmax(es))
 
-    gz_groups: list[tuple[int, int, str, str, bool]] = []
-    start_g = 0
-    for idx_r in range(1, n_pts + 1):
-        if idx_r == n_pts or track_rows[idx_r]["gz"] != track_rows[start_g]["gz"]:
-            rep = track_rows[start_g]
-            gz_groups.append((start_g, idx_r - 1, rep["gz"], rep["tag"], bool(rep["is_clash"])))
-            start_g = idx_r
+    gz_groups: list[tuple[int, int, str, str, bool, date]] = []
+start_g = 0
+for idx_r in range(1, n_pts + 1):
+    if idx_r == n_pts or track_rows[idx_r]["gz"] != track_rows[start_g]["gz"]:
+        rep = track_rows[start_g]
+        mid_rep = track_rows[(start_g + idx_r - 1) // 2]
+        gz_groups.append((start_g, idx_r - 1, rep["gz"], rep["tag"], bool(rep["is_clash"]), mid_rep["dt"]))
+        start_g = idx_r
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
 
@@ -1127,26 +1128,27 @@ def _p3_render_single_track_fig(
             )
 
     # 底部干支分组标签
-    for g_s, g_e, gz_name, tag_name, is_cl in gz_groups:
+    for g_s, g_e, gz_name, tag_name, is_cl, rep_dt in gz_groups:
         mid_x = (g_s + g_e) / 2.0
+        ym_txt = f"{rep_dt.month:02d}/{rep_dt.year} {gz_name}"
         fig.add_annotation(
-            x=mid_x, y=0, xref="x", yref="paper", yshift=-36,
-            text=f"<b>{gz_name}</b>", showarrow=False, font=dict(color="#93c5fd", size=15),
+            x=mid_x, y=0, xref="x", yref="paper", yshift=-42,
+            text=f"<b>{ym_txt}</b>", showarrow=False, font=dict(color="#93c5fd", size=12),
         )
         fig.add_annotation(
-            x=mid_x, y=0, xref="x", yref="paper", yshift=-62,
+            x=mid_x, y=0, xref="x", yref="paper", yshift=-70,
             text=f"<b>{tag_name}</b>", showarrow=False,
             bgcolor="#991b1b" if is_cl else "#1e293b",
-            font=dict(color="#ffffff" if is_cl else "#fde68a", size=15),
+            font=dict(color="#ffffff" if is_cl else "#fde68a", size=12),
         )
 
     fig.update_layout(
         title=dict(text=title_txt, font=dict(size=20, color="#f8fafc")),
-        height=450,
-        margin=dict(l=55, r=135, t=82, b=98),
+        height=490,
+        margin=dict(l=55, r=155, t=82, b=118),
         paper_bgcolor="#07193b",
         plot_bgcolor="#0b1220",
-        font=dict(color="#e2e8f0", size=14),
+        font=dict(color="#e2e8f0", size=15),
         showlegend=True,
         legend=dict(orientation="h", y=1.14, x=0.01, font=dict(color="#f8fafc", size=15)),
         xaxis=dict(
