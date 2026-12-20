@@ -995,13 +995,13 @@ def _p3_render_single_track_fig(
     max_i = int(np.argmax(es))
 
     gz_groups: list[tuple[int, int, str, str, bool, date]] = []
-start_g = 0
-for idx_r in range(1, n_pts + 1):
-    if idx_r == n_pts or track_rows[idx_r]["gz"] != track_rows[start_g]["gz"]:
-        rep = track_rows[start_g]
-        mid_rep = track_rows[(start_g + idx_r - 1) // 2]
-        gz_groups.append((start_g, idx_r - 1, rep["gz"], rep["tag"], bool(rep["is_clash"]), mid_rep["dt"]))
-        start_g = idx_r
+    start_g = 0
+    for idx_r in range(1, n_pts + 1):
+        if idx_r == n_pts or track_rows[idx_r]["gz"] != track_rows[start_g]["gz"]:
+            rep = track_rows[start_g]
+            mid_rep = track_rows[(start_g + idx_r - 1) // 2]
+            gz_groups.append((start_g, idx_r - 1, rep["gz"], rep["tag"], bool(rep["is_clash"]), mid_rep["dt"]))
+            start_g = idx_r
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
 
