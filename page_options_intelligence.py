@@ -2037,13 +2037,21 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         f"年化波动 ±{dual_data['ann_vol']:.1f}% · 现价 ${spot:.2f}</div></div>",
         unsafe_allow_html=True,
     )
-
+top3_c = opt.get("top3_calls") or [(cw, 17284)]
+    top3_p = opt.get("top3_puts") or [(pw, 7555)]
     _p3_render_single_track_fig(
         track_rows=dual_data["upper"],
         symbol=chosen_sym,
         stock_el=gz_prof["element"],
         title_txt=f"【上轨：前 6 个月】{chosen_sym} [属{gz_prof['element']}] 节气干支/五行生克/冲合推演",
         chart_key=f"p3_dual_upper_{chosen_sym}",
+        today_dt=today_dt,
+        earnings_date_str=earn_date_str,
+        spot=spot,
+        call_wall=cw,
+        put_wall=pw,
+        top3_calls=top3_c,
+        top3_puts=top3_p,
     )
     _p3_render_single_track_fig(
         track_rows=dual_data["lower"],
@@ -2051,6 +2059,13 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         stock_el=gz_prof["element"],
         title_txt=f"【下轨：后 6 个月】{chosen_sym} [属{gz_prof['element']}] 节气干支/五行生克/冲合推演",
         chart_key=f"p3_dual_lower_{chosen_sym}",
+        today_dt=today_dt,
+        earnings_date_str=earn_date_str,
+        spot=spot,
+        call_wall=cw,
+        put_wall=pw,
+        top3_calls=top3_c,
+        top3_puts=top3_p,
     )
 
     # ==================== [5] 五行生肖匹配 ====================
