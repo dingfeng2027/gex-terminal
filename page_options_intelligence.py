@@ -1686,8 +1686,14 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     pe_val = q_row.get("pe")
     eps_val = q_row.get("eps")
     mkt_cap_str = str(q_row.get("mkt_cap") or "—")
-    earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
-
+    earn_date_str = _p3_resolve_earnings_date(
+    symbol=chosen_sym,
+    q_row=q_row,
+    today_dt=datetime.now().date(),
+    use_live=use_live,
+    nonce=nonce,
+)
+    
     chg_pct = ((spot - prev) / prev * 100.0) if prev > 0 else 0.0
     hi52 = float(q_row.get("hi52") or (round(float(hist_df["close"].max()), 2) if not hist_df.empty else round(spot * 1.35, 2)))
     lo52 = float(q_row.get("lo52") or (round(float(hist_df["close"].min()), 2) if not hist_df.empty else round(spot * 0.72, 2)))
