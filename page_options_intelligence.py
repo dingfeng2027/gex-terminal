@@ -867,7 +867,7 @@ def _p3_render_single_track_fig(
             name=f"{symbol}[属{stock_el}] 五行生克/冲合推演势能",
             text=[f"{e_v}<br>${p_v:.1f}" for e_v, p_v in zip(es, ps)],
             textposition="top center",
-            textfont=dict(size=13, color="#f8fafc"),
+            textfont=dict(size=16, color="#f8fafc"),
             line=dict(color="#f87171", width=2.6),
             marker=dict(
                 size=8,
@@ -909,7 +909,7 @@ def _p3_render_single_track_fig(
             x=today_idx, y=1.02, xref="x", yref="paper",
             text=f"当天 {today_dt.strftime('%Y-%m-%d')}{spot_txt}",
             showarrow=False, bgcolor="#0c4a6e", bordercolor="#38bdf8",
-            font=dict(color="#e0f2fe", size=12),
+            font=dict(color="#e0f2fe", size=16),
         )
 
     # 3) 最近一个财报日竖线
@@ -922,7 +922,7 @@ def _p3_render_single_track_fig(
             yshift=24 if today_idx == earn_idx else 0,
             text=f"财报 {earn_dt.strftime('%Y-%m-%d')}",
             showarrow=False, bgcolor="#78350f", bordercolor="#fbbf24",
-            font=dict(color="#fef3c7", size=12),
+            font=dict(color="#fef3c7", size=16),
         )
 
     # 4) 副轴：上下 3 档 CALL WALL / PUT WALL + 现价水平线与价格标签
@@ -954,7 +954,7 @@ def _p3_render_single_track_fig(
             secondary_y=True,
             range=[p_lo, p_hi],
             showgrid=False,
-            tickfont=dict(color="#cbd5e1", size=12),
+            tickfont=dict(color="#cbd5e1", size=16),
         )
         # 按价格排序后给标签做轻微 yshift 防重叠
         for idx_p, (p_val, p_lbl, p_col, p_dash) in enumerate(sorted(price_refs, key=lambda x: x[0])):
@@ -976,7 +976,7 @@ def _p3_render_single_track_fig(
                 text=p_lbl,
                 showarrow=False,
                 yshift=(idx_p % 2) * 4 - 2,
-                font=dict(color=p_col, size=11),
+                font=dict(color=p_col, size=15),
                 bgcolor="rgba(11, 18, 32, 0.85)",
             )
 
@@ -985,32 +985,32 @@ def _p3_render_single_track_fig(
         mid_x = (g_s + g_e) / 2.0
         fig.add_annotation(
             x=mid_x, y=0, xref="x", yref="paper", yshift=-36,
-            text=f"<b>{gz_name}</b>", showarrow=False, font=dict(color="#93c5fd", size=13),
+            text=f"<b>{gz_name}</b>", showarrow=False, font=dict(color="#93c5fd", size=15),
         )
         fig.add_annotation(
             x=mid_x, y=0, xref="x", yref="paper", yshift=-62,
             text=f"<b>{tag_name}</b>", showarrow=False,
             bgcolor="#991b1b" if is_cl else "#1e293b",
-            font=dict(color="#ffffff" if is_cl else "#fde68a", size=12),
+            font=dict(color="#ffffff" if is_cl else "#fde68a", size=15),
         )
 
     fig.update_layout(
-        title=dict(text=title_txt, font=dict(size=18, color="#f8fafc")),
+        title=dict(text=title_txt, font=dict(size=20, color="#f8fafc")),
         height=450,
         margin=dict(l=55, r=135, t=82, b=98),
         paper_bgcolor="#07193b",
         plot_bgcolor="#0b1220",
         font=dict(color="#e2e8f0", size=14),
         showlegend=True,
-        legend=dict(orientation="h", y=1.14, x=0.01, font=dict(color="#f8fafc", size=13)),
+        legend=dict(orientation="h", y=1.14, x=0.01, font=dict(color="#f8fafc", size=15)),
         xaxis=dict(
             tickmode="array", tickvals=x_pos, ticktext=wk_texts,
-            tickangle=0, tickfont=dict(color="#cbd5e1", size=12),
+            tickangle=0, tickfont=dict(color="#cbd5e1", size=15),
         ),
     )
     fig.update_yaxes(
         title_text="五行势能 (0-100)", secondary_y=False,
-        range=[0, 118], gridcolor="#1e293b", tickfont=dict(color="#cbd5e1", size=13),
+        range=[0, 118], gridcolor="#1e293b", tickfont=dict(color="#cbd5e1", size=15),
     )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
