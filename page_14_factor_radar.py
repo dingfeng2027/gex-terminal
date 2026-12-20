@@ -1,3 +1,6 @@
+
+
+
 from __future__ import annotations
 
 import calendar
@@ -447,8 +450,8 @@ def _p9_compute_series_hybrid(
             br_el = ws["m_br_el"]
             elem_f = (dir_rules[stock_el][br_el] * 0.65 + dir_rules[ipo_el][br_el] * 0.35) * w_vol
             clash_drag = -0.25 * w_vol if ws["is_alert"] else 0.0
-            mean_rev = (cp - sp) / cp * 0.045 if cp > 0 else 0.0
-            sp = round(max(cp * 0.35, sp * (1.0 + hist_wr * 0.60 + elem_f + clash_drag + p9_bias / 4.0 + mean_rev)), 2)
+            mean_rev = (cp - sp) / cp * 0.015 if cp > 0 else 0.0
+            sp = round(max(cp * 0.35, sp * (1.0 + hist_wr * 1.15 + elem_f * 1.85 + clash_drag *1.5 + p9_bias / 3.0 + mean_rev)), 2)
             prices.append(sp)
             flags.append(False)
 
