@@ -2037,7 +2037,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         f"年化波动 ±{dual_data['ann_vol']:.1f}% · 现价 ${spot:.2f}</div></div>",
         unsafe_allow_html=True,
     )
-top3_c = opt.get("top3_calls") or [(cw, 17284)]
+    top3_c = opt.get("top3_calls") or [(cw, 17284)]
     top3_p = opt.get("top3_puts") or [(pw, 7555)]
     _p3_render_single_track_fig(
         track_rows=dual_data["upper"],
