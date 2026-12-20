@@ -1133,13 +1133,13 @@ def _p3_render_single_track_fig(
         ym_txt = f"{rep_dt.month:02d}/{rep_dt.year} {gz_name}"
         fig.add_annotation(
             x=mid_x, y=0, xref="x", yref="paper", yshift=-42,
-            text=f"<b>{ym_txt}</b>", showarrow=False, font=dict(color="#93c5fd", size=12),
+            text=f"<b>{ym_txt}</b>", showarrow=False, font=dict(color="#93c5fd", size=15),
         )
         fig.add_annotation(
             x=mid_x, y=0, xref="x", yref="paper", yshift=-70,
             text=f"<b>{tag_name}</b>", showarrow=False,
             bgcolor="#991b1b" if is_cl else "#1e293b",
-            font=dict(color="#ffffff" if is_cl else "#fde68a", size=12),
+            font=dict(color="#ffffff" if is_cl else "#fde68a", size=15),
         )
 
     fig.update_layout(
