@@ -829,6 +829,13 @@ def _p3_render_single_track_fig(
     stock_el: str,
     title_txt: str,
     chart_key: str,
+    today_dt: date | None = None,
+    earnings_date_str: str = "",
+    spot: float | None = None,
+    call_wall: float | None = None,
+    put_wall: float | None = None,
+    top3_calls: list[tuple[float, int]] | None = None,
+    top3_puts: list[tuple[float, int]] | None = None,
 ) -> None:
     if not HAS_PLOTLY or not track_rows:
         return
@@ -849,7 +856,9 @@ def _p3_render_single_track_fig(
             gz_groups.append((start_g, idx_r - 1, rep["gz"], rep["tag"], bool(rep["is_clash"])))
             start_g = idx_r
 
-    fig = go.Figure()
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+
+    # 1) 主轴：五行势能折线
     fig.add_trace(
         go.Scatter(
             x=x_pos,
@@ -858,85 +867,152 @@ def _p3_render_single_track_fig(
             name=f"{symbol}[属{stock_el}] 五行生克/冲合推演势能",
             text=[f"{e_v}<br>${p_v:.1f}" for e_v, p_v in zip(es, ps)],
             textposition="top center",
-            textfont=dict(size=14, color="#f8fafc"),
-            line=dict(color="#f87171", width=2.8),
+            textfont=dict(size=13, color="#f8fafc"),
+            line=dict(color="#f87171", width=2.6),
             marker=dict(
-                size=9,
+                size=8,
                 color=["#ef4444" if r["is_clash"] else "#38bdf8" for r in track_rows],
             ),
             hovertemplate="%{customdata[0]}<br>势能: %{y}<br>推演价: $%{customdata[1]:.2f}<extra></extra>",
             customdata=[[f"{r['wk_label']} {r['gz']} ({r['tag']})", r["price"]] for r in track_rows],
-        )
-    )
-    fig.add_annotation(
-        x=x_pos[min_i],
-        y=es[min_i],
-        text=f"买 ${ps[min_i]:.2f}",
-        showarrow=True,
-        arrowhead=2,
-        ax=0,
-        ay=28,
-        bgcolor="#064e3b",
-        bordercolor="#34d399",
-        font=dict(color="#ecfdf5", size=14),
-    )
-    fig.add_annotation(
-        x=x_pos[max_i],
-        y=es[max_i],
-        text=f"卖 ${ps[max_i]:.2f}",
-        showarrow=True,
-        arrowhead=2,
-        ax=0,
-        ay=-28,
-        bgcolor="#7f1d1d",
-        bordercolor="#f87171",
-        font=dict(color="#fef2f2", size=14),
+        ),
+        secondary_y=False,
     )
 
+    # 买/卖标注
+    fig.add_annotation(
+        x=x_pos[min_i], y=es[min_i], yref="y",
+        text=f"买 ${ps[min_i]:.2f}", showarrow=True, arrowhead=2, ax=0, ay=28,
+        bgcolor="#064e3b", bordercolor="#34d399", font=dict(color="#ecfdf5", size=13),
+    )
+    fig.add_annotation(
+        x=x_pos[max_i], y=es[max_i], yref="y",
+        text=f"卖 ${ps[max_i]:.2f}", showarrow=True, arrowhead=2, ax=0, ay=-28,
+        bgcolor="#7f1d1d", bordercolor="#f87171", font=dict(color="#fef2f2", size=13),
+    )
+
+    # 2) 当天时间点竖线（找最接近 today_dt 的周索引）
+    def _find_nearest_idx(target_d: date | None) -> int | None:
+        if target_d is None:
+            return None
+        dated = [(i, abs((r["dt"] - target_d).days)) for i, r in enumerate(track_rows) if "dt" in r]
+        if not dated:
+            return None
+        best_i, best_diff = min(dated, key=lambda t: t[1])
+        return best_i if best_diff <= 21 else None
+
+    today_idx = _find_nearest_idx(today_dt)
+    if today_idx is not None:
+        spot_txt = f" ${spot:.2f}" if (spot is not None and spot > 0) else ""
+        fig.add_vline(x=today_idx, line_dash="solid", line_color="#38bdf8", line_width=2.0)
+        fig.add_annotation(
+            x=today_idx, y=1.02, xref="x", yref="paper",
+            text=f"当天 {today_dt.strftime('%Y-%m-%d')}{spot_txt}",
+            showarrow=False, bgcolor="#0c4a6e", bordercolor="#38bdf8",
+            font=dict(color="#e0f2fe", size=12),
+        )
+
+    # 3) 最近一个财报日竖线
+    earn_dt = _p3_parse_date(earnings_date_str)
+    earn_idx = _find_nearest_idx(earn_dt)
+    if earn_idx is not None and earn_dt is not None:
+        fig.add_vline(x=earn_idx, line_dash="dash", line_color="#f59e0b", line_width=2.0)
+        fig.add_annotation(
+            x=earn_idx, y=1.02, xref="x", yref="paper",
+            yshift=24 if today_idx == earn_idx else 0,
+            text=f"财报 {earn_dt.strftime('%Y-%m-%d')}",
+            showarrow=False, bgcolor="#78350f", bordercolor="#fbbf24",
+            font=dict(color="#fef3c7", size=12),
+        )
+
+    # 4) 副轴：上下 3 档 CALL WALL / PUT WALL + 现价水平线与价格标签
+    price_refs: list[tuple[float, str, str, str]] = []
+    if top3_calls:
+        for rank_i, (k_px, _oi) in enumerate(top3_calls[:3], start=1):
+            dash_s = "solid" if rank_i == 1 else ("dash" if rank_i == 2 else "dot")
+            col_s = "#22c55e" if rank_i == 1 else ("#4ade80" if rank_i == 2 else "#86efac")
+            price_refs.append((float(k_px), f"CW{rank_i} ${float(k_px):.2f}", col_s, dash_s))
+    elif call_wall is not None and call_wall > 0:
+        price_refs.append((float(call_wall), f"CW ${float(call_wall):.2f}", "#22c55e", "dash"))
+
+    if spot is not None and spot > 0:
+        price_refs.append((float(spot), f"现价 ${float(spot):.2f}", "#f8fafc", "solid"))
+
+    if top3_puts:
+        for rank_i, (k_px, _oi) in enumerate(top3_puts[:3], start=1):
+            dash_s = "solid" if rank_i == 1 else ("dash" if rank_i == 2 else "dot")
+            col_s = "#ef4444" if rank_i == 1 else ("#f87171" if rank_i == 2 else "#fca5a5")
+            price_refs.append((float(k_px), f"PW{rank_i} ${float(k_px):.2f}", col_s, dash_s))
+    elif put_wall is not None and put_wall > 0:
+        price_refs.append((float(put_wall), f"PW ${float(put_wall):.2f}", "#ef4444", "dash"))
+
+    if price_refs:
+        all_px = [p for p, _, _, _ in price_refs] + [float(v) for v in ps]
+        p_lo, p_hi = min(all_px) * 0.94, max(all_px) * 1.05
+        fig.update_yaxes(
+            title_text="期权墙/现价 ($)",
+            secondary_y=True,
+            range=[p_lo, p_hi],
+            showgrid=False,
+            tickfont=dict(color="#cbd5e1", size=12),
+        )
+        # 按价格排序后给标签做轻微 yshift 防重叠
+        for idx_p, (p_val, p_lbl, p_col, p_dash) in enumerate(sorted(price_refs, key=lambda x: x[0])):
+            fig.add_trace(
+                go.Scatter(
+                    x=[x_pos[0], x_pos[-1]],
+                    y=[p_val, p_val],
+                    mode="lines",
+                    name=p_lbl,
+                    showlegend=False,
+                    hoverinfo="skip",
+                    line=dict(color=p_col, width=1.4 if "CW1" in p_lbl or "PW1" in p_lbl or "现价" in p_lbl else 1.0, dash=p_dash),
+                ),
+                secondary_y=True,
+            )
+            fig.add_annotation(
+                xref="paper", x=1.01, xanchor="left",
+                y=p_val, yref="y2",
+                text=p_lbl,
+                showarrow=False,
+                yshift=(idx_p % 2) * 4 - 2,
+                font=dict(color=p_col, size=11),
+                bgcolor="rgba(11, 18, 32, 0.85)",
+            )
+
+    # 底部干支分组标签
     for g_s, g_e, gz_name, tag_name, is_cl in gz_groups:
         mid_x = (g_s + g_e) / 2.0
         fig.add_annotation(
-            x=mid_x,
-            y=0,
-            xref="x",
-            yref="paper",
-            yshift=-36,
-            text=f"<b>{gz_name}</b>",
-            showarrow=False,
-            font=dict(color="#93c5fd", size=13),
+            x=mid_x, y=0, xref="x", yref="paper", yshift=-36,
+            text=f"<b>{gz_name}</b>", showarrow=False, font=dict(color="#93c5fd", size=13),
         )
         fig.add_annotation(
-            x=mid_x,
-            y=0,
-            xref="x",
-            yref="paper",
-            yshift=-62,
-            text=f"<b>{tag_name}</b>",
-            showarrow=False,
+            x=mid_x, y=0, xref="x", yref="paper", yshift=-62,
+            text=f"<b>{tag_name}</b>", showarrow=False,
             bgcolor="#991b1b" if is_cl else "#1e293b",
             font=dict(color="#ffffff" if is_cl else "#fde68a", size=12),
         )
 
     fig.update_layout(
         title=dict(text=title_txt, font=dict(size=18, color="#f8fafc")),
-        height=425,
-        margin=dict(l=128, r=18, t=20, b=18),
+        height=450,
+        margin=dict(l=55, r=135, t=82, b=98),
         paper_bgcolor="#07193b",
         plot_bgcolor="#0b1220",
         font=dict(color="#e2e8f0", size=14),
         showlegend=True,
-        legend=dict(orientation="h", y=1.12, x=0.01, font=dict(color="#f8fafc", size=14)),
+        legend=dict(orientation="h", y=1.14, x=0.01, font=dict(color="#f8fafc", size=13)),
         xaxis=dict(
-            tickmode="array",
-            tickvals=x_pos,
-            ticktext=wk_texts,
-            tickangle=0,
-            tickfont=dict(color="#cbd5e1", size=12),
+            tickmode="array", tickvals=x_pos, ticktext=wk_texts,
+            tickangle=0, tickfont=dict(color="#cbd5e1", size=12),
         ),
-        yaxis=dict(title="五行势能 (0-100)", range=[0, 118], gridcolor="#1e293b", tickfont=dict(color="#cbd5e1", size=14)),
+    )
+    fig.update_yaxes(
+        title_text="五行势能 (0-100)", secondary_y=False,
+        range=[0, 118], gridcolor="#1e293b", tickfont=dict(color="#cbd5e1", size=13),
     )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
-
 
 # ==================== 18 周综合进场/出场时间表构建器（历史周读取真实价格） ====================
 
