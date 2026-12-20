@@ -1701,8 +1701,13 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     pe_val = q_row.get("pe")
     eps_val = q_row.get("eps")
     mkt_cap_str = str(q_row.get("mkt_cap") or "—")
-    earn_date_str = str(q_row.get("earnings_date") or "2027-02-24")
-
+    earn_date_str = _p3_resolve_earnings_date(
+    symbol=chosen_sym,
+    q_row=q_row,
+    today_dt=datetime.now().date(),
+    use_live=use_live,
+    nonce=nonce,
+)
     raw_day_hi = q_row.get("high") or q_row.get("day_high")
     raw_day_lo = q_row.get("low") or q_row.get("day_low")
     if raw_day_hi is not None and raw_day_lo is not None and float(raw_day_hi) > 0 and float(raw_day_lo) > 0:
