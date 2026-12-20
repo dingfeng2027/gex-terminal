@@ -889,6 +889,7 @@ def _p3_compute_dual_track_wuxing(
 
     cp = round(float(spot_price), 2)
     sp = cp
+    prev_energy = 50.0
     rows: list[dict[str, Any]] = []
 
     for dt_s in suns:
@@ -896,32 +897,59 @@ def _p3_compute_dual_track_wuxing(
         br_el = ms["m_br_el"]
         fav_bonus = 0.025 if (br_el in user_fav_el) else -0.012
         clash_pen = -0.020 if ms["is_clash"] else (0.012 if ms["tag"] in ("三合贵人", "六合得助") else 0.0)
+        el_fit_adj = 12.0 if ms["el_fit"] == "匹配" else (-14.0 if ms["is_clash"] else 0.0)
 
         if dt_s <= today_dt and hist_dates:
             past_vals = [v for d_i, v in zip(hist_dates, hist_closes) if d_i <= dt_s]
             rp = round(float(past_vals[-1]), 2) if past_vals else cp
             sp = rp
             is_actual = True
+            energy_score = int(
+                np.clip(
+                    round(50.0 + ((sp - cp) / max(cp, 1.0)) * 140.0 + el_fit_adj),
+                    10,
+                    98,
+                )
+            )
         else:
             iso_w = int(dt_s.isocalendar()[1])
             hist_wr = float(iso_w_map.get(iso_w, 0.002))
             elem_f = dir_rules.get(stock_el, dir_rules["火"]).get(br_el, 0.0) * w_vol
             mean_rev = (cp - sp) / max(cp, 1.0) * 0.045
-            step_r = (hist_wr * 0.65) + elem_f + fav_bonus + clash_pen + mean_rev
+
+            # 先用当前试算价格估当周势能，再把势能变化与中轴偏离耦合进价格步长
+            est_energy = float(
+                np.clip(
+                    50.0 + ((sp - cp) / max(cp, 1.0)) * 140.0 + el_fit_adj,
+                    10.0,
+                    98.0,
+                )
+            )
+            e_delta = (est_energy - prev_energy) / 100.0
+            e_level = (est_energy - 50.0) / 100.0
+
+            step_r = (
+                (hist_wr * 0.45)
+                + elem_f
+                + fav_bonus
+                + clash_pen
+                + mean_rev
+                + (e_delta * 0.35)
+                + (e_level * 0.08)
+            )
+            step_r = float(np.clip(step_r, -0.08, 0.08))
             sp = round(max(cp * 0.35, sp * (1.0 + step_r)), 2)
             is_actual = False
 
-        energy_score = int(
-            np.clip(
-                round(
-                    50.0
-                    + ((sp - cp) / max(cp, 1.0)) * 140.0
-                    + (12.0 if ms["el_fit"] == "匹配" else (-14.0 if ms["is_clash"] else 0.0))
-                ),
-                10,
-                98,
+            energy_score = int(
+                np.clip(
+                    round(50.0 + ((sp - cp) / max(cp, 1.0)) * 140.0 + el_fit_adj),
+                    10,
+                    98,
+                )
             )
-        )
+
+        prev_energy = float(energy_score)
         rows.append({
             "dt": dt_s,
             "wk_label": dt_s.strftime("%m/%d"),
