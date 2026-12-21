@@ -1144,8 +1144,8 @@ def _p3_render_single_track_fig(
 
     fig.update_layout(
         title=dict(text=title_txt, font=dict(size=20, color="#f8fafc")),
-        height=425,
-        margin=dict(l=55, r=125, t=82, b=108),
+        height=420,
+        margin=dict(l=55, r=75, t=80, b=88),
         paper_bgcolor="#07193b",
         plot_bgcolor="#0b1220",
         font=dict(color="#e2e8f0", size=15),
