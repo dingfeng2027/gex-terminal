@@ -416,7 +416,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
             t_lbl = f" 🚨暴跌 {today.strftime('%m/%d')}\n 現價 ${cp} ({crash_info['d1']}%)" if crash_info else f" 📍今天 {today.strftime('%m/%d')}\n 真實價 ${cp}"
             ax1.text(
                 today, g_ymax - (g_ymax - g_ymin) * 0.15, t_lbl,
-                color="#ffffff", fontsize=10.3, fontweight="bold",
+                color="#ffffff", fontsize=9.8, fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#c92a2a" if crash_info else "#1864ab", ec="none"), zorder=9,
             )
 
@@ -425,7 +425,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
                 ax1.axvline(ed, color="#f08c00", ls="-.", lw=2.2, zorder=7)
                 ax1.text(
                     ed, g_ymax - (g_ymax - g_ymin) * 0.26, f" 📢財報日\n ({ed.strftime('%m/%d')})",
-                    color="#d9480f", fontsize=8.3, fontweight="bold",
+                    color="#d9480f", fontsize=9.8, fontweight="bold",
                     bbox=dict(boxstyle="round,pad=0.20", fc="#fff4e6", ec="#f08c00", lw=1.2), zorder=9,
                 )
 
