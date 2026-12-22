@@ -46,7 +46,49 @@ QUICK_TICKERS = [
     "NVDA", "GOOGL", "AMZN", "MSFT", "META", "AAPL", "TSLA",
     "TSM", "AMD", "SMCI", "MPWR", "MRVL", "VUAG.L", "EQQQ",
 ]
+import glob, json, os
 
+def _read_mw_repo_row(sym: str) -> dict[str, Any]:
+    tk = str(sym or "").upper().strip()
+    if not tk:
+        return {}
+
+    # 1) 内存仓库（app.py 1514-1519 行写入）
+    mem = st.session_state.get("mw_rows_by_symbol")
+    if isinstance(mem, dict) and isinstance(mem.get(tk), dict):
+        row = dict(mem[tk])
+        row["_repo_src"] = "session:mw_rows_by_symbol"
+        return row
+
+    # 2) 磁盘快照（last_snapshot_path / gex-oi-snapshots）
+    paths: list[str] = []
+    last_p = st.session_state.get("last_snapshot_path")
+    if isinstance(last_p, str) and last_p:
+        paths.append(last_p)
+    snap_root = getattr(_ce, "SNAPSHOT_ROOT_DIR", None) or "gex-oi-snapshots"
+    if os.path.isdir(snap_root):
+        paths.extend(sorted(glob.glob(os.path.join(snap_root, "**", "*.json"), recursive=True), reverse=True)[:5])
+
+    for fp in paths:
+        if not fp or not os.path.isfile(fp):
+            continue
+        try:
+            with open(fp, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            rows_obj = data.get("rows") if isinstance(data, dict) else data
+            if isinstance(rows_obj, dict) and isinstance(rows_obj.get(tk), dict):
+                row = dict(rows_obj[tk])
+                row["_repo_src"] = f"snap:{os.path.basename(fp)}"
+                return row
+            if isinstance(rows_obj, list):
+                for r in rows_obj:
+                    if isinstance(r, dict) and str(r.get("symbol") or "").upper().strip() == tk:
+                        row = dict(r)
+                        row["_repo_src"] = f"snap:{os.path.basename(fp)}"
+                        return row
+        except Exception:
+            continue
+    return {}
 # ==================== 九運公司紅線 × 個人能量綠線（12節氣雙軌版 · 已替換） ====================
 _P9_STOCK_DB: dict[str, str] = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火", "PLTR": "火",
