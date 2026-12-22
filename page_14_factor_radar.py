@@ -384,19 +384,19 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
         s_flags = [flags[i] for i in sub_idx]
         s_pers = [personal_scores[i] for i in sub_idx]
 
-        fig, ax1 = plt.subplots(figsize=(18.5, 9.2), dpi=150)
-        plt.subplots_adjust(bottom=0.31)
+        # ✅ 在函数内兜底计算 g_ymin / g_ymax，避免闭包丢失报错
+        track_vals = [v for v in (s_prices + [cp]) if v is not None]
+        y_lo = min(track_vals) if track_vals else 100.0
+        y_hi = max(track_vals) if track_vals else 120.0
+        y_pad = max((y_hi - y_lo) * 0.45, y_hi * 0.025)
+        g_ymin = y_lo - y_pad
+        g_ymax = y_hi + y_pad * 1.45
+
+        fig, ax1 = plt.subplots(figsize=(18.5, 7.6), dpi=150)
+        plt.subplots_adjust(bottom=0.35)
         xmin, xmax = mdates.date2num(s_st), mdates.date2num(s_ed)
         ax1.set_xlim(xmin, xmax)
-
-        for b in sub_bounds:
-            if b["ym"] == prev_ym_str:
-                ax1.axvspan(b["st"], b["nst"], color="#e9ecef", alpha=0.65)
-            elif b["ym"] == current_ym_str:
-                ax1.axvspan(b["st"], b["nst"], color="#fff3b0", alpha=0.85)
-            ax1.axvline(b["st"], color="#212529", lw=1.5, alpha=0.8, zorder=3)
-        ax1.axvline(s_ed, color="#212529", lw=1.5, alpha=0.8, zorder=3)
-
+        ...
         cd = s_st
         y_term_top = g_ymax - (g_ymax - g_ymin) * 0.04
         while cd < s_ed:
