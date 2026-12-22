@@ -416,7 +416,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
             t_lbl = f" 🚨暴跌 {today.strftime('%m/%d')}\n 現價 ${cp} ({crash_info['d1']}%)" if crash_info else f" 📍今天 {today.strftime('%m/%d')}\n 真實價 ${cp}"
             ax1.text(
                 today, g_ymax - (g_ymax - g_ymin) * 0.15, t_lbl,
-                color="#ffffff", fontsize=8.3, fontweight="bold",
+                color="#ffffff", fontsize=10.3, fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.22", fc="#c92a2a" if crash_info else "#1864ab", ec="none"), zorder=9,
             )
 
@@ -446,7 +446,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
             ax1.plot(futs_d, futs_p, color="#e03131", lw=3.0, ls="--", marker="o", ms=6.2, zorder=5, label=f"紅線(虛):九運×{tk}[屬{stock_el}] 走勢")
 
         for dt, p in zip(s_suns, s_prices):
-            ax1.annotate(f"${p}", (dt, p), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=8.2, fontweight="bold", color="#c92a2a")
+            ax1.annotate(f"${p}", (dt, p), xytext=(0, 8), textcoords="offset points", ha="center", fontsize=11.5, fontweight="bold", color="#c92a2a")
 
         ax2 = ax1.twinx()
         pers_d, pers_v = list(s_suns), list(s_pers)
