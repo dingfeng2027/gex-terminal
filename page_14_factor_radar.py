@@ -371,7 +371,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
     st.caption(f"{bg_desc} | 當天 ({today}) 真實價：${cp} | 下一財報日：{next_earn_str}")
 
     all_y = prices + [cp]
-    g_ymin, g_ymax = min(all_y) * 0.88, max(all_y) * 1.18
+    pad = max((max(all_y) - min(all_y)) * 0.35, max(all_y) * 0.03)
 
     def _render_solar_term_dual_track(sub_bounds: list[dict[str, Any]], title_txt: str) -> None:
         s_st, s_ed = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
