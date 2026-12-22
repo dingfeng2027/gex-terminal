@@ -405,7 +405,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
                     ax1.axvline(cd, color="#7950f2", ls=":", lw=1.4, alpha=0.85, zorder=4)
                     ax1.text(
                         cd, y_term_top, f"{ico}{tn} {tm:02d}/{td:02d}",
-                        ha="center", va="center", fontsize=7.8, fontweight="bold", color="#5f3dc4",
+                        ha="center", va="center", fontsize=9.8, fontweight="bold", color="#5f3dc4",
                         bbox=dict(boxstyle="round,pad=0.18", fc="#f3f0ff", ec="#7950f2", lw=0.9), zorder=8,
                     )
             cd += datetime.timedelta(days=1)
@@ -461,16 +461,16 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
         ax1.set_xticklabels([str(d.day) for d in s_suns], fontsize=9.5, fontweight="bold", color="#212529")
         ax1.set_ylim(g_ymin, g_ymax)
         ax1.set_ylabel(f"{tk} 股價 ($ USD)", fontsize=11, fontweight="bold", color="#c92a2a")
-        ax1.set_title(title_txt, fontsize=12.5, fontweight="bold", pad=12, loc="left")
+        ax1.set_title(title_txt, fontsize=14.5, fontweight="bold", pad=12, loc="left")
 
         for b in sub_bounds:
             cx = mdates.date2num(b["st"]) + (mdates.date2num(b["nst"]) - mdates.date2num(b["st"])) / 2.0
             gz_txt, row4_dual_txt, any_al, _, _ = _eval_row4_dual_lines(b["mid"], stock_el, ipo_br, ipo_zod, user_br, user_zod)
             ax1.plot([mdates.date2num(b["st"]), mdates.date2num(b["st"])], [0, -0.30], transform=ax1.get_xaxis_transform(), color="#212529", lw=1.5, clip_on=False)
-            ax1.text(cx, -0.100, b["r2"], transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=8.8, fontweight="bold", color="#1864ab")
-            ax1.text(cx, -0.165, gz_txt, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=8.8, fontweight="bold", color="#5f3dc4")
+            ax1.text(cx, -0.100, b["r2"], transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=11.4, fontweight="bold", color="#1864ab")
+            ax1.text(cx, -0.165, gz_txt, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=11.4, fontweight="bold", color="#5f3dc4")
             ax1.text(
-                cx, -0.250, row4_dual_txt, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=7.6, fontweight="bold",
+                cx, -0.250, row4_dual_txt, transform=ax1.get_xaxis_transform(), ha="center", va="center", fontsize=10.6, fontweight="bold",
                 color="#ffffff" if any_al else "#2b8a3e", bbox=dict(boxstyle="round,pad=0.22", fc="#c92a2a" if any_al else "#ebfbee", ec="none"),
             )
 
