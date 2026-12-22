@@ -737,7 +737,12 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     yf_snap = _yf_direct_snapshot(sym) if use_live else {}
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
 
-    spot = float(yf_snap.get("price") or 150.0)
+    mw_row = _read_mw_repo_row(sym)
+    mw_price = next(
+    (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
+    None,
+)
+spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
     prev = float(yf_snap.get("prev") or spot)
     chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
 
