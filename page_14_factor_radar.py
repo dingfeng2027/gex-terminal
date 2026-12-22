@@ -405,7 +405,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
                     ax1.axvline(cd, color="#7950f2", ls=":", lw=1.4, alpha=0.85, zorder=4)
                     ax1.text(
                         cd, y_term_top, f"{ico}{tn} {tm:02d}/{td:02d}",
-                        ha="center", va="center", fontsize=9.8, fontweight="bold", color="#5f3dc4",
+                        ha="center", va="center", fontsize=10.8, fontweight="bold", color="#5f3dc4",
                         bbox=dict(boxstyle="round,pad=0.18", fc="#f3f0ff", ec="#7950f2", lw=0.9), zorder=8,
                     )
             cd += datetime.timedelta(days=1)
