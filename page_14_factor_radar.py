@@ -742,7 +742,7 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
         None,
 )
-spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
+    spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
     prev = float(yf_snap.get("prev") or spot)
     chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
 
