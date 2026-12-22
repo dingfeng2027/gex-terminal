@@ -61,6 +61,7 @@ def _read_mw_repo_row(sym: str) -> dict[str, Any]:
         return row
 
     # 2) 磁盘快照（last_snapshot_path / gex-oi-snapshots）
+        return {}
     paths: list[str] = []
     last_p = st.session_state.get("last_snapshot_path")
     if isinstance(last_p, str) and last_p:
@@ -736,11 +737,10 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
     yf_snap = _yf_direct_snapshot(sym) if use_live else {}
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
-
     mw_row = _read_mw_repo_row(sym)
     mw_price = next(
-    (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
-    None,
+        (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
+        None,
 )
 spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
     prev = float(yf_snap.get("prev") or spot)
