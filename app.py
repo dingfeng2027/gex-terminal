@@ -1511,6 +1511,12 @@ def render_market_watch_page() -> None:
 
     saved_now, snap_path = save_daily_gex_oi_snapshot(rows, opt_map, zodiac_map, force=False)
     cur_snap_path = snap_path if saved_now else (st.session_state.get("last_snapshot_path") or snap_path)
+    st.session_state["mw_rows_by_symbol"] = {
+    str(r.get("symbol") or "").upper().strip(): dict(r)
+    for r in (rows or [])
+    if isinstance(r, dict) and r.get("symbol")
+}
+st.session_state["last_snapshot_path"] = cur_snap_path
     st.markdown(
         f'<div class="cq-snap-bar">💾 gex-oi-snapshots 同步状态：{"已写入最新快照" if saved_now else "当日快照已就绪"} · <code>{cur_snap_path}</code></div>',
         unsafe_allow_html=True,
