@@ -1095,7 +1095,7 @@ def _p3_render_single_track_fig(
         fig.add_vline(x=earn_idx, line_dash="dash", line_color="#f59e0b", line_width=2.0)
         fig.add_annotation(
             x=earn_idx, y=1.02, xref="x", yref="paper",
-            yshift=24 if today_idx == earn_idx else 0,
+            yshift=24 if (today_x is not None and earn_idx is not None and abs(today_x - earn_idx) < 0.35) else 0,
             text=f"财报 {earn_dt.strftime('%Y-%m-%d')}",
             showarrow=False, bgcolor="#78350f", bordercolor="#fbbf24",
             font=dict(color="#fef3c7", size=16),
