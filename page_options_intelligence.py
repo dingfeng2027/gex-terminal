@@ -1030,9 +1030,12 @@ def _p3_render_single_track_fig(
         go.Scatter(
             x=x_pos,
             y=ps,
-            mode="lines",
+            mode="lines+text",
             name="推演价 ($)",
             line=dict(color="#facc15", width=1.6, dash="dot"),
+            text=[f"${v:.1f}" for v in ps],
+            textposition="top center",
+            textfont=dict(size=10, color="#fde047"),
             hovertemplate="%{x}: $%{y:.2f}<extra></extra>",
         ),
         secondary_y=True,
