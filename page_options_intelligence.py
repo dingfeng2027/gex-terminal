@@ -1037,7 +1037,6 @@ def _p3_render_single_track_fig(
         ),
         secondary_y=True,
     )
-    )
 
     # 买/卖标注
     fig.add_annotation(
