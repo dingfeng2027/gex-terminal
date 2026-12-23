@@ -1050,26 +1050,32 @@ def _p3_render_single_track_fig(
         bgcolor="#7f1d1d", bordercolor="#f87171", font=dict(color="#fef2f2", size=13),
     )
 
-    # 2) 当天时间点竖线（找最接近 today_dt 的周索引）
-    def _find_nearest_idx(target_d: date | None) -> int | None:
-        if target_d is None:
-            return None
-        dated = [(i, abs((r["dt"] - target_d).days)) for i, r in enumerate(track_rows) if "dt" in r]
-        if not dated:
-            return None
-        best_i, best_diff = min(dated, key=lambda t: t[1])
-        return best_i if best_diff <= 21 else None
+    # 2) 当天时间点竖线（在相邻周节点之间线性插值，区间外不画）
+def _calc_today_x(target_d: date | None) -> float | None:
+    if target_d is None:
+        return None
+    pts = [(i, r["dt"]) for i, r in enumerate(track_rows) if "dt" in r and r["dt"] is not None]
+    if not pts:
+        return None
+    if target_d < pts[0][1] or target_d > pts[-1][1]:
+        return None
+    for (i0, d0), (i1, d1) in zip(pts[:-1], pts[1:]):
+        if d0 <= target_d <= d1:
+            span = max((d1 - d0).days, 1)
+            frac = (target_d - d0).days / span
+            return i0 + frac * (i1 - i0)
+    return float(pts[-1][0])
 
-    today_idx = _find_nearest_idx(today_dt)
-    if today_idx is not None:
-        spot_txt = f" ${spot:.2f}" if (spot is not None and spot > 0) else ""
-        fig.add_vline(x=today_idx, line_dash="solid", line_color="#38bdf8", line_width=2.0)
-        fig.add_annotation(
-            x=today_idx, y=1.02, xref="x", yref="paper",
-            text=f"当天 {today_dt.strftime('%Y-%m-%d')}{spot_txt}",
-            showarrow=False, bgcolor="#0c4a6e", bordercolor="#38bdf8",
-            font=dict(color="#e0f2fe", size=16),
-        )
+today_x = _calc_today_x(today_dt)
+if today_x is not None:
+    spot_txt = f" ${spot:.2f}" if (spot is not None and spot > 0) else ""
+    fig.add_vline(x=today_x, line_dash="solid", line_color="#38bdf8", line_width=2.0)
+    fig.add_annotation(
+        x=today_x, y=1.02, xref="x", yref="paper",
+        text=f"当天 {today_dt.strftime('%Y-%m-%d')}{spot_txt}",
+        showarrow=False, bgcolor="#0c4a6e", bordercolor="#38bdf8",
+        font=dict(color="#e0f2fe", size=16),
+    )
 
     # 3) 最近一个财报日竖线
     earn_dt = _p3_parse_date(earnings_date_str)
