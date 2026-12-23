@@ -938,19 +938,17 @@ def _p3_compute_dual_track_wuxing(
                 + (e_delta * 0.22 * horizon_decay)
                 + (e_level * 0.03 * horizon_decay)
             )
-            )
             step_r = float(np.clip(step_r, -0.05, 0.05))
             sp = round(max(cp * 0.35, sp * (1.0 + step_r)), 2)
             is_actual = False
 
             energy_score = int(
                 np.clip(
-                    round(50.0 + ((sp - cp) / max(cp, 1.0)) * 140.0 + el_fit_adj),
+                    round(50.0 + ((sp - cp) / max(cp, 1.0)) * 100.0 + el_fit_adj),
                     10,
                     98,
                 )
-            )
-
+           ）
         prev_energy = float(energy_score)
         rows.append({
             "dt": dt_s,
