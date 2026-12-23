@@ -1035,7 +1035,7 @@ def _p3_render_single_track_fig(
             line=dict(color="#facc15", width=1.6, dash="dot"),
             text=[f"${v:.1f}" for v in ps],
             textposition="top center",
-            textfont=dict(size=10, color="#fde047"),
+            textfont=dict(size=13, color="#fde047"),
             hovertemplate="%{x}: $%{y:.2f}<extra></extra>",
         ),
         secondary_y=True,
