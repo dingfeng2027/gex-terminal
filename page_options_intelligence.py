@@ -1107,7 +1107,7 @@ def _p3_render_single_track_fig(
         for idx_p, (p_val, p_lbl, p_col, p_dash) in enumerate(sorted(price_refs, key=lambda x: x[0])):
             fig.add_trace(
                 go.Scatter(
-                    x=[x_pos[0], x_pos[-1]],
+                    x=[-0.5, n_pts - 0.5],
                     y=[p_val, p_val],
                     mode="lines",
                     name=p_lbl,
@@ -1122,7 +1122,7 @@ def _p3_render_single_track_fig(
                 y=p_val, yref="y2",
                 text=p_lbl,
                 showarrow=False,
-                yshift=(idx_p % 2) * 4 - 2,
+                yshift=(idx_p % 3) * 10 - 1,
                 font=dict(color=p_col, size=15),
                 bgcolor="rgba(11, 18, 32, 0.85)",
             )
@@ -1154,6 +1154,8 @@ def _p3_render_single_track_fig(
         xaxis=dict(
             tickmode="array", tickvals=x_pos, ticktext=wk_texts,
             tickangle=0, tickfont=dict(color="#cbd5e1", size=18),
+            range=[-0.45, n_pts - 0.55]
+            autorange=False,
         ),
     )
     fig.update_yaxes(
