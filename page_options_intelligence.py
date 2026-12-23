@@ -1024,6 +1024,21 @@ def _p3_render_single_track_fig(
             customdata=[[f"{r['wk_label']} {r['gz']} ({r['tag']})", r["price"]] for r in track_rows],
         ),
         secondary_y=False,
+    ),
+        secondary_y=False,
+    )
+
+    fig.add_trace(
+        go.Scatter(
+            x=x_pos,
+            y=ps,
+            mode="lines",
+            name="推演价 ($)",
+            line=dict(color="#facc15", width=1.6, dash="dot"),
+            hovertemplate="%{x}: $%{y:.2f}<extra></extra>",
+        ),
+        secondary_y=True,
+    )
     )
 
     # 买/卖标注
