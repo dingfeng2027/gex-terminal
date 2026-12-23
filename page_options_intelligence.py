@@ -892,7 +892,7 @@ def _p3_compute_dual_track_wuxing(
     prev_energy = 50.0
     rows: list[dict[str, Any]] = []
 
-    for dt_s in suns:
+    for step_idx, dt_s in enumerate(suns):
         ms = _p3_month_state(dt_s, stock_el, user_branch, user_fav_el)
         br_el = ms["m_br_el"]
         fav_bonus = 0.025 if (br_el in user_fav_el) else -0.012
@@ -925,6 +925,7 @@ def _p3_compute_dual_track_wuxing(
                     98.0,
                 )
             )
+            horizon_decay = max(0.25, 1.0 - (step_idx / 52.0) * 0.65)
             e_delta = (est_energy - prev_energy) / 100.0
             e_level = (est_energy - 50.0) / 100.0
 
@@ -934,10 +935,11 @@ def _p3_compute_dual_track_wuxing(
                 + fav_bonus
                 + clash_pen
                 + mean_rev
-                + (e_delta * 0.35)
-                + (e_level * 0.08)
+                + (e_delta * 0.22 * horizon_decay)
+                + (e_level * 0.03 * horizon_decay)
             )
-            step_r = float(np.clip(step_r, -0.08, 0.08))
+            )
+            step_r = float(np.clip(step_r, -0.05, 0.05))
             sp = round(max(cp * 0.35, sp * (1.0 + step_r)), 2)
             is_actual = False
 
