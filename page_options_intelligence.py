@@ -1024,7 +1024,7 @@ def _p3_render_single_track_fig(
             customdata=[[f"{r['wk_label']} {r['gz']} ({r['tag']})", r["price"]] for r in track_rows],
         ),
         secondary_y=False,
-    ),
+    )
     
     fig.add_trace(
         go.Scatter(
