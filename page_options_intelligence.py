@@ -1050,7 +1050,7 @@ def _p3_render_single_track_fig(
         bgcolor="#7f1d1d", bordercolor="#f87171", font=dict(color="#fef2f2", size=13),
     )
 
-    # 2) 当天时间点竖线（在相邻周节点之间线性插值，区间外不画）
+# 2) 当天时间点竖线（在相邻周节点之间线性插值，区间外不画）
 def _calc_today_x(target_d: date | None) -> float | None:
     if target_d is None:
         return None
