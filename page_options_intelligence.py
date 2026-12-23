@@ -1154,7 +1154,7 @@ def _p3_render_single_track_fig(
         xaxis=dict(
             tickmode="array", tickvals=x_pos, ticktext=wk_texts,
             tickangle=0, tickfont=dict(color="#cbd5e1", size=18),
-            range=[-0.45, n_pts - 0.55]
+            range=[-0.45, n-pts - 0.55]
             autorange=False,
         ),
     )
