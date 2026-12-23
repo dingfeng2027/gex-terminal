@@ -948,7 +948,7 @@ def _p3_compute_dual_track_wuxing(
                     10,
                     98,
                 )
-           ）
+           )
         prev_energy = float(energy_score)
         rows.append({
             "dt": dt_s,
