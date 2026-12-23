@@ -1025,9 +1025,7 @@ def _p3_render_single_track_fig(
         ),
         secondary_y=False,
     ),
-        secondary_y=False,
-    )
-
+    
     fig.add_trace(
         go.Scatter(
             x=x_pos,
