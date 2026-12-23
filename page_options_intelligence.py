@@ -1012,7 +1012,7 @@ def _p3_render_single_track_fig(
             y=es,
             mode="lines+markers+text",
             name=f"{symbol}[属{stock_el}] 五行生克/冲合推演势能",
-            text=[f"{e_v}<br>${p_v:.1f}" for e_v, p_v in zip(es, ps)],
+            text=[str(e_v) for e_v in es],
             textposition="top center",
             textfont=dict(size=16, color="#f8fafc"),
             line=dict(color="#f87171", width=2.6),
