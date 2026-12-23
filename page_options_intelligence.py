@@ -1076,18 +1076,23 @@ def _p3_render_single_track_fig(
             showarrow=False, bgcolor="#0c4a6e", bordercolor="#38bdf8",
             font=dict(color="#e0f2fe", size=16),
         )
-        def _find_nearest_idx(target_d: date | None) -> int | None:
-            if target_d is None:
-                return None
-            dated = [
-                (i, abs((r["dt"] - target_d).days))
-                for i, r in enumerate(track_rows)
-                if "dt" in r and r["dt"] is not None
-            ]
-            if not dated:
-                return None
-            best_i, best_diff = min(dated, key=lambda t: t[1])
-            return best_i if best_diff <= 21 else None
+
+    def _find_nearest_idx(target_d: date | None) -> int | None:
+        if target_d is None:
+            return None
+        dated = [
+            (i, abs((r["dt"] - target_d).days))
+            for i, r in enumerate(track_rows)
+            if "dt" in r and r["dt"] is not None
+        ]
+        if not dated:
+            return None
+        best_i, best_diff = min(dated, key=lambda t: t[1])
+        return best_i if best_diff <= 21 else None
+
+    # 3) 最近一个财报日竖线
+    earn_dt = _p3_parse_date(earnings_date_str)
+    earn_idx = _find_nearest_idx(earn_dt)
     # 3) 最近一个财报日竖线
     earn_dt = _p3_parse_date(earnings_date_str)
     earn_idx = _find_nearest_idx(earn_dt)
