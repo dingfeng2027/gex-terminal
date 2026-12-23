@@ -1010,7 +1010,7 @@ def _p3_render_single_track_fig(
         go.Scatter(
             x=x_pos,
             y=es,
-            mode="lines+markers+text",
+            mode="lines+markers",
             name=f"{symbol}[属{stock_el}] 五行生克/冲合推演势能",
             text=[str(e_v) for e_v in es],
             textposition="top center",
