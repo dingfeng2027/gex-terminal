@@ -1732,7 +1732,7 @@ def _p3_render_matrix_fig2_style(
         (
             "<td style='color:#64748b; font-weight:700;'>—</td>"
             if (col.get("is_hist") and not col.get("has_repo_data"))
-            else f"<td class='sa-em-plus'>EM+ ${col['em_plus']:.2f}</td>"
+            else (f"<td class='sa-em-plus'>EM+ ${float(col['em_plus']):.2f}</td>" if col.get('em_plus') is not None else "<td class='sa-em-plus'>EM+ —</td>")
         )
         for col in columns_spec
     ]
