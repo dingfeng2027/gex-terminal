@@ -2458,18 +2458,20 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
                 "call_wall": call_wall,
                 "put_wall": put_wall,
             }
-        has_rec = matched_rec is not None
+    has_rec = matched_rec is not None
         if matched_rec is None and len(repo_past3) == 3:
             matched_rec = repo_past3[3 - back_i]
-        has_rec = matched_rec is not None
-       _close_val = matched_rec.get("close") if has_rec else None
-       _close_num = None
+            has_rec = matched_rec is not None
+        _close_val = matched_rec.get("close") if has_rec else None
+        _close_num = None
         try:
-         _close_num = float(_close_val) if _close_val is not None else None
-         except (TypeError, ValueError):
-         short_cols.append({
+            _close_num = float(_close_val) if _close_val is not None else None
+        except (TypeError, ValueError):
+            _close_num = None
+        short_cols.append({
             "corner_title": "3日+今+4期",
             "date_label": d_b.strftime("%d/%m"),
+            "sub_label": f"前收·{weekday_cn[d_b.weekday()]}",
             "cw_label": "—" if _close_num is None else f"收 ${_close_num:.1f}",
             "is_hist": True,
             "hist_close": _close_num,
