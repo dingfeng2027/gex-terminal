@@ -2104,7 +2104,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     )
     wall_tf_cols = st.columns(len(tf_options), gap="small")
         for idx_wt, wtf_label in enumerate(tf_options):
-            w_lbl = f"● {wtf_label}" if cur_tf == wtf_label else wtf_label
+        w_lbl = f"● {wtf_label}" if cur_tf == wtf_label else wtf_label
             if wall_tf_cols[idx_wt].button(w_lbl, key=f"p3_wall_tf_btn_{wtf_label}", use_container_width=True):
                 st.session_state.p3_timeframe = wtf_label
                 st.rerun()
