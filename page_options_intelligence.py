@@ -2570,13 +2570,22 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         exp_data_f = by_exp_map.get(exp_key_f)
 
         if exp_data_f:
-            cw_f = float(exp_data_f["call_wall"])
-            pw_f = float(exp_data_f["put_wall"])
-            mp_f = float(exp_data_f["max_pain"])
-            em_pf = float(exp_data_f["em_plus"])
-            em_mf = float(exp_data_f["em_minus"])
-            c_top3_f = exp_data_f["top3_calls"]
-            p_top3_f = exp_data_f["top3_puts"]
+            def _num_or_none(k):
+                val = exp_data_f.get(k)
+                if val is None or val == "":
+                    return None
+                try:
+                    return float(val)
+                except (TypeError, ValueError):
+                    return None
+
+            cw_f = _num_or_none("call_wall")
+            pw_f = _num_or_none("put_wall")
+            mp_f = _num_or_none("max_pain")
+            em_pf = _num_or_none("em_plus")
+            em_mf = _num_or_none("em_minus")
+            c_top3_f = exp_data_f.get("top3_calls")
+            p_top3_f = exp_data_f.get("top3_puts")
         else:
             cw_f = round(cw * (1.0 - (far_i % 3) * 0.03), 0)
             pw_f = round(pw * (1.0 - (far_i % 4) * 0.015), 0)
@@ -2590,7 +2599,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             "corner_title": "远期到期日",
             "date_label": d_far.strftime("%d/%m"),
             "sub_label": f"剩{rem_far}天·{weekday_cn[d_far.weekday()]}",
-            "cw_label": f"CW {cw_f:g}",
+            "cw_label": "CW —" if cw_f is None else f"CW {float(cw_f):g}",
             "is_hist": False,
             "has_repo_data": False,
             "is_today": False,
