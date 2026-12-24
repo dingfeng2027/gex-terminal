@@ -502,7 +502,20 @@ def save_daily_gex_oi_snapshot(
         return True, json_daily_path
     except Exception as exc:
         return False, f"写入失败: {exc}"
-
+def load_snapshot_item(symbol: str, day_str: str) -> dict | None:
+    json_path = os.path.join(SNAPSHOT_ROOT_DIR, day_str, f"gex_oi_{day_str}.json")
+    if not os.path.exists(json_path):
+        return None
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return None
+    target = symbol.strip().upper()
+    for row in data.get("items", []):
+        if str(row.get("symbol", "")).strip().upper() == target:
+            return row
+    return None
 
 # ==================== NASDAQ + Yahoo Finance 双轨行情与期权 ====================
 
