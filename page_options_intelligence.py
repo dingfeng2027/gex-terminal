@@ -26,7 +26,29 @@ except Exception:
     go = None
     make_subplots = None
     HAS_PLOTLY = False
+def _read_snapshot_item(symbol: str, day_str: str) -> dict | None:
+    try:
+        from app import load_snapshot_item as _app_load
+        item = _app_load(symbol, day_str)
+        if item is not None:
+            return item
+    except Exception:
+        pass
 
+    root_dir = Path(__file__).resolve().parent / "gex-oi-snapshots"
+    json_path = root_dir / day_str / f"gex_oi_{day_str}.json"
+    if not json_path.exists():
+        return None
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+    target = symbol.strip().upper()
+    for row in data.get("items", []):
+        if str(row.get("symbol", "")).strip().upper() == target:
+            return row
+    return None
 
 # ==================== 常量、历法与五行命理引擎 ====================
 
