@@ -1766,7 +1766,7 @@ def _p3_render_matrix_fig2_style(
         (
             "<td style='color:#64748b; font-weight:700;'>—</td>"
             if (col.get("is_hist") and not col.get("has_repo_data"))
-            else f"<td class='sa-em-minus'>EM- ${col['em_minus']:.2f}</td>"
+            else (f"<td class='sa-em-minus'>EM- ${float(col['em_minus']):.2f}</td>" if isinstance(col.get('em_minus'), (int, float)) and not isinstance(col.get('em_minus'), bool) else "<td class='sa-em-minus'>EM- —</td>")
         )
         for col in columns_spec
     ]
@@ -1783,7 +1783,7 @@ def _p3_render_matrix_fig2_style(
                     bg = "background:#fee2e2;" if rank_i == 0 else ""
                     lines.append(
                         f"<div style='display:flex; justify-content:space-between; padding:3px 5px; font-size:15px; {bg}'>"
-                        f"<b>{float(k_px):g}</b><span>{int(oi_val):,}</span></div>"
+                        f"<b>{float(k_px) if k_px is not None else 0:g}</b><span>{int(float(oi_val)) if oi_val is not None else 0:,}</span></div>"
                     )
             else:
                 mult = 1.0 + idx * 0.07
