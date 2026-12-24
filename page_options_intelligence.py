@@ -1271,6 +1271,7 @@ def _p3_build_18w_schedule(
     f21_info = (factors_21_cache or {}).get((symbol or "").upper()) or {}
     bias_21 = float(np.clip(float(f21_info.get("bias_21", 0.0)), -1.0, 1.0))
     net_21 = float(np.clip(float(f21_info.get("net_signal", 0.0)), -1.0, 1.0))
+    wuxing_monthly = f21_info.get("wuxing_monthly") or {}
     for w_i in range(total_weeks):
         w_dt = start_18w + timedelta(weeks=w_i)
         ms = _p3_month_state(w_dt, stock_el, user_branch, user_fav_el)
@@ -1280,7 +1281,12 @@ def _p3_build_18w_schedule(
         dyn_energy = float(matched_d["energy"]) if matched_d else 55.0
         dyn_price = float(matched_d["price"]) if matched_d else spot
 
-        wuxing_match_pts = 18.0 if (ms["suit"] == "适合买" and not ms["is_clash"]) else (-22.0 if ms["is_clash"] else 4.0)
+        ym_key = w_dt.strftime("%Y-%m")
+        wuxing_match_pts = (
+            float(np.clip(float(wuxing_monthly[ym_key]), -1.0, 1.0)) * 22.0
+            if ym_key in wuxing_monthly
+            else (18.0 if (ms["suit"] == "适合买" and not ms["is_clash"]) else (-22.0 if ms["is_clash"] else 4.0))
+        )
         season_pts = (season_score - 0.5) * 32.0
         opt_pos_pts = float(np.clip((wall_mid - spot) / max(spot, 1.0) * 90.0, -12.0, 14.0))
         sa_pts = rsi_buy_boost * 8.0 + bias_21 * 14.0 + net_21 * 8.0
@@ -1310,10 +1316,14 @@ def _p3_build_18w_schedule(
             # 1) 21因子主偏置（含周期衰减，避免18周一条直线）
             f21_move = bias_21 * 0.014 * np.cos(wk_step * 0.35) + net_21 * 0.006
             # 2) 五行冲合 + 季节节奏（冲/忌为负，合/喜为正）
-            wuxing_move = (
-                -0.022 if ms["is_clash"]
-                else (0.012 if ms["suit"] == "适合买" else -0.004)
-            )
+            ym_key = w_dt.strftime("%Y-%m")
+            if ym_key in wuxing_monthly:
+                wuxing_move = float(np.clip(float(wuxing_monthly[ym_key]), -1.0, 1.0)) * 0.024
+            else:
+                wuxing_move = (
+                    -0.022 if ms["is_clash"]
+                    else (0.012 if ms["suit"] == "适合买" else -0.004)
+                )
             season_move = (season_score - 0.56) * 0.032
             # 3) 动态能量 & 期权墙均值回归（靠近 Call Wall 压制，靠近 Put Wall 托底）
             energy_move = (dyn_energy - 55.0) * 0.0005 * (t1.get("drop_pct", 10.0) / 10.0)
