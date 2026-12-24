@@ -2483,7 +2483,6 @@ if matched_rec is None and snap_rec:
             "top3_calls": matched_rec.get("top3_calls") if has_rec else None,
             "top3_puts": matched_rec.get("top3_puts") if has_rec else None,
         })
-
     last_short_dt: date = today_dt
     for fwd_i in range(5):
         exp_key = exps_list[fwd_i] if fwd_i < len(exps_list) else ""
