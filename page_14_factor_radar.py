@@ -582,7 +582,6 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         unsafe_allow_html=True,
     )
     scores = [float(r["score"]) for r in records]
-    scores = [float(r["score"]) for r in records]
     mean_21 = float(np.mean(scores)) if scores else 50.0
     green_cnt = sum(1 for s in scores if s >= 62.0)
     red_cnt = sum(1 for s in scores if s < 46.0)
@@ -591,7 +590,6 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         "bias_21": float(np.clip((mean_21 - 54.0) / 18.0, -1.0, 1.0)),
         "net_signal": (green_cnt - red_cnt) / 21.0,
     }
-    k1, k2, k3, k4 = st.columns(4)
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("21因子均分", f"{float(np.mean(scores)) if scores else 0.0:.1f}")
     k2.metric("绿灯偏多", f"{sum(1 for s in scores if s >= 62.0)} / 21")
