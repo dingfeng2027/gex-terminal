@@ -2441,6 +2441,25 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     for back_i in range(3, 0, -1):
         d_b = today_dt - timedelta(days=back_i)
         matched_rec = next((r for r in repo_past3 if r["dt"] == d_b), None)
+        snap_rec = _read_snapshot_item(chosen_sym, d_b.strftime("%Y-%m-%d"))
+if matched_rec is None and snap_rec:
+        c_list = snap_rec.get("top3_calls") or snap_rec.get("top3_c") or []
+        p_list = snap_rec.get("top3_puts") or snap_rec.get("top3_p") or []
+        call_wall = c_list[0][0] if (c_list and isinstance(c_list[0], (list, tuple))) else (c_list[0] if c_list else None)
+        put_wall = p_list[0][0] if (p_list and isinstance(p_list[0], (list, tuple))) else (p_list[0] if p_list else None)
+        matched_rec = {
+            "dt": d_b,
+            "close": snap_rec.get("spot") or snap_rec.get("close"),
+            "high": snap_rec.get("high"),
+            "low": snap_rec.get("low"),
+            "max_pain": snap_rec.get("max_pain"),
+            "em_plus": snap_rec.get("em_plus"),
+            "em_minus": snap_rec.get("em_minus"),
+            "call_wall": call_wall,
+            "put_wall": put_wall,
+        }
+   
+has_rec = matched_rec is not None
         if matched_rec is None and len(repo_past3) == 3:
             matched_rec = repo_past3[3 - back_i]
 
