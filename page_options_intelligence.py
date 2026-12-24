@@ -2097,7 +2097,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             )
 
     # ==================== [2] 期权墙区间走势图（标题 -> 周期按钮 -> 走势图） ====================
-    st.markdown(
+   st.markdown(
         f"<div class='sa-sub-header'><div style='font-weight:900; font-size:18px; color:#f8fafc;'>"
         f"🧱 {chosen_sym} 期权墙支撑与阻力区间结构（CALL Wall ${cw:.2f} / PUT Wall ${pw:.2f}）</div></div>",
         unsafe_allow_html=True,
@@ -2458,33 +2458,37 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
                 "call_wall": call_wall,
                 "put_wall": put_wall,
             }
-    has_rec = matched_rec is not None
+        has_rec = matched_rec is not None
         if matched_rec is None and len(repo_past3) == 3:
             matched_rec = repo_past3[3 - back_i]
             has_rec = matched_rec is not None
+
         _close_val = matched_rec.get("close") if has_rec else None
-        _close_num = None
         try:
             _close_num = float(_close_val) if _close_val is not None else None
         except (TypeError, ValueError):
             _close_num = None
+
         short_cols.append({
             "corner_title": "3日+今+4期",
             "date_label": d_b.strftime("%d/%m"),
             "sub_label": f"前收·{weekday_cn[d_b.weekday()]}",
             "cw_label": "—" if _close_num is None else f"收 ${_close_num:.1f}",
             "is_hist": True,
+            "has_repo_data": has_rec,
             "hist_close": _close_num,
             "is_today": False,
             "cw_val": matched_rec.get("call_wall") if has_rec else None,
             "mp_val": matched_rec.get("max_pain") if has_rec else None,
-            "hist_high": matched_rec["high"] if has_rec else None,
-            "hist_low": matched_rec["low"] if has_rec else None,
+            "pw_val": matched_rec.get("put_wall") if has_rec else None,
+            "hist_high": matched_rec.get("high") if has_rec else None,
+            "hist_low": matched_rec.get("low") if has_rec else None,
             "em_plus": float(matched_rec["em_plus"]) if (has_rec and matched_rec.get("em_plus") is not None) else None,
             "em_minus": float(matched_rec["em_minus"]) if (has_rec and matched_rec.get("em_minus") is not None) else None,
             "top3_calls": matched_rec.get("top3_calls") if has_rec else None,
             "top3_puts": matched_rec.get("top3_puts") if has_rec else None,
         })
+
     last_short_dt: date = today_dt
     for fwd_i in range(5):
         exp_key = exps_list[fwd_i] if fwd_i < len(exps_list) else ""
