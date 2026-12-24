@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import calendar
 import datetime
+import glob
+import json
+import os
 from typing import Any
 
 import matplotlib.dates as mdates
@@ -46,7 +49,7 @@ QUICK_TICKERS = [
     "NVDA", "GOOGL", "AMZN", "MSFT", "META", "AAPL", "TSLA",
     "TSM", "AMD", "SMCI", "MPWR", "MRVL", "VUAG.L", "EQQQ",
 ]
-import glob, json, os
+
 
 def _read_mw_repo_row(sym: str) -> dict[str, Any]:
     tk = str(sym or "").upper().strip()
@@ -61,7 +64,6 @@ def _read_mw_repo_row(sym: str) -> dict[str, Any]:
         return row
 
     # 2) 磁盘快照（last_snapshot_path / gex-oi-snapshots）
-        return {}
     paths: list[str] = []
     last_p = st.session_state.get("last_snapshot_path")
     if isinstance(last_p, str) and last_p:
@@ -90,6 +92,8 @@ def _read_mw_repo_row(sym: str) -> dict[str, Any]:
         except Exception:
             continue
     return {}
+
+
 # ==================== 九運公司紅線 × 個人能量綠線（12節氣雙軌版 · 已替換） ====================
 _P9_STOCK_DB: dict[str, str] = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火", "PLTR": "火",
@@ -117,6 +121,115 @@ _P9_TERMS = [
     (9, 7, "白露", "酉", 7, "🍁"), (10, 8, "寒露", "戌", 8, "🌾"), (11, 7, "立冬", "亥", 9, "💧"), (12, 7, "大雪", "子", 10, "❄️"),
 ]
 _P9_PERIOD_9_BIAS = {"火": 0.012, "木": 0.008, "土": 0.006, "水": -0.004, "金": -0.006}
+
+
+# ==================== 五行记忆写入与读取（供 Options Intelligence 调用） ====================
+def _save_wuxing_monthly_memory(
+    symbol: str,
+    stock_el: str,
+    ipo_br: str,
+    ipo_zod: str,
+    user_br: str,
+    user_zod: str,
+    bounds: list[dict[str, Any]],
+    suns_list: list[datetime.date],
+    prices: list[float],
+    flags: list[bool],
+) -> dict[str, float]:
+    tk = str(symbol or "").upper().strip()
+    if not tk:
+        return {}
+
+    gen = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
+    ctl = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
+    monthly_scores: dict[str, float] = {}
+
+    for b in bounds:
+        ym = str(b.get("ym") or "")
+        mid_dt = b.get("mid")
+        if not ym or not isinstance(mid_dt, datetime.date):
+            continue
+
+        info = _get_solar_term_gz(mid_dt)
+        br, br_el = info["br"], info["br_el"]
+
+        # 公司生肖与流月关系
+        if _P9_CLASH_MAP[ipo_br] == br:
+            zod_pts = -0.45
+        elif _P9_HARM_MAP[ipo_br] == br:
+            zod_pts = -0.28
+        elif br in _P9_TRIAD_MAP[ipo_br]:
+            zod_pts = 0.35
+        elif _P9_SIX_HARMONY[ipo_br] == br:
+            zod_pts = 0.25
+        else:
+            zod_pts = 0.0
+
+        # 公司产业五行与当令月气生克
+        if gen[br_el] == stock_el:
+            el_pts = 0.30
+        elif br_el == stock_el:
+            el_pts = 0.20
+        elif gen[stock_el] == br_el:
+            el_pts = 0.05
+        elif ctl[br_el] == stock_el:
+            el_pts = -0.35
+        else:
+            el_pts = 0.08
+
+        # 个人生肖与流月微调（保持与绿线同频）
+        if _P9_CLASH_MAP[user_br] == br:
+            user_pts = -0.10
+        elif br in _P9_TRIAD_MAP[user_br] or _P9_SIX_HARMONY[user_br] == br:
+            user_pts = 0.08
+        else:
+            user_pts = 0.0
+
+        # 结合该月双轨推演价格斜率（若存在）
+        s_st, s_ed = b["st"], b["nst"]
+        m_prices = [prices[i] for i, d in enumerate(suns_list) if s_st <= d < s_ed]
+        slope_pts = 0.0
+        if len(m_prices) >= 2 and m_prices[0] > 0:
+            slope_pts = float(np.clip((m_prices[-1] - m_prices[0]) / m_prices[0] * 3.0, -0.25, 0.25))
+
+        raw = zod_pts + el_pts + user_pts + slope_pts + _P9_PERIOD_9_BIAS.get(stock_el, 0.0) * 8.0
+        monthly_scores[ym] = round(float(np.clip(raw, -1.0, 1.0)), 3)
+
+    cache = st.session_state.setdefault("p3_factors_21_cache", {})
+    entry = cache.setdefault(tk, {})
+    merged = dict(entry.get("wuxing_monthly") or {})
+    merged.update(monthly_scores)
+    entry["wuxing_monthly"] = merged
+    entry["wuxing_stock_el"] = stock_el
+    entry["wuxing_ipo_zod"] = ipo_zod
+    entry["wuxing_user_zod"] = user_zod
+    entry["wuxing_updated_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return merged
+
+
+def get_cached_wuxing_monthly(symbol: str) -> dict[str, float]:
+    tk = str(symbol or "").upper().strip()
+    if not tk:
+        return {}
+    cache = st.session_state.get("p3_factors_21_cache")
+    if isinstance(cache, dict):
+        row = cache.get(tk)
+        if isinstance(row, dict) and isinstance(row.get("wuxing_monthly"), dict):
+            return dict(row["wuxing_monthly"])
+    payload = st.session_state.get("p2_to_p3_18w_payload")
+    if isinstance(payload, dict):
+        row = payload.get(tk)
+        if isinstance(row, dict) and isinstance(row.get("wuxing_monthly"), dict):
+            return dict(row["wuxing_monthly"])
+    return {}
+
+
+def lookup_wuxing_month_score(symbol: str, dt: datetime.date, default: float = 0.0) -> float:
+    wx_map = get_cached_wuxing_monthly(symbol)
+    key = dt.strftime("%Y-%m")
+    if key in wx_map:
+        return float(np.clip(float(wx_map[key]), -1.0, 1.0))
+    return float(default)
 
 
 def _apply_p9_mpl_font() -> None:
@@ -377,7 +490,6 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
     today = datetime.date.today()
     cur_y, cur_m = today.year, today.month
     start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
-    current_ym_str, prev_ym_str = f"{cur_y:04d}-{cur_m:02d}", f"{start_y:04d}-{start_m:02d}"
 
     bounds, suns_list = [], []
     cy, cm = start_y, start_m
@@ -403,6 +515,20 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
     user_br = _P9_ZODIAC_MAP[user_zod]
     personal_scores = _calc_pure_personal_energy(suns_list, user_br, user_fav_el)
 
+    # 记忆写入：保存个股 12 个月五行轨迹供 Options Intelligence 读取
+    wuxing_monthly = _save_wuxing_monthly_memory(
+        symbol=tk,
+        stock_el=stock_el,
+        ipo_br=ipo_br,
+        ipo_zod=ipo_zod,
+        user_br=user_br,
+        user_zod=user_zod,
+        bounds=bounds,
+        suns_list=suns_list,
+        prices=prices,
+        flags=flags,
+    )
+
     future_earns = [d for d in earn_dates if d >= today]
     next_earn_str = f"{future_earns[0]} (還有 {(future_earns[0] - today).days} 天)" if future_earns else "暫無排期"
 
@@ -412,9 +538,6 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
 
     st.markdown(f"#### 📊 {tk} 週線雙軌推演 [紅線:公司屬{stock_el}・{ipo_zod}] vs. [綠線:個人屬{user_zod}]")
     st.caption(f"{bg_desc} | 當天 ({today}) 真實價：${cp} | 下一財報日：{next_earn_str}")
-
-    all_y = prices + [cp]
-    pad = max((max(all_y) - min(all_y)) * 0.35, max(all_y) * 0.03)
 
     def _render_solar_term_dual_track(sub_bounds: list[dict[str, Any]], title_txt: str) -> None:
         s_st, s_ed = sub_bounds[0]["st"], sub_bounds[-1]["nst"]
@@ -439,7 +562,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
         plt.subplots_adjust(bottom=0.35)
         xmin, xmax = mdates.date2num(s_st), mdates.date2num(s_ed)
         ax1.set_xlim(xmin, xmax)
-        ...
+
         cd = s_st
         y_term_top = g_ymax - (g_ymax - g_ymin) * 0.04
         while cd < s_ed:
@@ -543,6 +666,7 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
         "flags": flags,
         "walls": {"cw1": round(cp * 1.08, 2), "pw1": round(cp * 0.92, 2)},
         "earn_dates": earn_dates,
+        "wuxing_monthly": wuxing_monthly,
     }
 
 
@@ -585,11 +709,12 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     mean_21 = float(np.mean(scores)) if scores else 50.0
     green_cnt = sum(1 for s in scores if s >= 62.0)
     red_cnt = sum(1 for s in scores if s < 46.0)
-    st.session_state.setdefault("p3_factors_21_cache", {})[symbol.upper()] = {
+    entry = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(symbol.upper(), {})
+    entry.update({
         "score_21": mean_21,
         "bias_21": float(np.clip((mean_21 - 54.0) / 18.0, -1.0, 1.0)),
         "net_signal": (green_cnt - red_cnt) / 21.0,
-    }
+    })
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("21因子均分", f"{float(np.mean(scores)) if scores else 0.0:.1f}")
     k2.metric("绿灯偏多", f"{sum(1 for s in scores if s >= 62.0)} / 21")
@@ -711,9 +836,25 @@ def _build_volatility_amplitude_ladder(symbol: str, spot: float, ann_vol: float,
     return {"fig": fig, "right_panel_html": right_html, "payload_18w_levels": levels, "readout": f"中度 -{moderate_dn:.2f}% / 大幅 -{large_dn:.2f}%", "summary": "波动幅度分层参考。", "score": 60.0}
 
 
-def _sync_18w_window_payload_for_p3(symbol: str, spot: float, bundle: dict, er_info: dict, f8_data: dict, cols_data: list[dict], vol_ladder_levels: dict) -> None:
+def _sync_18w_window_payload_for_p3(
+    symbol: str,
+    spot: float,
+    bundle: dict,
+    er_info: dict,
+    f8_data: dict,
+    cols_data: list[dict],
+    vol_ladder_levels: dict,
+    wuxing_monthly: dict[str, float] | None = None,
+) -> None:
     payload_store = dict(st.session_state.get("p2_to_p3_18w_payload") or {})
-    payload_store[symbol] = {"updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "symbol": symbol, "spot": spot, "vol_amplitude_levels": vol_ladder_levels}
+    wx_map = dict(wuxing_monthly or get_cached_wuxing_monthly(symbol))
+    payload_store[symbol] = {
+        "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "symbol": symbol,
+        "spot": spot,
+        "vol_amplitude_levels": vol_ladder_levels,
+        "wuxing_monthly": wx_map,
+    }
     st.session_state.p2_to_p3_18w_payload = payload_store
 
 
@@ -749,7 +890,7 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     mw_price = next(
         (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
         None,
-)
+    )
     spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
     prev = float(yf_snap.get("prev") or spot)
     chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
@@ -843,4 +984,13 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
             extra_html=extra_i, right_side_html=right_i,
         )
 
-    _sync_18w_window_payload_for_p3(sym, spot, bundle or {}, er_info, f8_data, [], f16_data["payload_18w_levels"])
+    _sync_18w_window_payload_for_p3(
+        sym,
+        spot,
+        bundle or {},
+        er_info,
+        f8_data,
+        [],
+        f16_data["payload_18w_levels"],
+        wuxing_monthly=p9_meta.get("wuxing_monthly"),
+    )
