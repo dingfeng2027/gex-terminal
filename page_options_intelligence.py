@@ -2466,18 +2466,16 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
        _close_num = None
         try:
          _close_num = float(_close_val) if _close_val is not None else None
-         _close_num = None
-        "cw_label": "—" if _close_num is None else f"收 ${_close_num:.1f}",
-        short_cols.append({
+         except (TypeError, ValueError):
+         short_cols.append({
             "corner_title": "3日+今+4期",
             "date_label": d_b.strftime("%d/%m"),
-            "cw_label": "—" if not has_rec else f"收 ${matched_rec['close']:.1f}",
+            "cw_label": "—" if _close_num is None else f"收 ${_close_num:.1f}",
             "is_hist": True,
             "hist_close": _close_num,
             "is_today": False,
             "cw_val": matched_rec.get("call_wall") if has_rec else None,
             "mp_val": matched_rec.get("max_pain") if has_rec else None,
-            "hist_close": matched_rec["close"] if has_rec else None,
             "hist_high": matched_rec["high"] if has_rec else None,
             "hist_low": matched_rec["low"] if has_rec else None,
             "em_plus": float(matched_rec["em_plus"]) if (has_rec and matched_rec.get("em_plus") is not None) else None,
