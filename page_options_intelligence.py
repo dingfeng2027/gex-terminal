@@ -2110,10 +2110,10 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
                 st.session_state.p3_timeframe = wtf_label
                 st.rerun()
 
-        if HAS_PLOTLY and not hist_df.empty:
-            wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
-           fig_wall = go.Figure()
-            fig_wall.add_hrect(
+      if HAS_PLOTLY and not hist_df.empty:
+        wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
+        fig_wall = go.Figure()
+        fig_wall.add_hrect(
                 y0=min(cw, pw),
                 y1=max(cw, pw),
                 fillcolor="rgba(34, 197, 94, 0.16)",
