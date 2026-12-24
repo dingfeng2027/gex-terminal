@@ -1258,6 +1258,8 @@ def _p3_build_18w_schedule(
     t3: dict[str, Any],
     stop20_px: float,
     hist_df: pd.DataFrame | None = None,
+    symbol: str = "",
+    factors_21_cache: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     combined_rows = list(dual_data.get("upper") or []) + list(dual_data.get("lower") or [])
     start_18w = today_dt - timedelta(weeks=2)
@@ -1266,7 +1268,9 @@ def _p3_build_18w_schedule(
 
     rsi_buy_boost = float(np.clip((55.0 - rsi14) / 35.0, -0.3, 0.6))
     wall_mid = (cw + pw) / 2.0 if (cw > 0 and pw > 0) else spot
-
+    f21_info = (factors_21_cache or {}).get((symbol or "").upper()) or {}
+    bias_21 = float(np.clip(float(f21_info.get("bias_21", 0.0)), -1.0, 1.0))
+    net_21 = float(np.clip(float(f21_info.get("net_signal", 0.0)), -1.0, 1.0))
     for w_i in range(total_weeks):
         w_dt = start_18w + timedelta(weeks=w_i)
         ms = _p3_month_state(w_dt, stock_el, user_branch, user_fav_el)
@@ -1279,7 +1283,7 @@ def _p3_build_18w_schedule(
         wuxing_match_pts = 18.0 if (ms["suit"] == "适合买" and not ms["is_clash"]) else (-22.0 if ms["is_clash"] else 4.0)
         season_pts = (season_score - 0.5) * 32.0
         opt_pos_pts = float(np.clip((wall_mid - spot) / max(spot, 1.0) * 90.0, -12.0, 14.0))
-        sa_pts = rsi_buy_boost * 12.0
+        sa_pts = rsi_buy_boost * 8.0 + bias_21 * 14.0 + net_21 * 8.0
 
         entry_score = round(
             float(np.clip(50.0 + (62.0 - dyn_energy) * 0.45 + wuxing_match_pts - season_pts * 0.4 + sa_pts, 10.0, 98.0)),
@@ -1302,8 +1306,34 @@ def _p3_build_18w_schedule(
             proj_px = round(spot, 2)
             is_real_px = True
         else:
-            rel_move = ((dyn_energy - 52.0) / 100.0) * (t1["drop_pct"] / 100.0 * 1.4) + ((w_i - 2) * 0.008)
-            proj_px = round(max(stop20_px * 1.03, spot * (1.0 + rel_move)), 2)
+            wk_step = w_i - 2
+            # 1) 21因子主偏置（含周期衰减，避免18周一条直线）
+            f21_move = bias_21 * 0.014 * np.cos(wk_step * 0.35) + net_21 * 0.006
+            # 2) 五行冲合 + 季节节奏（冲/忌为负，合/喜为正）
+            wuxing_move = (
+                -0.022 if ms["is_clash"]
+                else (0.012 if ms["suit"] == "适合买" else -0.004)
+            )
+            season_move = (season_score - 0.56) * 0.032
+            # 3) 动态能量 & 期权墙均值回归（靠近 Call Wall 压制，靠近 Put Wall 托底）
+            energy_move = (dyn_energy - 55.0) * 0.0005 * (t1.get("drop_pct", 10.0) / 10.0)
+            prev_px = weeks_18[-1]["price"] if weeks_18 else spot
+            wall_pull = 0.0
+            if cw and prev_px > cw * 0.98:
+                wall_pull -= 0.022
+            if pw and prev_px < pw * 1.02:
+                wall_pull += 0.016
+            # 4) 周期波浪（让不同股票在各自节奏里有涨有跌）
+            wave_move = 0.014 * np.sin(wk_step * 0.65 + (bias_21 + net_21) * 2.0)
+
+            wk_ret = float(
+                np.clip(
+                    f21_move + wuxing_move + season_move + energy_move + wall_pull + wave_move,
+                    -0.06,
+                    0.06,
+                )
+            )
+            proj_px = round(max(stop20_px * 0.85, prev_px * (1.0 + wk_ret)), 2)
 
         weeks_18.append({
             "idx": w_i,
