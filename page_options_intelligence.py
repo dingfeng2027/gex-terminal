@@ -2462,22 +2462,21 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         if matched_rec is None and len(repo_past3) == 3:
             matched_rec = repo_past3[3 - back_i]
         has_rec = matched_rec is not None
-        _close_val = matched_rec.get("close") if has_rec else None
-     try:
+       _close_val = matched_rec.get("close") if has_rec else None
+       _close_num = None
+        try:
          _close_num = float(_close_val) if _close_val is not None else None
-     except (TypeError, ValueError):
+         _close_num = None
         "cw_label": "—" if _close_num is None else f"收 ${_close_num:.1f}",
         short_cols.append({
             "corner_title": "3日+今+4期",
             "date_label": d_b.strftime("%d/%m"),
-            "sub_label": f"前收·{weekday_cn[d_b.weekday()]}",
             "cw_label": "—" if not has_rec else f"收 ${matched_rec['close']:.1f}",
             "is_hist": True,
             "hist_close": _close_num,
             "is_today": False,
             "cw_val": matched_rec.get("call_wall") if has_rec else None,
             "mp_val": matched_rec.get("max_pain") if has_rec else None,
-            "pw_val": matched_rec.get("put_wall") if has_rec else None,
             "hist_close": matched_rec["close"] if has_rec else None,
             "hist_high": matched_rec["high"] if has_rec else None,
             "hist_low": matched_rec["low"] if has_rec else None,
