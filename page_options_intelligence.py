@@ -2097,28 +2097,28 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             )
 
     # ==================== [2] 期权墙区间走势图（标题 -> 周期按钮 -> 走势图） ====================
-   st.markdown(
-        f"<div class='sa-sub-header'><div style='font-weight:900; font-size:18px; color:#f8fafc;'>"
-        f"🧱 {chosen_sym} 期权墙支撑与阻力区间结构（CALL Wall ${cw:.2f} / PUT Wall ${pw:.2f}）</div></div>",
-        unsafe_allow_html=True,
-    )
-
-    wall_tf_cols = st.columns(len(tf_options), gap="small")
-    for idx_wt, wtf_label in enumerate(tf_options):
-        w_lbl = f"● {wtf_label}" if cur_tf == wtf_label else wtf_label
-        if wall_tf_cols[idx_wt].button(w_lbl, key=f"p3_wall_tf_btn_{wtf_label}", use_container_width=True):
-            st.session_state.p3_timeframe = wtf_label
-            st.rerun()
-
-    if HAS_PLOTLY and not hist_df.empty:
-        wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
-        fig_wall = go.Figure()
-        fig_wall.add_hrect(
-            y0=min(cw, pw),
-            y1=max(cw, pw),
-            fillcolor="rgba(34, 197, 94, 0.16)",
-            line_width=0,
+        st.markdown(
+            f"<div class='sa-sub-header'><div style='font-weight:900; font-size:18px; color:#f8fafc;'>"
+            f"🧱 {chosen_sym} 期权墙支撑与阻力区间结构（CALL Wall ${cw:.2f} / PUT Wall ${pw:.2f}）</div></div>",
+            unsafe_allow_html=True,
         )
+
+        wall_tf_cols = st.columns(len(tf_options), gap="small")
+        for idx_wt, wtf_label in enumerate(tf_options):
+            w_lbl = f"● {wtf_label}" if cur_tf == wtf_label else wtf_label
+            if wall_tf_cols[idx_wt].button(w_lbl, key=f"p3_wall_tf_btn_{wtf_label}", use_container_width=True):
+                st.session_state.p3_timeframe = wtf_label
+                st.rerun()
+
+        if HAS_PLOTLY and not hist_df.empty:
+            wall_tag = "YF实盘期权墙" if opt_is_live else "估算期权墙"
+           fig_wall = go.Figure()
+            fig_wall.add_hrect(
+                y0=min(cw, pw),
+                y1=max(cw, pw),
+                fillcolor="rgba(34, 197, 94, 0.16)",
+                line_width=0,
+            )
         fig_wall.add_trace(
             go.Scatter(
                 x=hist_df["dt"],
