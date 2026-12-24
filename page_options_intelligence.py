@@ -2459,7 +2459,7 @@ if matched_rec is None and snap_rec:
             "put_wall": put_wall,
         }
    
-has_rec = matched_rec is not None
+        has_rec = matched_rec is not None
         if matched_rec is None and len(repo_past3) == 3:
             matched_rec = repo_past3[3 - back_i]
 
