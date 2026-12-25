@@ -6,23 +6,67 @@
     "ipo_date": "2019-05-14"
   }
 }
-   COMPANY_YEAR_MAP = {
-    # ETF（无创立前身，用基金成立日）
-    "VUAG.L": 2019,    # 2019-05-14 成立
-    "VUAG":   2019,
-    "EQQQ.L": 2002,    # 2002-12-02 成立
-    "EQQQ":   2002,
-
-    # 英股（用现行主体法定注册日）
-    "NG.":    2000,    # 2000-07-10 英国注册（2002-01-31 伦交所上市）
-    "NG.L":   2000,
-
-    # 美股（默认用原始创立/注册日，注释里附 IPO 年份）
-    "NVDA":   1993,    # 1993-04-05 创立（1999-01-22 纳斯达克上市）
-    "MSFT":   1975,    # 1975-04-04 创立（1981 注册 / 1986-03-13 上市）
-    "GOOGL":  1998,    # 1998-09-04 创立（2004-08-19 上市）
-    "META":   2004,    # 2004-02-04 创立（2012-05-18 上市）
-    "AMZN":   1994,    # 1994-07-05 创立（1997-05-15 上市）
-    "AAPL":   1976,    # 1976-04-01 创立（1977 注册 / 1980-12-12 上市）
-    "TSM":    1987,    # 1987-02-21 成立（1994 台股上市 / 1997 美股ADR上市）
+  {
+  "VUAG.L": {
+    "name": "Vanguard S&P 500 UCITS ETF (USD) Accumulating",
+    "symbol": "VUAG.L",
+    "birthday": "",
+    "ipo_date": "2019-05-14"
+  },
+  "EQQQ.L": {
+    "name": "Invesco EQQQ Nasdaq-100 UCITS ETF (Dist)",
+    "symbol": "EQQQ.L",
+    "birthday": "",
+    "ipo_date": "2002-12-02"
+  },
+  "NG.": {
+    "name": "National Grid plc",
+    "symbol": "NG.",
+    "birthday": "2000-07-10",
+    "ipo_date": "2002-01-31"
+  },
+  "NVDA": {
+    "name": "NVIDIA Corporation",
+    "symbol": "NVDA",
+    "birthday": "1993-04-05",
+    "ipo_date": "1999-01-22"
+  },
+  "MSFT": {
+    "name": "Microsoft Corporation",
+    "symbol": "MSFT",
+    "birthday": "1975-04-04",
+    "ipo_date": "1986-03-13"
+  },
+  "GOOGL": {
+    "name": "Alphabet Inc.",
+    "symbol": "GOOGL",
+    "birthday": "1998-09-04",
+    "ipo_date": "2004-08-19"
+  },
+  "META": {
+    "name": "Meta Platforms, Inc.",
+    "symbol": "META",
+    "birthday": "2004-02-04",
+    "ipo_date": "2012-05-18"
+  },
+  "AMZN": {
+    "name": "Amazon.com, Inc.",
+    "symbol": "AMZN",
+    "birthday": "1994-07-05",
+    "ipo_date": "1997-05-15"
+  },
+  "AAPL": {
+    "name": "Apple Inc.",
+    "symbol": "AAPL",
+    "birthday": "1976-04-01",
+    "ipo_date": "1980-12-12"
+  },
+  "TSM": {
+    "name": "Taiwan Semiconductor Manufacturing Company Limited",
+    "symbol": "TSM",
+    "birthday": "1987-02-21",
+    "ipo_date": "1997-10-08"
+  }
 }
+ 
+  
