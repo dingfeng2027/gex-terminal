@@ -601,10 +601,10 @@ def render_p9_company_dual_track(
     tk = str(symbol).upper().strip()
     mw_info = mw_row if isinstance(mw_row, dict) else _read_mw_repo_row(tk)
     try:
-    from core_engine import get_company_profile
-    _reg_profile = get_company_profile(tk)
-except Exception:
-    _reg_profile = {}
+        from core_engine import get_company_profile
+        _reg_profile = get_company_profile(tk)
+    except Exception:
+        _reg_profile = {}
 
 merged_mw_info = dict(mw_info) if isinstance(mw_info, dict) else {}
 if _reg_profile.get("name") and not merged_mw_info.get("name"):
