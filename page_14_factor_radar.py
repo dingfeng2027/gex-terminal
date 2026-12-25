@@ -614,6 +614,7 @@ if _reg_profile.get("birthday"):
 if _reg_profile.get("ipo_date"):
     merged_mw_info["ipo_date"] = _reg_profile["ipo_date"]
     merged_mw_info["listing_date"] = _reg_profile["ipo_date"]
+    mw_info = merged_mw_info
     mw_zod, mw_el = _extract_mw_zodiac_and_element(mw_info)
     default_el = mw_el or _P9_STOCK_DB.get(tk, "火")
     default_bdt = _extract_mw_birthday(mw_info, datetime.date(1974, 11, 28))
