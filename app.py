@@ -173,8 +173,9 @@ def _parse_date_yyyy_mm_dd(val: str) -> date | None:
 def calc_zodiac_wuxing(symbol: str, custom_bday: str = "") -> str:
     sym = str(symbol or "").upper().strip()
     dt = _parse_date_yyyy_mm_dd(custom_bday)
-    if dt is None and sym in KNOWN_FOUNDING_DATES:
-        dt = _parse_date_yyyy_mm_dd(KNOWN_FOUNDING_DATES[sym])
+    if dt is None:
+        reg_date = get_founding_date(sym)
+        dt = _parse_date_yyyy_mm_dd(reg_date)
     if dt is None:
         return "—"
 
@@ -1559,7 +1560,7 @@ def _render_selected_stock_panel(
     col_about, col_opt, col_news = st.columns([1.05, 1.0, 1.05], gap="medium")
 
     with col_about:
-        bday_val = birthdays.get(sym) or KNOWN_FOUNDING_DATES.get(sym) or "未设置"
+        bday_val = get_founding_date(sym, custom_birthdays=birthdays) or "未设置"
         note_val = notes.get(sym, "无备注")
         st.markdown(
             f"""
