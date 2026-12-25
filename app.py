@@ -1841,12 +1841,13 @@ def render_stock_analysis_page(
     if HAS_P2_MODULE and callable(render_14_factor_radar_page):
         _call_page_renderer(render_14_factor_radar_page, sym, active_quote)
     else:
-        st.markdown(f'<div class="cq-section-title">Stock Analysis — {sym or "未选择"}</div>', unsafe_allow_html=True)
-        st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
-        if active_quote:
-            st.json(active_quote)
-    if factor_radar_hook is not None and sym:
-        st.json(factor_radar_hook(sym))
+        st.markdown(f'<div class="cq-section-title">Stock Analysis – {sym or "未选择"}</div>', unsafe_allow_html=True)
+            st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
+            st.caption(f"HAS_P2_MODULE={HAS_P2_MODULE}, render_14_factor_radar_page={render_14_factor_radar_page!r}")
+            if active_quote:
+                st.json(active_quote)
+            if factor_radar_hook is not None and sym:
+                st.json(factor_radar_hook(sym))
 
 
 def _render_options_page_bridge(symbol: str) -> None:
