@@ -614,9 +614,8 @@ def render_p9_company_dual_track(
     with c4:
         user_fav_el = st.selectbox("本命喜用五行", ["水", "木", "火", "土", "金"], index=1, key=f"p2_p9_fav_{tk}")
 
-    use_custom_ipo = st.checkbox("手動指定公司上市年份", value=False, key=f"p2_p9_ipo_chk_{tk}")
-    manual_ipo_y = int(st.number_input("上市年份", 1900, 2026, 1999, key=f"p2_p9_ipo_yr_{tk}")) if use_custom_ipo else None
-
+    mw_ipo_y, mw_ipo_str = _extract_mw_company_birth_year(mw_info)
+    manual_ipo_y = mw_ipo_y
     today = datetime.date.today()
     cur_y, cur_m = today.year, today.month
     start_y, start_m = (cur_y, cur_m - 1) if cur_m > 1 else (cur_y - 1, 12)
