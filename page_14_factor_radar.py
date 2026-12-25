@@ -560,7 +560,37 @@ def _extract_mw_birthday(mw_row: dict[str, Any], fallback: datetime.date) -> dat
             except Exception:
                 pass
     return fallback
-
+   def _extract_mw_company_birth_year(mw_row: dict[str, Any]) -> tuple[int | None, str]:
+    if not isinstance(mw_row, dict) or not mw_row:
+        return None, ""
+    keys = (
+        "company_birthday", "company_dob", "ipo_date", "listing_date",
+        "founded_date", "birth_date", "birthday", "dob", "生日", "公司生日",
+    )
+    for k in keys:
+        raw = mw_row.get(k)
+        if raw is None:
+            continue
+        if isinstance(raw, datetime.date):
+            return raw.year, raw.isoformat()
+        s = str(raw).strip()
+        if not s:
+            continue
+        norm = s.replace("/", "-").replace(".", "-")[:10]
+        try:
+            dt = datetime.date.fromisoformat(norm)
+            return dt.year, dt.isoformat()
+        except Exception:
+            pass
+        for ch in s:
+            if ch.isdigit():
+                pass
+        digits = "".join(c for c in s[:4] if c.isdigit())
+        if len(digits) == 4:
+            yr = int(digits)
+            if 1850 <= yr <= 2100:
+                return yr, f"{yr}年"
+    return None, ""
 
 def render_p9_company_dual_track(
     symbol: str,
