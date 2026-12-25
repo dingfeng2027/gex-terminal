@@ -600,6 +600,20 @@ def render_p9_company_dual_track(
     _apply_p9_mpl_font()
     tk = str(symbol).upper().strip()
     mw_info = mw_row if isinstance(mw_row, dict) else _read_mw_repo_row(tk)
+    try:
+    from core_engine import get_company_profile
+    _reg_profile = get_company_profile(tk)
+except Exception:
+    _reg_profile = {}
+
+merged_mw_info = dict(mw_info) if isinstance(mw_info, dict) else {}
+if _reg_profile.get("name") and not merged_mw_info.get("name"):
+    merged_mw_info["name"] = _reg_profile["name"]
+if _reg_profile.get("birthday"):
+    merged_mw_info["birthday"] = _reg_profile["birthday"]
+if _reg_profile.get("ipo_date"):
+    merged_mw_info["ipo_date"] = _reg_profile["ipo_date"]
+    merged_mw_info["listing_date"] = _reg_profile["ipo_date"]
     mw_zod, mw_el = _extract_mw_zodiac_and_element(mw_info)
     default_el = mw_el or _P9_STOCK_DB.get(tk, "火")
     default_bdt = _extract_mw_birthday(mw_info, datetime.date(1974, 11, 28))
