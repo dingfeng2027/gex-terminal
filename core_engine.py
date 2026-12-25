@@ -1690,3 +1690,104 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+import json
+from pathlib import Path
+from typing import Any
+
+COMPANY_REGISTRY_PATH = Path(__file__).resolve().parent / "company_registry.json"
+
+# 独立记忆格子初始表（仅在本地/仓库尚无 company_registry.json 时兜底写入）
+DEFAULT_COMPANY_REGISTRY: dict[str, dict[str, str]] = {
+    "VUAG.L": {
+        "name": "Vanguard S&P 500 UCITS ETF",
+        "symbol": "VUAG.L",
+        "birthday": "",       # 公司/基金成立生日（YYYY-MM-DD，可留空）
+        "ipo_date": "",       # 上市日期（YYYY-MM-DD，按实际挂牌日填写）
+    },
+}
+
+
+def _normalize_symbol(symbol: str) -> str:
+    return str(symbol or "").strip().upper()
+
+
+def load_company_registry() -> dict[str, dict[str, str]]:
+    """读取独立记忆表：公司名、公司代码、公司生日、上市日期。"""
+    if COMPANY_REGISTRY_PATH.exists():
+        try:
+            data = json.loads(COMPANY_REGISTRY_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                cleaned: dict[str, dict[str, str]] = {}
+                for k, v in data.items():
+                    tk = _normalize_symbol(k)
+                    if not tk or not isinstance(v, dict):
+                        continue
+                    cleaned[tk] = {
+                        "name": str(v.get("name") or "").strip(),
+                        "symbol": tk,
+                        "birthday": str(v.get("birthday") or "").strip()[:10],
+                        "ipo_date": str(v.get("ipo_date") or "").strip()[:10],
+                    }
+                return cleaned
+        except Exception:
+            pass
+    return {k: dict(v) for k, v in DEFAULT_COMPANY_REGISTRY.items()}
+
+
+def save_company_registry(registry: dict[str, dict[str, str]]) -> Path:
+    """持久化保存独立公司档案表。"""
+    normalized: dict[str, dict[str, str]] = {}
+    for k, v in (registry or {}).items():
+        tk = _normalize_symbol(k)
+        if not tk or not isinstance(v, dict):
+            continue
+        normalized[tk] = {
+            "name": str(v.get("name") or "").strip(),
+            "symbol": tk,
+            "birthday": str(v.get("birthday") or "").strip()[:10],
+            "ipo_date": str(v.get("ipo_date") or "").strip()[:10],
+        }
+    COMPANY_REGISTRY_PATH.write_text(
+        json.dumps(normalized, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return COMPANY_REGISTRY_PATH
+
+
+def upsert_company_profile(
+    symbol: str,
+    name: str = "",
+    birthday: str = "",
+    ipo_date: str = "",
+) -> dict[str, str]:
+    """新增或更新单只标的的独立记忆格子（空字符串不会覆盖已有值）。"""
+    tk = _normalize_symbol(symbol)
+    registry = load_company_registry()
+    current = registry.get(tk, {
+        "name": "",
+        "symbol": tk,
+        "birthday": "",
+        "ipo_date": "",
+    })
+    if name.strip():
+        current["name"] = name.strip()
+    if birthday.strip():
+        current["birthday"] = birthday.strip()[:10]
+    if ipo_date.strip():
+        current["ipo_date"] = ipo_date.strip()[:10]
+    current["symbol"] = tk
+    registry[tk] = current
+    save_company_registry(registry)
+    return current
+
+
+def get_company_profile(symbol: str) -> dict[str, str]:
+    """获取单只标的的独立记忆格子。"""
+    tk = _normalize_symbol(symbol)
+    registry = load_company_registry()
+    return registry.get(tk, {
+        "name": "",
+        "symbol": tk,
+        "birthday": "",
+        "ipo_date": "",
+    })
