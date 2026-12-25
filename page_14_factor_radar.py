@@ -94,6 +94,35 @@ def _read_mw_repo_row(sym: str) -> dict[str, Any]:
     return {}
 
 
+def _read_market_watch_rows() -> dict[str, dict[str, Any]]:
+    """优先从 Market Watch 内存仓库读取个股信息；若未显式清空则回退列表键，不做 QUICK_TICKERS 兜底。"""
+    mem = st.session_state.get("mw_rows_by_symbol")
+    if isinstance(mem, dict):
+        out: dict[str, dict[str, Any]] = {}
+        for k, v in mem.items():
+            tk = str(k or "").upper().strip()
+            if tk and isinstance(v, dict):
+                row = dict(v)
+                row["_repo_src"] = "session:mw_rows_by_symbol"
+                out[tk] = row
+        if out:
+            return out
+        # mw_rows_by_symbol 存在但为空（例如 Market Watch 已清空），直接视为无个股
+        return {}
+
+    for key in ("watchlist", "market_watch_tickers", "tickers"):
+        raw = st.session_state.get(key)
+        if isinstance(raw, (list, tuple, set)):
+            syms = [str(x).upper().strip() for x in raw if str(x).strip()]
+            if syms:
+                return {s: {"symbol": s, "_repo_src": f"session:{key}"} for s in dict.fromkeys(syms)}
+    return {}
+
+
+def _get_market_watch_symbols() -> list[str]:
+    return list(_read_market_watch_rows().keys())
+
+
 # ==================== 九運公司紅線 × 個人能量綠線（12節氣雙軌版 · 已替換） ====================
 _P9_STOCK_DB: dict[str, str] = {
     "NVDA": "火", "AMD": "火", "TSLA": "火", "AVGO": "火", "TSM": "火", "SMCI": "火", "PLTR": "火",
@@ -468,17 +497,46 @@ def _fetch_company_weekly_data(
     return prices, flags, cp, ann_vol, ipo_br, ipo_zod, bg_desc, sorted(set(earn_dates)), crash_info
 
 
-def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None) -> dict[str, Any]:
+def _extract_mw_element(mw_row: dict[str, Any], fallback: str) -> str:
+    el_opts = ["火", "水", "金", "木", "土"]
+    for k in ("wuxing", "element", "stock_el", "industry_element", "五行"):
+        raw = str(mw_row.get(k) or "").strip()
+        for opt in el_opts:
+            if opt in raw:
+                return opt
+    return fallback
+
+
+def _extract_mw_birthday(mw_row: dict[str, Any], fallback: datetime.date) -> datetime.date:
+    for k in ("birthday", "birth_date", "dob", "生日"):
+        raw = mw_row.get(k)
+        if isinstance(raw, datetime.date):
+            return raw
+        if isinstance(raw, str) and raw.strip():
+            try:
+                return datetime.date.fromisoformat(raw.strip()[:10])
+            except Exception:
+                pass
+    return fallback
+
+
+def render_p9_company_dual_track(
+    symbol: str,
+    fallback_spot: float | None = None,
+    mw_row: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     _apply_p9_mpl_font()
-    tk = str(symbol or "NVDA").upper().strip()
-    default_el = _P9_STOCK_DB.get(tk, "火")
+    tk = str(symbol).upper().strip()
+    mw_info = mw_row if isinstance(mw_row, dict) else _read_mw_repo_row(tk)
+    default_el = _extract_mw_element(mw_info, _P9_STOCK_DB.get(tk, "火"))
+    default_bdt = _extract_mw_birthday(mw_info, datetime.date(1974, 11, 28))
 
     c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.2, 1.4])
     el_opts = ["火", "水", "金", "木", "土"]
     with c1:
         stock_el = st.selectbox("公司產業五行", el_opts, index=el_opts.index(default_el) if default_el in el_opts else 0, key=f"p2_p9_el_{tk}")
     with c2:
-        b_dt = st.date_input("出生日期 (綠線)", value=datetime.date(1974, 11, 28), min_value=datetime.date(1940, 1, 1), key=f"p2_p9_bdt_{tk}")
+        b_dt = st.date_input("出生日期 (綠線)", value=default_bdt, min_value=datetime.date(1940, 1, 1), key=f"p2_p9_bdt_{tk}")
     with c3:
         user_zod = st.selectbox("生肖屬相", _P9_ZODIAC_NAMES, index=(b_dt.year - 4) % 12, key=f"p2_p9_zod_{tk}")
     with c4:
@@ -670,24 +728,29 @@ def render_p9_company_dual_track(symbol: str, fallback_spot: float | None = None
     }
 
 
-def _render_ticker_switch_dropdown(sym: str) -> None:
-    saved_wl = []
-    for key in ("watchlist", "tickers", "market_watch_tickers"):
-        raw = st.session_state.get(key)
-        if isinstance(raw, (list, tuple, set)):
-            saved_wl.extend([str(x).upper().strip() for x in raw if str(x).strip()])
-    options = list(dict.fromkeys([sym] + saved_wl + QUICK_TICKERS))
-    cur_idx = options.index(sym) if sym in options else 0
-    sel_key = f"p2_quick_switch_sel_{sym}"
+def _render_ticker_switch_dropdown(sym: str, options: list[str]) -> str:
+    clean_opts = [str(x).upper().strip() for x in options if str(x).strip()]
+    if not clean_opts:
+        return ""
+    cur_sym = sym if sym in clean_opts else clean_opts[0]
+    cur_idx = clean_opts.index(cur_sym)
+    sel_key = "p2_quick_switch_sel_mw"
 
     def _on_pick_change() -> None:
         new_sym = str(st.session_state.get(sel_key) or "").upper().strip()
-        if new_sym and new_sym != sym:
+        if new_sym and new_sym != cur_sym:
             st.session_state["p2_active_ticker"] = new_sym
             st.session_state["selected_ticker"] = new_sym
             bump_calc_nonce()
 
-    st.selectbox("切换当前分析标的（新增个股请到 1. Market Watch）", options=options, index=cur_idx, key=sel_key, on_change=_on_pick_change)
+    st.selectbox(
+        "切换当前分析标的（新增个股请到 1. Market Watch）",
+        options=clean_opts,
+        index=cur_idx,
+        key=sel_key,
+        on_change=_on_pick_change,
+    )
+    return str(st.session_state.get(sel_key) or cur_sym).upper().strip()
 
 
 def _score_to_light_label(score: float) -> str:
@@ -876,9 +939,27 @@ def _render_single_factor_card(idx_num: int, title: str, score: float, symbol: s
 
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page(*args, **kwargs) -> None:
-    sym = str(st.session_state.get("p2_active_ticker") or st.session_state.get("selected_ticker") or kwargs.get("symbol") or "NVDA").upper().strip()
+    mw_rows = _read_market_watch_rows()
+    mw_symbols = list(mw_rows.keys())
+
+    if not mw_symbols:
+        st.markdown("### 📊 21因子多维雷达监控")
+        st.info("暂时没有：未从 1. Market Watch 读取到任何个股信息。请先在 Market Watch 添加个股后再查看。")
+        st.session_state.pop("p2_active_ticker", None)
+        return
+
+    preferred = str(
+        st.session_state.get("p2_active_ticker")
+        or st.session_state.get("selected_ticker")
+        or kwargs.get("symbol")
+        or mw_symbols[0]
+    ).upper().strip()
+    sym = preferred if preferred in mw_symbols else mw_symbols[0]
+    st.session_state["p2_active_ticker"] = sym
+
     st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
-    _render_ticker_switch_dropdown(sym)
+    sym = _render_ticker_switch_dropdown(sym, mw_symbols) or sym
+    mw_row = mw_rows.get(sym) or _read_mw_repo_row(sym)
 
     now_dt = datetime.datetime.today()
     nonce = int(st.session_state.get("calc_refresh_nonce", 0) or 0)
@@ -886,7 +967,6 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
     yf_snap = _yf_direct_snapshot(sym) if use_live else {}
     er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
-    mw_row = _read_mw_repo_row(sym)
     mw_price = next(
         (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
         None,
@@ -896,7 +976,7 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
 
     # 1. 新替换的双轨五行走势（红线公司 × 绿线个人 + 12节气竖线 + 财报日）
-    p9_meta = render_p9_company_dual_track(sym, fallback_spot=spot) or {}
+    p9_meta = render_p9_company_dual_track(sym, fallback_spot=spot, mw_row=mw_row) or {}
     ann_vol = float(yf_snap.get("annual_vol") or p9_meta.get("ann_vol") or 0.35)
     cw_val = float((p9_meta.get("walls") or {}).get("cw1") or round(spot * 1.06, 2))
     pw_val = float((p9_meta.get("walls") or {}).get("pw1") or round(spot * 0.94, 2))
@@ -912,7 +992,7 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
         scores.setdefault(k, 55.0)
 
     mt = dict((bundle or {}).get("metrics") or {})
-    stock_name = str(yf_snap.get("name") or sym)
+    stock_name = str(mw_row.get("name") or mw_row.get("company_name") or yf_snap.get("name") or sym)
     rvol_v = float(yf_snap.get("vol_ratio") or 1.0)
     hi52_v = float(yf_snap.get("hi52") or spot * 1.2)
     lo52_v = float(yf_snap.get("lo52") or spot * 0.8)
