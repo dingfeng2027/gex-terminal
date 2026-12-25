@@ -505,7 +505,39 @@ def _extract_mw_element(mw_row: dict[str, Any], fallback: str) -> str:
             if opt in raw:
                 return opt
     return fallback
-
+def _extract_mw_zodiac_and_element(mw_row: dict[str, Any]) -> tuple[str | None, str | None]:
+    if not isinstance(mw_row, dict) or not mw_row:
+        return None, None
+    zod, el = None, None
+    combo_keys = (
+        "生肖五行", "zodiac_wuxing", "zodiac_element", "sx_wx",
+        "zodiac_info", "wuxing_zodiac", "display_zodiac_el",
+    )
+    for k in combo_keys:
+        raw = str(mw_row.get(k) or "").strip()
+        if not raw:
+            continue
+        norm = raw.replace("猪", "豬").replace("龙", "龍").replace("鸡", "雞").replace("马", "馬").replace("羊", "羊")
+        parts = [p.strip() for p in norm.replace("・", "·").replace("/", "·").replace("|", "·").replace("-", "·").split("·") if p.strip()]
+        for p in parts:
+            if p in _P9_ZODIAC_NAMES and zod is None:
+                zod = p
+            for opt in ("火", "水", "金", "木", "土"):
+                if opt in p and el is None:
+                    el = opt
+        if zod or el:
+            break
+    if not zod:
+        for k in ("zodiac", "animal", "ipo_zod", "生肖", "属相", "屬相"):
+            raw = str(mw_row.get(k) or "").strip().replace("猪", "豬").replace("龙", "龍").replace("鸡", "雞").replace("马", "馬")
+            if raw in _P9_ZODIAC_NAMES:
+                zod = raw
+                break
+    if not el:
+        tmp_el = _extract_mw_element(mw_row, "")
+        if tmp_el in ("火", "水", "金", "木", "土"):
+            el = tmp_el
+    return zod, el
 
 def _extract_mw_birthday(mw_row: dict[str, Any], fallback: datetime.date) -> datetime.date:
     for k in ("birthday", "birth_date", "dob", "生日"):
@@ -528,9 +560,9 @@ def render_p9_company_dual_track(
     _apply_p9_mpl_font()
     tk = str(symbol).upper().strip()
     mw_info = mw_row if isinstance(mw_row, dict) else _read_mw_repo_row(tk)
-    default_el = _extract_mw_element(mw_info, _P9_STOCK_DB.get(tk, "火"))
+    mw_zod, mw_el = _extract_mw_zodiac_and_element(mw_info)
+    default_el = mw_el or _P9_STOCK_DB.get(tk, "火")
     default_bdt = _extract_mw_birthday(mw_info, datetime.date(1974, 11, 28))
-
     c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.2, 1.4])
     el_opts = ["火", "水", "金", "木", "土"]
     with c1:
