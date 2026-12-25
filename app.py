@@ -77,8 +77,6 @@ KNOWN_FOUNDING_DATES: dict[str, str] = {
     "ANTHROPIC": "2021-05-01",
     "CBRS": "2016-01-01",
 }
-}
-
 FALLBACK_QUOTES: dict[str, dict[str, Any]] = {}
 
 
