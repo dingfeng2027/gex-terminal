@@ -77,6 +77,58 @@ KNOWN_FOUNDING_DATES: dict[str, str] = {
     "ANTHROPIC": "2021-05-01",
     "CBRS": "2016-01-01",
 }
+COMPANY_REGISTRY_FILE = os.path.join(BASE_DIR, "company_registry.json")
+
+def _normalize_sym_aliases(sym: str) -> list[str]:
+    s = str(sym or "").upper().strip()
+    if not s:
+        return []
+    aliases = [s]
+    if s.endswith(".L"):
+        aliases.append(s[:-2])
+    elif s.endswith("."):
+        aliases.append(s[:-1])
+        aliases.append(s + "L")
+    else:
+        aliases.append(s + ".L")
+    return aliases
+
+def _load_registry_dates() -> dict[str, str]:
+    result: dict[str, str] = {str(k).upper().strip(): v for k, v in KNOWN_FOUNDING_DATES.items()}
+    try:
+        if not os.path.exists(COMPANY_REGISTRY_FILE):
+            return result
+        with open(COMPANY_REGISTRY_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return result
+        for sym, item in raw.items():
+            key = str(sym).upper().strip()
+            if isinstance(item, dict):
+                date_str = str(item.get("birthday") or item.get("ipo_date") or "").strip()
+            else:
+                date_str = str(item or "").strip()
+            if date_str:
+                result[key] = date_str
+    except Exception as e:
+        try:
+            st.session_state["_registry_load_error"] = str(e)
+        except Exception:
+            pass
+    return result
+
+def get_founding_date(symbol: str, custom_birthdays: dict[str, str] | None = None) -> str:
+    reg = _load_registry_dates()
+    for alias in _normalize_sym_aliases(symbol):
+        if custom_birthdays:
+            val = str(custom_birthdays.get(alias) or "").strip()
+            if val:
+                return val
+    for alias in _normalize_sym_aliases(symbol):
+        val = str(reg.get(alias) or "").strip()
+        if val:
+            return val
+    return ""
 FALLBACK_QUOTES: dict[str, dict[str, Any]] = {}
 
 
