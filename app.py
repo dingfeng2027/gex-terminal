@@ -4,8 +4,10 @@ import base64
 from datetime import date, datetime, timezone
 import hashlib
 import hmac
+import inspect
 import json
 import os
+import tempfile
 from typing import Any, Callable
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -68,6 +70,13 @@ KNOWN_FOUNDING_DATES: dict[str, str] = {
 }
 
 FALLBACK_QUOTES: dict[str, dict[str, Any]] = {}
+
+
+def _currency_symbol(symbol: str) -> str:
+    sym = str(symbol or "").upper().strip()
+    if sym.endswith(".L"):
+        return "£"
+    return "$"
 
 
 # ==================== 生肖五行推算（支持立春分界 + 自定义日期） ====================
@@ -172,6 +181,23 @@ def _render_login_gate() -> bool:
 
 # ==================== 永久记忆（本地 JSON + URL Base64 元数据双写） ====================
 
+def _atomic_write_json(path: str, payload: Any) -> None:
+    parent = os.path.dirname(path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except Exception:
+            pass
+        raise
+
+
 def _encode_meta_b64(payload: dict[str, Any]) -> str:
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return base64.urlsafe_b64encode(raw).decode("ascii")
@@ -209,9 +235,7 @@ def _read_store_disk() -> dict[str, Any]:
 
 def _write_store_disk(payload: dict[str, Any]) -> None:
     try:
-        os.makedirs(os.path.dirname(WATCHLIST_STORE_FILE) or ".", exist_ok=True)
-        with open(WATCHLIST_STORE_FILE, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(WATCHLIST_STORE_FILE, payload)
     except Exception:
         pass
 
@@ -299,7 +323,7 @@ def _load_initial_store() -> dict[str, Any]:
     }
 
 
-def _save_all_store() -> None:
+def _save_all_store(sync_url: bool = True) -> None:
     tickers = list(st.session_state.get("tickers") or [])
     names = dict(st.session_state.get("ticker_names") or {})
     birthdays = dict(st.session_state.get("ticker_birthdays") or {})
@@ -315,7 +339,8 @@ def _save_all_store() -> None:
             "cleared": cleared,
         }
     )
-    _sync_store_to_url(tickers, names, birthdays, notes, cleared)
+    if sync_url:
+        _sync_store_to_url(tickers, names, birthdays, notes, cleared)
 
 
 def persist_ticker_and_meta(
@@ -349,7 +374,7 @@ def persist_ticker_and_meta(
     st.session_state.ticker_birthdays = birthdays
     st.session_state.ticker_notes = notes
 
-    _save_all_store()
+    _save_all_store(sync_url=True)
     return sym
 
 
@@ -378,7 +403,7 @@ def remove_persisted_ticker(symbol: str) -> None:
         st.session_state.p2_active_ticker = ""
         st.session_state.watchlist_cleared = True
 
-    _save_all_store()
+    _save_all_store(sync_url=True)
 
 
 def clear_all_persisted_tickers() -> None:
@@ -389,36 +414,32 @@ def clear_all_persisted_tickers() -> None:
     st.session_state.selected_ticker = ""
     st.session_state.p2_active_ticker = ""
     st.session_state.watchlist_cleared = True
-    _save_all_store()
+    _save_all_store(sync_url=True)
 
 
 def init_state() -> None:
-    store = _load_initial_store()
+    if not bool(st.session_state.get("_store_initialized", False)):
+        store = _load_initial_store()
+        st.session_state.tickers = store["tickers"]
+        st.session_state.ticker_names = store["names"]
+        st.session_state.ticker_birthdays = store["birthdays"]
+        st.session_state.ticker_notes = store["notes"]
+        st.session_state.watchlist_cleared = store["cleared"]
+        st.session_state._store_initialized = True
+
     st.session_state.setdefault("authenticated", False)
     st.session_state.setdefault("active_page", "1. Market Watch")
-    st.session_state.setdefault("tickers", store["tickers"])
     initial_sym = st.session_state.tickers[0] if st.session_state.tickers else ""
     st.session_state.setdefault("selected_ticker", initial_sym)
     st.session_state.setdefault("p2_active_ticker", st.session_state.get("selected_ticker", initial_sym))
     st.session_state.setdefault("live_api_enabled", True)
     st.session_state.setdefault("refresh_nonce", 0)
-    st.session_state.setdefault("ticker_names", store["names"])
-    st.session_state.setdefault("ticker_birthdays", store["birthdays"])
-    st.session_state.setdefault("ticker_notes", store["notes"])
-    st.session_state.setdefault("watchlist_cleared", store["cleared"])
     st.session_state.setdefault("crash_threshold_pct", DEFAULT_CRASH_THRESHOLD_PCT)
     st.session_state.setdefault("rsi_overbought_pct", DEFAULT_RSI_OVERBOUGHT)
     st.session_state.setdefault("show_all_move_alerts", True)
     st.session_state.setdefault("last_snapshot_sig", "")
     st.session_state.setdefault("last_snapshot_path", "")
     st.session_state.setdefault("mw_rows_by_symbol", {})
-    _sync_store_to_url(
-        st.session_state.tickers,
-        st.session_state.ticker_names,
-        st.session_state.ticker_birthdays,
-        st.session_state.ticker_notes,
-        st.session_state.watchlist_cleared,
-    )
 
 
 # ==================== gex-oi-snapshots 每日快照存储与仓库回读 ====================
@@ -539,7 +560,8 @@ def save_daily_gex_oi_snapshot(
         )
 
     sig = "|".join(
-        f"{x['symbol']}:{x['today']}:{x['zodiac_wuxing']}:{x['total_oi']}" for x in records
+        f"{x['symbol']}:{x['today']}:{x['zodiac_wuxing']}:{x['total_oi']}:{x['call_wall']}:{x['put_wall']}"
+        for x in records
     )
     if not force and st.session_state.get("last_snapshot_sig") == sig:
         return False, st.session_state.get("last_snapshot_path") or SNAPSHOT_ROOT_DIR
@@ -559,10 +581,8 @@ def save_daily_gex_oi_snapshot(
     }
 
     try:
-        with open(json_daily_path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
-        with open(latest_json_path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        _atomic_write_json(json_daily_path, payload)
+        _atomic_write_json(latest_json_path, payload)
 
         flat_rows = [{k: v for k, v in rec.items() if k != "expirations"} for rec in records]
         pd.DataFrame(flat_rows).to_csv(csv_daily_path, index=False, encoding="utf-8-sig")
@@ -583,7 +603,7 @@ def _parse_float(val: Any) -> float | None:
         if isinstance(val, (int, float, np.number)):
             fv = float(val)
             return fv if np.isfinite(fv) else None
-        s = str(val).strip().replace(",", "").replace("$", "").replace("%", "")
+        s = str(val).strip().replace(",", "").replace("$", "").replace("£", "").replace("%", "")
         if not s or s.lower() in ("nan", "none", "null", "-", "—"):
             return None
         fv = float(s)
@@ -650,15 +670,13 @@ def _calc_rsi_14(closes: pd.Series) -> float:
     return round(float(np.clip(100.0 - (100.0 / (1.0 + rs)), 0.0, 100.0)), 1)
 
 
-def _row_from_snapshot_item(symbol: str, snap: dict[str, Any]) -> dict[str, Any]:
+def _row_from_snapshot_item(symbol: str, snap: dict[str, Any], custom_name: str = "") -> dict[str, Any]:
     sym = symbol.upper().strip()
-    saved_names = st.session_state.get("ticker_names") or {}
-    custom_name = str(saved_names.get(sym) or "").strip()
     today_px = float(snap.get("today") or 0.0)
     prev_px = float(snap.get("prev") or today_px)
     return {
         "symbol": sym,
-        "name": custom_name or str(snap.get("name") or sym),
+        "name": custom_name.strip() or str(snap.get("name") or sym),
         "earnings_date": str(snap.get("earnings_date") or "—"),
         "src": f"SNAP({snap.get('src') or 'DISK'})",
         "today": today_px,
@@ -674,20 +692,18 @@ def _row_from_snapshot_item(symbol: str, snap: dict[str, Any]) -> dict[str, Any]
     }
 
 
-def _fallback_row(symbol: str) -> dict[str, Any]:
+def _fallback_row(symbol: str, custom_name: str = "") -> dict[str, Any]:
     sym = symbol.upper().strip()
     latest_snaps = load_latest_snapshot_items()
     if sym in latest_snaps:
-        return _row_from_snapshot_item(sym, latest_snaps[sym])
+        return _row_from_snapshot_item(sym, latest_snaps[sym], custom_name=custom_name)
 
-    saved_names = st.session_state.get("ticker_names") or {}
-    custom_name = str(saved_names.get(sym) or "").strip()
     seed = sum(ord(ch) for ch in sym) % 40
     base = round(80.0 + seed * 3.5, 2)
     prev = round(base * 1.012, 2)
     return {
         "symbol": sym,
-        "name": custom_name or f"{sym} Equity",
+        "name": custom_name.strip() or f"{sym} Equity",
         "earnings_date": "—",
         "src": "FB",
         "today": base,
@@ -699,17 +715,16 @@ def _fallback_row(symbol: str) -> dict[str, Any]:
         "hi52": round(base * 1.25, 2),
         "lo52": round(base * 0.75, 2),
         "rsi": 48.0,
-        "about": f"已永久记忆标的 {sym}（{custom_name or '自动获取名称'}）。",
+        "about": f"已永久记忆标的 {sym}（{custom_name.strip() or '自动获取名称'}）。",
     }
 
 
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
-def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, Any]:
+def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int, custom_name: str = "") -> dict[str, Any]:
     _ = nonce
     sym = str(symbol or "").upper().strip()
-    fb = _fallback_row(sym)
-    saved_names = st.session_state.get("ticker_names") or {}
-    custom_name = str(saved_names.get(sym) or "").strip()
+    cname = str(custom_name or "").strip()
+    fb = _fallback_row(sym, custom_name=cname)
 
     if not use_live:
         return fb
@@ -736,12 +751,12 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
 
                     pe_val: float | None = (nq_data or {}).get("pe") or fb.get("pe")
                     earn_str: str = "—"
-                    name_str: str = custom_name or str((nq_data or {}).get("name") or sym)
+                    name_str: str = cname or str((nq_data or {}).get("name") or sym)
                     about_str: str = str(fb.get("about") or "")
 
                     try:
                         info = tkr.info or {}
-                        if not custom_name and not nq_data and (info.get("shortName") or info.get("longName")):
+                        if not cname and not nq_data and (info.get("shortName") or info.get("longName")):
                             name_str = str(info.get("shortName") or info.get("longName"))
                         if pe_val is None:
                             pe_raw = info.get("trailingPE") or info.get("forwardPE")
@@ -789,7 +804,7 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
         out = dict(fb)
         out.update(
             {
-                "name": custom_name or nq_data["name"],
+                "name": cname or nq_data["name"],
                 "today": nq_data["today"],
                 "prev": nq_data["prev"],
                 "pe": nq_data.get("pe") or out.get("pe"),
@@ -1389,9 +1404,10 @@ def _render_threshold_and_breaking_bar(
 
     up_th = abs(crash_th)
     names_map = st.session_state.get("ticker_names") or {}
-    move_alerts: list[tuple[str, str, float, float, float, str]] = []
+    move_alerts: list[tuple[str, str, str, float, float, float, str]] = []
     for r in rows:
         sym = str(r.get("symbol") or "").upper().strip()
+        ccy = _currency_symbol(sym)
         cname = str(names_map.get(sym) or r.get("name") or sym)
         today_px = float(r.get("today") or 0.0)
         prev_px = float(r.get("prev") or 0.0)
@@ -1409,18 +1425,18 @@ def _render_threshold_and_breaking_bar(
 
         if hit_reasons or show_all_moves:
             tag_txt = " · ".join(hit_reasons) if hit_reasons else ("上涨" if pct >= 0 else "下跌")
-            move_alerts.append((sym, cname, today_px, chg, pct, tag_txt))
+            move_alerts.append((sym, ccy, cname, today_px, chg, pct, tag_txt))
 
     if move_alerts:
         move_items_html = "".join(
             f"<div class='cq-breaking-item'>"
             f"• <span class='cq-breaking-sym'>{sym}</span> {cname} "
-            f"现价 <b>{px:.2f}</b> · "
+            f"现价 <b>{ccy}{px:.2f}</b> · "
             f"<span style='color:{'#4ade80' if p >= 0 else '#f87171'}; font-weight:700;'>"
             f"{c:+.2f} ({p:+.2f}%)</span> · "
             f"<span style='color:#fbbf24;'>{tag}</span>"
             f"</div>"
-            for sym, cname, px, c, p, tag in move_alerts
+            for sym, ccy, cname, px, c, p, tag in move_alerts
         )
         st.markdown(
             f"""
@@ -1470,9 +1486,10 @@ def _render_selected_stock_panel(
     nonce: int,
 ) -> None:
     sym = selected_sym.upper().strip()
-    row = row_map.get(sym) or _fallback_row(sym)
-    opt = opt_map.get(sym) or {}
+    ccy = _currency_symbol(sym)
     names = st.session_state.get("ticker_names") or {}
+    row = row_map.get(sym) or _fallback_row(sym, custom_name=str(names.get(sym) or ""))
+    opt = opt_map.get(sym) or {}
     birthdays = st.session_state.get("ticker_birthdays") or {}
     notes = st.session_state.get("ticker_notes") or {}
     display_name = str(names.get(sym) or row.get("name") or sym)
@@ -1527,8 +1544,8 @@ def _render_selected_stock_panel(
                     st.rerun()
 
     with col_opt:
-        cw_txt = f"${float(opt['call_wall']):.2f}" if opt.get("call_wall") is not None else "—"
-        pw_txt = f"${float(opt['put_wall']):.2f}" if opt.get("put_wall") is not None else "—"
+        cw_txt = f"{ccy}{float(opt['call_wall']):.2f}" if opt.get("call_wall") is not None else "—"
+        pw_txt = f"{ccy}{float(opt['put_wall']):.2f}" if opt.get("put_wall") is not None else "—"
         gex_txt = f"{float(opt['gex_proxy']):+.2f}M" if opt.get("gex_proxy") is not None else "—"
         pcr_txt = f"{float(opt['pcr']):.2f}" if opt.get("pcr") is not None else "—"
         exp_list_txt = "、".join(opt.get("expirations") or []) or "—"
@@ -1641,17 +1658,26 @@ def render_market_watch_page() -> None:
         return
 
     rows: list[dict[str, Any]] = [
-        fetch_dual_rail_quote(sym, use_live=use_live, nonce=nonce) for sym in tickers
+        fetch_dual_rail_quote(
+            sym,
+            use_live=use_live,
+            nonce=nonce,
+            custom_name=str(names_map.get(sym) or ""),
+        )
+        for sym in tickers
     ]
+    names_changed = False
     for r in rows:
         sym = r["symbol"]
         if names_map.get(sym):
             r["name"] = names_map[sym]
         elif r.get("name") and r["name"] != sym:
             names_map[sym] = str(r["name"])
+            names_changed = True
         st.session_state[f"dual_rail_quote_{sym}"] = dict(r)
-    st.session_state.ticker_names = names_map
-    _save_all_store()
+    if names_changed:
+        st.session_state.ticker_names = names_map
+        _save_all_store(sync_url=False)
 
     row_map = {r["symbol"]: r for r in rows}
     st.session_state["mw_rows_by_symbol"] = {
@@ -1775,6 +1801,21 @@ def render_market_watch_page() -> None:
 
 # ==================== 第 2 & 第 3 页面（真实模块接入 + 历史快照互通） ====================
 
+def _call_page_renderer(fn: Callable[..., Any], sym: str, quote_data: dict[str, Any] | None = None) -> None:
+    try:
+        sig = inspect.signature(fn)
+        params = [
+            p for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        if len(params) >= 2:
+            fn(symbol=sym, quote_data=quote_data)
+        else:
+            fn(sym)
+    except TypeError:
+        fn(sym)
+
+
 def render_stock_analysis_page(
     symbol: str,
     factor_radar_hook: Callable[[str], dict[str, Any]] | None = None,
@@ -1784,6 +1825,7 @@ def render_stock_analysis_page(
         st.session_state["p2_active_ticker"] = sym
         st.session_state["selected_ticker"] = sym
 
+    names_map = st.session_state.get("ticker_names") or {}
     active_quote = (
         st.session_state.get(f"dual_rail_quote_{sym}")
         or (st.session_state.get("mw_rows_by_symbol") or {}).get(sym)
@@ -1793,11 +1835,11 @@ def render_stock_analysis_page(
         if dates:
             snap_item = load_snapshot_item(sym, dates[0])
             if snap_item:
-                active_quote = _row_from_snapshot_item(sym, snap_item)
+                active_quote = _row_from_snapshot_item(sym, snap_item, custom_name=str(names_map.get(sym) or ""))
                 st.session_state[f"dual_rail_quote_{sym}"] = dict(active_quote)
 
     if HAS_P2_MODULE and callable(render_14_factor_radar_page):
-        render_14_factor_radar_page(symbol=sym, quote_data=active_quote)
+        _call_page_renderer(render_14_factor_radar_page, sym, active_quote)
     else:
         st.markdown(f'<div class="cq-section-title">Stock Analysis — {sym or "未选择"}</div>', unsafe_allow_html=True)
         st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
@@ -1814,7 +1856,7 @@ def _render_options_page_bridge(symbol: str) -> None:
         st.session_state["p2_active_ticker"] = sym
 
     if HAS_P3_MODULE and callable(render_options_intelligence_page):
-        render_options_intelligence_page(sym)
+        _call_page_renderer(render_options_intelligence_page, sym)
     else:
         st.markdown(f'<div class="cq-section-title">Options Intelligence — {sym or "未选择"}</div>', unsafe_allow_html=True)
         st.info("未检测到外部模块 `page_options_intelligence.py`，已展示仓库最新快照。")
