@@ -1851,7 +1851,6 @@ def render_stock_analysis_page(
                 if "_P2_IMPORT_ERR" in globals() and _P2_IMPORT_ERR:
                     st.code(_P2_IMPORT_ERR)
                 if active_quote:
-                if active_quote:
                     st.json(active_quote)
                 if factor_radar_hook is not None and sym:
                     st.json(factor_radar_hook(sym))
