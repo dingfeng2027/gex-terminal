@@ -61,14 +61,22 @@ SNAPSHOT_ROOT_DIR = os.path.join(BASE_DIR, "gex-oi-snapshots")
 DEFAULT_TICKERS: list[str] = []
 
 KNOWN_FOUNDING_DATES: dict[str, str] = {
-    "AAPL": "1976-04-01",
+    "VUAG.L": "2019-05-14",
+    "EQQQ.L": "2002-12-02",
+    "NG.": "2000-07-10",
+    "NG.L": "2000-07-10",
+    "NVDA": "1993-04-05",
     "MSFT": "1975-04-04",
     "GOOGL": "1998-09-04",
-    "AMZN": "1994-07-05",
     "META": "2004-02-04",
-    "NVDA": "1993-04-05",
+    "AMZN": "1994-07-05",
+    "AAPL": "1976-04-01",
+    "TSM": "1987-02-21",
     "TSLA": "2003-07-01",
-    "NG.L": "1990-01-01",
+    "AMD": "1969-05-01",
+    "ANTHROPIC": "2021-05-01",
+    "CBRS": "2016-01-01",
+}
 }
 
 FALLBACK_QUOTES: dict[str, dict[str, Any]] = {}
