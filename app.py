@@ -15,14 +15,16 @@ from urllib.request import Request, urlopen
 import numpy as np
 import pandas as pd
 import streamlit as st
-
+import traceback
 try:
     from page_14_factor_radar import render_14_factor_radar_page
 
     HAS_P2_MODULE = True
-except Exception:
-    render_14_factor_radar_page = None
-    HAS_P2_MODULE = False
+except Exception as e:
+        render_14_factor_radar_page = None
+        HAS_P2_MODULE = False
+        _P2_IMPORT_ERR = traceback.format_exc()
+        print("P2_IMPORT_ERR:\n", _P2_IMPORT_ERR)
 
 try:
     from page_options_intelligence import render_options_intelligence_page
@@ -1844,6 +1846,11 @@ def render_stock_analysis_page(
                 st.markdown(f'<div class="cq-section-title">Stock Analysis – {sym or "未选择"}</div>', unsafe_allow_html=True)
                 st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
                 st.caption(f"HAS_P2_MODULE={HAS_P2_MODULE}, render_14_factor_radar_page={render_14_factor_radar_page!r}")
+                st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
+                st.caption(f"HAS_P2_MODULE={HAS_P2_MODULE}, render_14_factor_radar_page={render_14_factor_radar_page!r}")
+                if "_P2_IMPORT_ERR" in globals() and _P2_IMPORT_ERR:
+                    st.code(_P2_IMPORT_ERR)
+                if active_quote:
                 if active_quote:
                     st.json(active_quote)
                 if factor_radar_hook is not None and sym:
