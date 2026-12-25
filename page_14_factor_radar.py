@@ -469,17 +469,27 @@ def _fetch_company_weekly_data(
             flags.append(True)
             sp = rp
         else:
-            if flags and flags[-1]:
-                sp = cp
-            hist_wr = float(iso_w_map.get(dt.isocalendar()[1], 0.002))
-            if not np.isfinite(hist_wr):
-                hist_wr = 0.002
-            elem_f = (dir_rules[stock_el][br_el] * 0.65 + dir_rules[ipo_el][br_el] * 0.35) * w_vol
-            clash_drag = -0.25 * w_vol if s_al else 0.0
-            mean_rev = (cp - sp) / cp * 0.032 if cp > 0 else 0.0
-            sp = round(max(cp * 0.35, sp * (1.0 + hist_wr * 0.90 + elem_f * 1.25 + clash_drag * 1.2 + p9_bias / 3.5 + mean_rev)), 2)
-            prices.append(sp)
-            flags.append(False)
+                if flags and flags[-1]:
+                    sp = cp
+                hist_wr = float(iso_w_map.get(dt.isocalendar()[1], 0.002))
+                if not np.isfinite(hist_wr):
+                    hist_wr = 0.002
+
+                # 1. 九运背景能量 (p9_energy)
+                p9_energy = (p9_bias * 18.0) * w_vol
+
+                # 2. 个股本身能量 (stock_energy)：生克、冲克与历史节奏同量纲合成
+                elem_f = (dir_rules[stock_el][br_el] * 0.65 + dir_rules[ipo_el][br_el] * 0.35) * w_vol
+                clash_drag = -0.35 * w_vol if s_al else 0.0
+                stock_energy = (elem_f * 1.65) + clash_drag + (hist_wr * 0.45)
+
+                # 3. 按【九运 30% + 个股 70%】合成单周驱动力
+                final_weekly_force = (0.3 * p9_energy) + (0.7 * stock_energy)
+
+                mean_rev = ((cp - sp) / cp * 0.030) if cp > 0 else 0.0
+                sp = round(max(cp * 0.35, sp * (1.0 + final_weekly_force + mean_rev)), 2)
+                prices.append(sp)
+                flags.append(False)
 
     earn_dates: list[datetime.date] = []
     if t_obj is not None:
