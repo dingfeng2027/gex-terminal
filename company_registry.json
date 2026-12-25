@@ -58,7 +58,29 @@
     "symbol": "TSM",
     "birthday": "1987-02-21",
     "ipo_date": "1997-10-08"
-  }
-}
- 
+   ),
+  "TSLA": {
+    "name": "Tesla, Inc.",
+    "symbol": "TSLA",
+    "birthday": "2003-07-01",
+    "ipo_date": "2010-06-29"
+  },
+  "AMD": {
+    "name": "Advanced Micro Devices, Inc.",
+    "symbol": "AMD",
+    "birthday": "1969-05-01",
+    "ipo_date": "1979-09-20"
+  },
+  "ANTHROPIC": {
+    "name": "Anthropic, PBC",
+    "symbol": "ANTHROPIC",
+    "birthday": "2021-05-01",
+    "ipo_date": ""
+  },
+  "CBRS": {
+    "name": "Cerebras Systems, Inc.",
+    "symbol": "CBRS",
+    "birthday": "2016-01-01",
+    "ipo_date": ""
+  },
   
