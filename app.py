@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from datetime import date, datetime, timezone
 import hashlib
 import hmac
@@ -12,9 +13,23 @@ from urllib.request import Request, urlopen
 import numpy as np
 import pandas as pd
 import streamlit as st
-from page_options_intelligence import render_options_intelligence_page
-from page_options_intelligence import render_options_intelligence_page
-from page_14_factor_radar import render_14_factor_radar_page
+
+try:
+    from page_14_factor_radar import render_14_factor_radar_page
+
+    HAS_P2_MODULE = True
+except Exception:
+    render_14_factor_radar_page = None
+    HAS_P2_MODULE = False
+
+try:
+    from page_options_intelligence import render_options_intelligence_page
+
+    HAS_P3_MODULE = True
+except Exception:
+    render_options_intelligence_page = None
+    HAS_P3_MODULE = False
+
 try:
     import yfinance as yf
 
@@ -38,17 +53,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals()
 WATCHLIST_STORE_FILE = os.path.join(BASE_DIR, ".cq_watchlist.json")
 SNAPSHOT_ROOT_DIR = os.path.join(BASE_DIR, "gex-oi-snapshots")
 
-DEFAULT_TICKERS: list[str] = [
-    "VUAG.L",
-    "EQQQ.L",
-    "NG.L",
-    "NVDA",
-    "MSFT",
-    "GOOGL",
-    "AMZN",
-    "META",
-    "TSLA",
-]
+# 彻底清空预设清单：全部由用户在 ADD TICKER 中添加并永久记忆
+DEFAULT_TICKERS: list[str] = []
 
 KNOWN_FOUNDING_DATES: dict[str, str] = {
     "AAPL": "1976-04-01",
@@ -61,143 +67,7 @@ KNOWN_FOUNDING_DATES: dict[str, str] = {
     "NG.L": "1990-01-01",
 }
 
-FALLBACK_QUOTES: dict[str, dict[str, Any]] = {
-    "VUAG.L": {
-        "name": "Vanguard S&P 500 UCITS ETF",
-        "earnings_date": "—",
-        "src": "FB",
-        "today": 107.86,
-        "prev": 107.42,
-        "ma20": 108.17,
-        "ma50": 110.26,
-        "ma200": 106.64,
-        "pe": 24.0,
-        "hi52": 114.36,
-        "lo52": 92.98,
-        "rsi": 47.0,
-        "about": "追踪标普500指数的累积型 UCITS ETF，适合长期核心底仓。",
-    },
-    "EQQQ.L": {
-        "name": "Invesco EQQQ NASDAQ-100 UCITS ETF",
-        "earnings_date": "—",
-        "src": "FB",
-        "today": 50289.00,
-        "prev": 49794.00,
-        "ma20": 50197.75,
-        "ma50": 52550.18,
-        "ma200": 51630.07,
-        "pe": 31.0,
-        "hi52": 57662.00,
-        "lo52": 42880.48,
-        "rsi": 47.7,
-        "about": "追踪纳斯达克100指数的科技成长 ETF，高权重覆盖大型科技与AI龙头。",
-    },
-    "NG.L": {
-        "name": "National Grid plc",
-        "earnings_date": "2027-05-13",
-        "src": "FB",
-        "today": 1255.00,
-        "prev": 1267.50,
-        "ma20": 1257.13,
-        "ma50": 1227.84,
-        "ma200": 1233.74,
-        "pe": 16.0,
-        "hi52": 1399.46,
-        "lo52": 1104.85,
-        "rsi": 51.5,
-        "about": "英国与美东核心输电电网公用事业龙头，防御属性与现金流稳定。",
-    },
-    "NVDA": {
-        "name": "NVIDIA Corporation",
-        "earnings_date": "2027-02-24",
-        "src": "FB",
-        "today": 132.82,
-        "prev": 129.86,
-        "ma20": 149.87,
-        "ma50": 188.68,
-        "ma200": 200.32,
-        "pe": 13.2,
-        "hi52": 238.86,
-        "lo52": 125.33,
-        "rsi": 33.8,
-        "about": "AI 算力与 GPU 加速计算核心龙头，数据中心与推理需求驱动波动。",
-    },
-    "MSFT": {
-        "name": "Microsoft Corporation",
-        "earnings_date": "2027-01-27",
-        "src": "FB",
-        "today": 457.89,
-        "prev": 476.88,
-        "ma20": 489.92,
-        "ma50": 513.19,
-        "ma200": 446.70,
-        "pe": 23.0,
-        "hi52": 554.73,
-        "lo52": 351.49,
-        "rsi": 36.5,
-        "about": "企业软件、Office 365 与 Azure 云及 Copilot 生态龙头。",
-    },
-    "GOOGL": {
-        "name": "Alphabet Inc.",
-        "earnings_date": "2027-02-03",
-        "src": "FB",
-        "today": 282.54,
-        "prev": 284.55,
-        "ma20": 284.82,
-        "ma50": 307.67,
-        "ma200": 334.95,
-        "pe": 14.4,
-        "hi52": 401.81,
-        "lo52": 265.09,
-        "rsi": 44.2,
-        "about": "搜索广告、YouTube 与 Google Cloud / TPU AI 基础设施巨头。",
-    },
-    "AMZN": {
-        "name": "Amazon.com, Inc.",
-        "earnings_date": "2027-02-04",
-        "src": "FB",
-        "today": 257.55,
-        "prev": 259.43,
-        "ma20": 258.16,
-        "ma50": 256.39,
-        "ma200": 248.21,
-        "pe": 19.9,
-        "hi52": 284.02,
-        "lo52": 198.79,
-        "rsi": 50.3,
-        "about": "全球电商履约网络与 AWS 云计算龙头，广告业务利润率持续提升。",
-    },
-    "META": {
-        "name": "Meta Platforms, Inc.",
-        "earnings_date": "2027-01-27",
-        "src": "FB",
-        "today": 651.17,
-        "prev": 660.62,
-        "ma20": 624.12,
-        "ma50": 656.79,
-        "ma200": 626.71,
-        "pe": 21.8,
-        "hi52": 777.59,
-        "lo52": 524.82,
-        "rsi": 54.6,
-        "about": "社交广告变现引擎与开源大模型/AI 推荐系统核心公司。",
-    },
-    "TSLA": {
-        "name": "Tesla, Inc.",
-        "earnings_date": "2027-01-27",
-        "src": "FB",
-        "today": 349.02,
-        "prev": 364.70,
-        "ma20": 388.63,
-        "ma50": 382.27,
-        "ma200": 380.46,
-        "pe": 386.5,
-        "hi52": 489.88,
-        "lo52": 298.32,
-        "rsi": 41.0,
-        "about": "电动车、储能 Megapack 与自动驾驶/机器人高弹性标的。",
-    },
-}
+FALLBACK_QUOTES: dict[str, dict[str, Any]] = {}
 
 
 # ==================== 生肖五行推算（支持立春分界 + 自定义日期） ====================
@@ -300,7 +170,24 @@ def _render_login_gate() -> bool:
     return False
 
 
-# ==================== 永久记忆（本地 JSON + URL 查询参数） ====================
+# ==================== 永久记忆（本地 JSON + URL Base64 元数据双写） ====================
+
+def _encode_meta_b64(payload: dict[str, Any]) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def _decode_meta_b64(token: str) -> dict[str, Any]:
+    try:
+        if not token:
+            return {}
+        pad = "=" * (-len(token) % 4)
+        raw = base64.urlsafe_b64decode((token + pad).encode("ascii"))
+        data = json.loads(raw.decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
 
 def _read_store_disk() -> dict[str, Any]:
     try:
@@ -308,51 +195,135 @@ def _read_store_disk() -> dict[str, Any]:
             with open(WATCHLIST_STORE_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, dict):
-                    return data
+                    return {
+                        "tickers": [str(t).strip().upper() for t in (data.get("tickers") or []) if str(t).strip()],
+                        "names": dict(data.get("names") or {}),
+                        "birthdays": dict(data.get("birthdays") or {}),
+                        "notes": dict(data.get("notes") or {}),
+                        "cleared": bool(data.get("cleared", False)),
+                    }
     except Exception:
         pass
-    return {"tickers": list(DEFAULT_TICKERS), "birthdays": {}, "notes": {}}
+    return {"tickers": [], "names": {}, "birthdays": {}, "notes": {}, "cleared": False}
 
 
 def _write_store_disk(payload: dict[str, Any]) -> None:
     try:
+        os.makedirs(os.path.dirname(WATCHLIST_STORE_FILE) or ".", exist_ok=True)
         with open(WATCHLIST_STORE_FILE, "w", encoding="utf-8") as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
 
 
-def _sync_watchlist_to_url(tickers: list[str]) -> None:
+def _sync_store_to_url(
+    tickers: list[str],
+    names: dict[str, str],
+    birthdays: dict[str, str],
+    notes: dict[str, str],
+    cleared: bool,
+) -> None:
     try:
+        if not tickers and cleared:
+            st.query_params["watchlist"] = ""
+            st.query_params["meta"] = ""
+            st.query_params["cleared"] = "1"
+            return
+
+        if "cleared" in st.query_params:
+            del st.query_params["cleared"]
         st.query_params["watchlist"] = ",".join(tickers)
+        meta_obj = {
+            "n": {k: v for k, v in names.items() if k in tickers and v},
+            "b": {k: v for k, v in birthdays.items() if k in tickers and v},
+            "t": {k: v for k, v in notes.items() if k in tickers and v},
+        }
+        st.query_params["meta"] = _encode_meta_b64(meta_obj) if tickers else ""
     except Exception:
         pass
 
 
-def _load_initial_tickers() -> list[str]:
+def _load_initial_store() -> dict[str, Any]:
     disk = _read_store_disk()
-    merged: list[str] = []
+    url_cleared = False
+    url_tickers: list[str] = []
+    url_meta: dict[str, Any] = {}
 
     try:
+        url_cleared = str(st.query_params.get("cleared", "")).strip() == "1"
         qp_val = st.query_params.get("watchlist", "")
         if isinstance(qp_val, list):
             qp_val = ",".join(qp_val)
         for raw_sym in str(qp_val or "").split(","):
             sym = raw_sym.strip().upper()
-            if sym and sym not in merged:
-                merged.append(sym)
+            if sym and sym not in url_tickers:
+                url_tickers.append(sym)
+        meta_raw = st.query_params.get("meta", "")
+        if isinstance(meta_raw, list):
+            meta_raw = meta_raw[0] if meta_raw else ""
+        url_meta = _decode_meta_b64(str(meta_raw or ""))
     except Exception:
         pass
 
-    for raw_sym in disk.get("tickers") or []:
-        sym = str(raw_sym or "").strip().upper()
-        if sym and sym not in merged:
-            merged.append(sym)
+    if disk.get("cleared") and not url_tickers:
+        return {"tickers": [], "names": {}, "birthdays": {}, "notes": {}, "cleared": True}
+    if url_cleared and not url_tickers and not disk.get("tickers"):
+        return {"tickers": [], "names": {}, "birthdays": {}, "notes": {}, "cleared": True}
 
-    return merged if merged else list(DEFAULT_TICKERS)
+    merged_tickers: list[str] = []
+    for sym in url_tickers + list(disk.get("tickers") or []):
+        s = str(sym or "").strip().upper()
+        if s and s not in merged_tickers:
+            merged_tickers.append(s)
+
+    names = dict(disk.get("names") or {})
+    birthdays = dict(disk.get("birthdays") or {})
+    notes = dict(disk.get("notes") or {})
+
+    for k, v in (url_meta.get("n") or {}).items():
+        if str(v).strip():
+            names[str(k).upper()] = str(v).strip()
+    for k, v in (url_meta.get("b") or {}).items():
+        if str(v).strip():
+            birthdays[str(k).upper()] = str(v).strip()
+    for k, v in (url_meta.get("t") or {}).items():
+        if str(v).strip():
+            notes[str(k).upper()] = str(v).strip()
+
+    return {
+        "tickers": merged_tickers,
+        "names": names,
+        "birthdays": birthdays,
+        "notes": notes,
+        "cleared": False if merged_tickers else bool(disk.get("cleared", False)),
+    }
 
 
-def persist_ticker_and_meta(symbol: str, birthday: str = "", note: str = "") -> str | None:
+def _save_all_store() -> None:
+    tickers = list(st.session_state.get("tickers") or [])
+    names = dict(st.session_state.get("ticker_names") or {})
+    birthdays = dict(st.session_state.get("ticker_birthdays") or {})
+    notes = dict(st.session_state.get("ticker_notes") or {})
+    cleared = bool(st.session_state.get("watchlist_cleared", False)) and len(tickers) == 0
+
+    _write_store_disk(
+        {
+            "tickers": tickers,
+            "names": names,
+            "birthdays": birthdays,
+            "notes": notes,
+            "cleared": cleared,
+        }
+    )
+    _sync_store_to_url(tickers, names, birthdays, notes, cleared)
+
+
+def persist_ticker_and_meta(
+    symbol: str,
+    company_name: str = "",
+    birthday: str = "",
+    note: str = "",
+) -> str | None:
     sym = str(symbol or "").strip().upper()
     if not sym:
         return None
@@ -361,60 +332,159 @@ def persist_ticker_and_meta(symbol: str, birthday: str = "", note: str = "") -> 
     if sym not in tickers:
         tickers.append(sym)
     st.session_state.tickers = tickers
+    st.session_state.watchlist_cleared = False
 
+    names = dict(st.session_state.get("ticker_names") or {})
     birthdays = dict(st.session_state.get("ticker_birthdays") or {})
     notes = dict(st.session_state.get("ticker_notes") or {})
 
+    if company_name.strip():
+        names[sym] = company_name.strip()
     if birthday.strip():
         birthdays[sym] = birthday.strip()
     if note.strip():
         notes[sym] = note.strip()
 
+    st.session_state.ticker_names = names
     st.session_state.ticker_birthdays = birthdays
     st.session_state.ticker_notes = notes
 
-    _write_store_disk({"tickers": tickers, "birthdays": birthdays, "notes": notes})
-    _sync_watchlist_to_url(tickers)
+    _save_all_store()
     return sym
 
 
 def remove_persisted_ticker(symbol: str) -> None:
     sym = str(symbol or "").strip().upper()
     tickers = [t for t in (st.session_state.get("tickers") or []) if t != sym]
-    if not tickers:
-        tickers = ["NVDA"]
     st.session_state.tickers = tickers
-    if st.session_state.get("selected_ticker") == sym:
-        st.session_state.selected_ticker = tickers[0]
 
-    disk = _read_store_disk()
-    disk["tickers"] = tickers
-    _write_store_disk(disk)
-    _sync_watchlist_to_url(tickers)
+    names = dict(st.session_state.get("ticker_names") or {})
+    birthdays = dict(st.session_state.get("ticker_birthdays") or {})
+    notes = dict(st.session_state.get("ticker_notes") or {})
+    names.pop(sym, None)
+    birthdays.pop(sym, None)
+    notes.pop(sym, None)
+    st.session_state.ticker_names = names
+    st.session_state.ticker_birthdays = birthdays
+    st.session_state.ticker_notes = notes
+
+    if tickers:
+        if st.session_state.get("selected_ticker") == sym:
+            st.session_state.selected_ticker = tickers[0]
+            st.session_state.p2_active_ticker = tickers[0]
+        st.session_state.watchlist_cleared = False
+    else:
+        st.session_state.selected_ticker = ""
+        st.session_state.p2_active_ticker = ""
+        st.session_state.watchlist_cleared = True
+
+    _save_all_store()
+
+
+def clear_all_persisted_tickers() -> None:
+    st.session_state.tickers = []
+    st.session_state.ticker_names = {}
+    st.session_state.ticker_birthdays = {}
+    st.session_state.ticker_notes = {}
+    st.session_state.selected_ticker = ""
+    st.session_state.p2_active_ticker = ""
+    st.session_state.watchlist_cleared = True
+    _save_all_store()
 
 
 def init_state() -> None:
-    disk = _read_store_disk()
+    store = _load_initial_store()
     st.session_state.setdefault("authenticated", False)
     st.session_state.setdefault("active_page", "1. Market Watch")
-    st.session_state.setdefault("tickers", _load_initial_tickers())
-    st.session_state.setdefault(
-        "selected_ticker",
-        st.session_state.tickers[0] if st.session_state.tickers else "NVDA",
-    )
+    st.session_state.setdefault("tickers", store["tickers"])
+    initial_sym = st.session_state.tickers[0] if st.session_state.tickers else ""
+    st.session_state.setdefault("selected_ticker", initial_sym)
+    st.session_state.setdefault("p2_active_ticker", st.session_state.get("selected_ticker", initial_sym))
     st.session_state.setdefault("live_api_enabled", True)
     st.session_state.setdefault("refresh_nonce", 0)
-    st.session_state.setdefault("ticker_birthdays", dict(disk.get("birthdays") or {}))
-    st.session_state.setdefault("ticker_notes", dict(disk.get("notes") or {}))
+    st.session_state.setdefault("ticker_names", store["names"])
+    st.session_state.setdefault("ticker_birthdays", store["birthdays"])
+    st.session_state.setdefault("ticker_notes", store["notes"])
+    st.session_state.setdefault("watchlist_cleared", store["cleared"])
     st.session_state.setdefault("crash_threshold_pct", DEFAULT_CRASH_THRESHOLD_PCT)
     st.session_state.setdefault("rsi_overbought_pct", DEFAULT_RSI_OVERBOUGHT)
     st.session_state.setdefault("show_all_move_alerts", True)
     st.session_state.setdefault("last_snapshot_sig", "")
     st.session_state.setdefault("last_snapshot_path", "")
-    _sync_watchlist_to_url(st.session_state.tickers)
+    st.session_state.setdefault("mw_rows_by_symbol", {})
+    _sync_store_to_url(
+        st.session_state.tickers,
+        st.session_state.ticker_names,
+        st.session_state.ticker_birthdays,
+        st.session_state.ticker_notes,
+        st.session_state.watchlist_cleared,
+    )
 
 
-# ==================== gex-oi-snapshots 每日快照存储 ====================
+# ==================== gex-oi-snapshots 每日快照存储与仓库回读 ====================
+
+def list_snapshot_dates() -> list[str]:
+    if not os.path.isdir(SNAPSHOT_ROOT_DIR):
+        return []
+    dates: list[str] = []
+    try:
+        for entry in os.listdir(SNAPSHOT_ROOT_DIR):
+            full_path = os.path.join(SNAPSHOT_ROOT_DIR, entry)
+            json_path = os.path.join(full_path, f"gex_oi_{entry}.json")
+            if os.path.isdir(full_path) and os.path.isfile(json_path):
+                dates.append(entry)
+    except Exception:
+        return []
+    return sorted(dates, reverse=True)
+
+
+def load_snapshot_item(symbol: str, day_str: str) -> dict[str, Any] | None:
+    target = str(symbol or "").strip().upper()
+    d_str = str(day_str or "").strip()
+    if not target or not d_str:
+        return None
+    json_path = os.path.join(SNAPSHOT_ROOT_DIR, d_str, f"gex_oi_{d_str}.json")
+    if not os.path.exists(json_path):
+        return None
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return None
+    for row in data.get("items") or []:
+        if isinstance(row, dict) and str(row.get("symbol", "")).strip().upper() == target:
+            return row
+    return None
+
+
+def load_latest_snapshot_items() -> dict[str, dict[str, Any]]:
+    latest_path = os.path.join(SNAPSHOT_ROOT_DIR, "latest.json")
+    data: dict[str, Any] | None = None
+    if os.path.exists(latest_path):
+        try:
+            with open(latest_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    data = loaded
+        except Exception:
+            data = None
+    if data is None:
+        dates = list_snapshot_dates()
+        if dates:
+            day_path = os.path.join(SNAPSHOT_ROOT_DIR, dates[0], f"gex_oi_{dates[0]}.json")
+            try:
+                with open(day_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        data = loaded
+            except Exception:
+                data = None
+    out: dict[str, dict[str, Any]] = {}
+    for row in (data or {}).get("items") or []:
+        if isinstance(row, dict) and row.get("symbol"):
+            out[str(row["symbol"]).strip().upper()] = row
+    return out
+
 
 def save_daily_gex_oi_snapshot(
     rows: list[dict[str, Any]],
@@ -502,20 +572,7 @@ def save_daily_gex_oi_snapshot(
         return True, json_daily_path
     except Exception as exc:
         return False, f"写入失败: {exc}"
-def load_snapshot_item(symbol: str, day_str: str) -> dict | None:
-    json_path = os.path.join(SNAPSHOT_ROOT_DIR, day_str, f"gex_oi_{day_str}.json")
-    if not os.path.exists(json_path):
-        return None
-    try:
-        with open(json_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception:
-        return None
-    target = symbol.strip().upper()
-    for row in data.get("items", []):
-        if str(row.get("symbol", "")).strip().upper() == target:
-            return row
-    return None
+
 
 # ==================== NASDAQ + Yahoo Finance 双轨行情与期权 ====================
 
@@ -593,18 +650,44 @@ def _calc_rsi_14(closes: pd.Series) -> float:
     return round(float(np.clip(100.0 - (100.0 / (1.0 + rs)), 0.0, 100.0)), 1)
 
 
+def _row_from_snapshot_item(symbol: str, snap: dict[str, Any]) -> dict[str, Any]:
+    sym = symbol.upper().strip()
+    saved_names = st.session_state.get("ticker_names") or {}
+    custom_name = str(saved_names.get(sym) or "").strip()
+    today_px = float(snap.get("today") or 0.0)
+    prev_px = float(snap.get("prev") or today_px)
+    return {
+        "symbol": sym,
+        "name": custom_name or str(snap.get("name") or sym),
+        "earnings_date": str(snap.get("earnings_date") or "—"),
+        "src": f"SNAP({snap.get('src') or 'DISK'})",
+        "today": today_px,
+        "prev": prev_px,
+        "ma20": float(snap.get("ma20") or today_px),
+        "ma50": float(snap.get("ma50") or today_px),
+        "ma200": float(snap.get("ma200") or today_px),
+        "pe": snap.get("pe"),
+        "hi52": float(snap.get("hi52") or today_px),
+        "lo52": float(snap.get("lo52") or today_px),
+        "rsi": float(snap.get("rsi_14") or 50.0),
+        "about": f"来自仓库快照 {snap.get('snapshot_date') or 'latest'} 的已存盘记录。",
+    }
+
+
 def _fallback_row(symbol: str) -> dict[str, Any]:
     sym = symbol.upper().strip()
-    if sym in FALLBACK_QUOTES:
-        item = dict(FALLBACK_QUOTES[sym])
-        item["symbol"] = sym
-        return item
+    latest_snaps = load_latest_snapshot_items()
+    if sym in latest_snaps:
+        return _row_from_snapshot_item(sym, latest_snaps[sym])
+
+    saved_names = st.session_state.get("ticker_names") or {}
+    custom_name = str(saved_names.get(sym) or "").strip()
     seed = sum(ord(ch) for ch in sym) % 40
     base = round(80.0 + seed * 3.5, 2)
     prev = round(base * 1.012, 2)
     return {
         "symbol": sym,
-        "name": f"{sym} Equity",
+        "name": custom_name or f"{sym} Equity",
         "earnings_date": "—",
         "src": "FB",
         "today": base,
@@ -616,15 +699,17 @@ def _fallback_row(symbol: str) -> dict[str, Any]:
         "hi52": round(base * 1.25, 2),
         "lo52": round(base * 0.75, 2),
         "rsi": 48.0,
-        "about": f"自定义监控标的 {sym}，支持补充出生日/成立日与交易备注。",
+        "about": f"已永久记忆标的 {sym}（{custom_name or '自动获取名称'}）。",
     }
 
 
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, Any]:
     _ = nonce
-    sym = str(symbol or "NVDA").upper().strip()
+    sym = str(symbol or "").upper().strip()
     fb = _fallback_row(sym)
+    saved_names = st.session_state.get("ticker_names") or {}
+    custom_name = str(saved_names.get(sym) or "").strip()
 
     if not use_live:
         return fb
@@ -650,13 +735,13 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
                     rsi14 = _calc_rsi_14(closes)
 
                     pe_val: float | None = (nq_data or {}).get("pe") or fb.get("pe")
-                    earn_str: str = str(fb.get("earnings_date") or "—")
-                    name_str: str = str((nq_data or {}).get("name") or fb.get("name") or sym)
+                    earn_str: str = "—"
+                    name_str: str = custom_name or str((nq_data or {}).get("name") or sym)
                     about_str: str = str(fb.get("about") or "")
 
                     try:
                         info = tkr.info or {}
-                        if not nq_data and (info.get("shortName") or info.get("longName")):
+                        if not custom_name and not nq_data and (info.get("shortName") or info.get("longName")):
                             name_str = str(info.get("shortName") or info.get("longName"))
                         if pe_val is None:
                             pe_raw = info.get("trailingPE") or info.get("forwardPE")
@@ -704,7 +789,7 @@ def fetch_dual_rail_quote(symbol: str, use_live: bool, nonce: int) -> dict[str, 
         out = dict(fb)
         out.update(
             {
-                "name": nq_data["name"],
+                "name": custom_name or nq_data["name"],
                 "today": nq_data["today"],
                 "prev": nq_data["prev"],
                 "pe": nq_data.get("pe") or out.get("pe"),
@@ -793,7 +878,7 @@ def _fetch_yahoo_options_direct_api(symbol: str, spot_price: float) -> dict[str,
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, nonce: int) -> dict[str, Any]:
     _ = nonce
-    sym = str(symbol or "NVDA").upper().strip()
+    sym = str(symbol or "").upper().strip()
     if use_live and spot_price > 0:
         if HAS_YF:
             try:
@@ -846,6 +931,21 @@ def fetch_yahoo_options_summary(symbol: str, spot_price: float, use_live: bool, 
         direct_opt = _fetch_yahoo_options_direct_api(sym, spot_price)
         if direct_opt is not None:
             return direct_opt
+
+    latest_snaps = load_latest_snapshot_items()
+    snap = latest_snaps.get(sym)
+    if snap:
+        return {
+            "available": bool(snap.get("total_oi")),
+            "src": f"SNAP-{snap.get('opt_src') or 'DISK'}",
+            "nearest_expiry": snap.get("nearest_expiry") or "—",
+            "expirations": list(snap.get("expirations") or []),
+            "call_wall": snap.get("call_wall"),
+            "put_wall": snap.get("put_wall"),
+            "gex_proxy": snap.get("gex_proxy"),
+            "pcr": snap.get("pcr"),
+            "total_oi": int(snap.get("total_oi") or 0),
+        }
 
     return {
         "available": False,
@@ -932,7 +1032,7 @@ def translate_en_to_zh(text: str) -> str:
 @st.cache_data(ttl=CACHE_TTL_SEC, show_spinner=False)
 def fetch_ticker_news(symbol: str, use_live: bool, nonce: int) -> list[dict[str, str]]:
     _ = nonce
-    sym = str(symbol or "NVDA").upper().strip()
+    sym = str(symbol or "").upper().strip()
     if use_live and HAS_YF:
         try:
             raw_news = yf.Ticker(sym).news or []
@@ -1144,7 +1244,8 @@ def inject_terminal_styles() -> None:
         table.cq-mw-table thead th:nth-child(1),
         table.cq-mw-table thead th:nth-child(2),
         table.cq-mw-table thead th:nth-child(3),
-        table.cq-mw-table thead th:nth-child(15) {
+        table.cq-mw-table thead th:nth-child(4),
+        table.cq-mw-table thead th:nth-child(16) {
             text-align: left;
         }
         table.cq-mw-table tbody td {
@@ -1162,14 +1263,19 @@ def inject_terminal_styles() -> None:
         }
         table.cq-mw-table tbody td:nth-child(2) {
             text-align: left;
-            color: #cbd5e1;
+            color: #f8fafc;
+            font-weight: 600;
         }
         table.cq-mw-table tbody td:nth-child(3) {
+            text-align: left;
+            color: #cbd5e1;
+        }
+        table.cq-mw-table tbody td:nth-child(4) {
             text-align: left;
             color: #60a5fa;
             font-weight: 700;
         }
-        table.cq-mw-table tbody td:nth-child(15) {
+        table.cq-mw-table tbody td:nth-child(16) {
             text-align: left;
             color: #fbbf24;
             font-weight: 700;
@@ -1282,9 +1388,11 @@ def _render_threshold_and_breaking_bar(
         st.session_state.show_all_move_alerts = show_all_moves
 
     up_th = abs(crash_th)
-    move_alerts: list[tuple[str, float, float, float, str]] = []
+    names_map = st.session_state.get("ticker_names") or {}
+    move_alerts: list[tuple[str, str, float, float, float, str]] = []
     for r in rows:
         sym = str(r.get("symbol") or "").upper().strip()
+        cname = str(names_map.get(sym) or r.get("name") or sym)
         today_px = float(r.get("today") or 0.0)
         prev_px = float(r.get("prev") or 0.0)
         chg = today_px - prev_px
@@ -1301,18 +1409,18 @@ def _render_threshold_and_breaking_bar(
 
         if hit_reasons or show_all_moves:
             tag_txt = " · ".join(hit_reasons) if hit_reasons else ("上涨" if pct >= 0 else "下跌")
-            move_alerts.append((sym, today_px, chg, pct, tag_txt))
+            move_alerts.append((sym, cname, today_px, chg, pct, tag_txt))
 
     if move_alerts:
         move_items_html = "".join(
             f"<div class='cq-breaking-item'>"
-            f"• <span class='cq-breaking-sym'>{sym}</span> "
+            f"• <span class='cq-breaking-sym'>{sym}</span> {cname} "
             f"现价 <b>{px:.2f}</b> · "
             f"<span style='color:{'#4ade80' if p >= 0 else '#f87171'}; font-weight:700;'>"
             f"{c:+.2f} ({p:+.2f}%)</span> · "
             f"<span style='color:#fbbf24;'>{tag}</span>"
             f"</div>"
-            for sym, px, c, p, tag in move_alerts
+            for sym, cname, px, c, p, tag in move_alerts
         )
         st.markdown(
             f"""
@@ -1335,21 +1443,21 @@ def _render_threshold_and_breaking_bar(
             if headline:
                 news_alerts.append((sym, headline))
 
-    items_html = "".join(
-        f"<div class='cq-breaking-item'>• <span class='cq-breaking-sym'>{sym}</span>"
-        f"突发新消息：{headline}</div>"
-        for sym, headline in news_alerts
-    )
-
-    st.markdown(
-        f"""
-        <div class="cq-breaking-box">
-            <div class="cq-breaking-title">⚠️ 今日突发事件监控跳出栏（共 {len(news_alerts)} 条提醒）</div>
-            {items_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if news_alerts:
+        items_html = "".join(
+            f"<div class='cq-breaking-item'>• <span class='cq-breaking-sym'>{sym}</span>"
+            f"突发新消息：{headline}</div>"
+            for sym, headline in news_alerts
+        )
+        st.markdown(
+            f"""
+            <div class="cq-breaking-box">
+                <div class="cq-breaking-title">⚠️ 今日突发事件监控跳出栏（共 {len(news_alerts)} 条提醒）</div>
+                {items_html}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
     return crash_th, rsi_th
 
 
@@ -1364,11 +1472,13 @@ def _render_selected_stock_panel(
     sym = selected_sym.upper().strip()
     row = row_map.get(sym) or _fallback_row(sym)
     opt = opt_map.get(sym) or {}
+    names = st.session_state.get("ticker_names") or {}
     birthdays = st.session_state.get("ticker_birthdays") or {}
     notes = st.session_state.get("ticker_notes") or {}
+    display_name = str(names.get(sym) or row.get("name") or sym)
     zw_txt = zodiac_map.get(sym, "—")
 
-    st.markdown(f"### 📌 个股档案、生肖五行与新闻监控 — `{sym}`（{row.get('name', sym)}）")
+    st.markdown(f"### 📌 个股档案、生肖五行与新闻监控 — `{sym}`（{display_name}）")
     col_about, col_opt, col_news = st.columns([1.05, 1.0, 1.05], gap="medium")
 
     with col_about:
@@ -1380,6 +1490,7 @@ def _render_selected_stock_panel(
                 <div class="cq-info-label">关于个股 / 生肖五行 / 备注</div>
                 <div style="margin-bottom:8px; color:#e2e8f0;">{row.get('about', '')}</div>
                 <div style="color:#94a3b8;">
+                    <b>公司名称：</b><span style="color:#f8fafc; font-weight:700;">{display_name}</span><br/>
                     <b>生肖五行：</b><span style="color:#fbbf24; font-weight:700;">{zw_txt}</span> &nbsp;·&nbsp;
                     <b>行情源：</b>{row.get('src', 'FB')}<br/>
                     <b>出生/成立日：</b>{bday_val} &nbsp;·&nbsp;
@@ -1393,8 +1504,9 @@ def _render_selected_stock_panel(
             unsafe_allow_html=True,
         )
 
-        with st.expander(f"✏️ 编辑 {sym} 出生日 / 备注 或移除标的"):
+        with st.expander(f"✏️ 编辑 {sym} 名称 / 出生日 / 备注 或移除标的"):
             with st.form(key=f"edit_meta_form_{sym}"):
+                new_name = st.text_input("公司/标的名称", value=display_name)
                 new_bday = st.text_input(
                     "出生/成立日 (YYYY-MM-DD)",
                     value="" if bday_val == "未设置" else bday_val,
@@ -1407,8 +1519,8 @@ def _render_selected_stock_panel(
                 saved = c_save.form_submit_button("💾 保存档案", use_container_width=True)
                 deleted = c_del.form_submit_button("🗑️ 从列表移除", use_container_width=True)
                 if saved:
-                    persist_ticker_and_meta(sym, birthday=new_bday, note=new_note)
-                    st.success(f"已保存 {sym} 信息")
+                    persist_ticker_and_meta(sym, company_name=new_name, birthday=new_bday, note=new_note)
+                    st.success(f"已永久保存 {sym} 信息")
                     st.rerun()
                 if deleted:
                     remove_persisted_ticker(sym)
@@ -1469,46 +1581,84 @@ def _render_selected_stock_panel(
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_market_watch_page() -> None:
     st.markdown(
-        '<div class="cq-section-title">Market Watch <span class="cq-section-sub">· 每10分钟自动更新 · NASDAQ + Yahoo 双轨 · 每日存快照</span></div>',
+        '<div class="cq-section-title">Market Watch <span class="cq-section-sub">· 每10分钟自动更新 · NASDAQ + Yahoo 双轨 · 永久记忆</span></div>',
         unsafe_allow_html=True,
     )
 
-    c_inp1, c_inp2, c_btn_add, c_btn_ref = st.columns([2.5, 2.0, 1.3, 1.4], gap="small")
+    c_inp1, c_inp_name, c_inp2, c_btn_add, c_btn_ref, c_btn_clr = st.columns(
+        [1.8, 1.8, 1.6, 1.15, 1.15, 1.0], gap="small"
+    )
     with c_inp1:
         new_ticker = st.text_input(
-            "新股票代码",
-            placeholder="新股票代码 (如 PLTR, BP.L)",
+            "股票代码",
+            placeholder="代码 (如 PLTR, BP.L)",
             label_visibility="collapsed",
             key="mw_new_ticker_input",
+        )
+    with c_inp_name:
+        new_name = st.text_input(
+            "公司名称可选",
+            placeholder="公司名称(可选,自动记)",
+            label_visibility="collapsed",
+            key="mw_new_name_input",
         )
     with c_inp2:
         new_bday = st.text_input(
             "出生日可选",
-            placeholder="出生日可选 YYYY-MM-DD",
+            placeholder="生日 YYYY-MM-DD",
             label_visibility="collapsed",
             key="mw_new_bday_input",
         )
     with c_btn_add:
         if st.button("ADD TICKER", key="mw_add_ticker_btn", use_container_width=True):
-            added = persist_ticker_and_meta(new_ticker, birthday=new_bday)
+            added = persist_ticker_and_meta(new_ticker, company_name=new_name, birthday=new_bday)
             if added:
                 st.session_state.selected_ticker = added
+                st.session_state.p2_active_ticker = added
                 st.rerun()
     with c_btn_ref:
-        if st.button("MANUAL REFRESH", key="mw_manual_refresh_btn", use_container_width=True):
+        if st.button("REFRESH", key="mw_manual_refresh_btn", use_container_width=True):
             st.cache_data.clear()
             st.session_state.refresh_nonce = int(st.session_state.get("refresh_nonce", 0)) + 1
+            st.rerun()
+    with c_btn_clr:
+        if st.button("CLEAR ALL", key="mw_clear_all_btn", use_container_width=True):
+            clear_all_persisted_tickers()
             st.rerun()
 
     use_live = bool(st.session_state.get("live_api_enabled", True))
     nonce = int(st.session_state.get("refresh_nonce", 0))
-    tickers: list[str] = list(st.session_state.get("tickers") or DEFAULT_TICKERS)
+    tickers: list[str] = list(st.session_state.get("tickers") or [])
+    names_map: dict[str, str] = dict(st.session_state.get("ticker_names") or {})
     birthdays: dict[str, str] = dict(st.session_state.get("ticker_birthdays") or {})
+
+    snap_dates = list_snapshot_dates()
+    if not tickers:
+        st.info("当前监控列表已清空。在上方输入「股票代码 + 公司名称(可选) + 生日 YYYY-MM-DD」后点击 ADD TICKER，系统将永久记住并自动计算五行生肖。")
+        if snap_dates:
+            latest_items = load_latest_snapshot_items()
+            st.caption(f"仓库内检测到历史快照：{snap_dates[0]}（共 {len(latest_items)} 支历史记录，可随时重新添加代码回读）。")
+        return
 
     rows: list[dict[str, Any]] = [
         fetch_dual_rail_quote(sym, use_live=use_live, nonce=nonce) for sym in tickers
     ]
+    for r in rows:
+        sym = r["symbol"]
+        if names_map.get(sym):
+            r["name"] = names_map[sym]
+        elif r.get("name") and r["name"] != sym:
+            names_map[sym] = str(r["name"])
+        st.session_state[f"dual_rail_quote_{sym}"] = dict(r)
+    st.session_state.ticker_names = names_map
+    _save_all_store()
+
     row_map = {r["symbol"]: r for r in rows}
+    st.session_state["mw_rows_by_symbol"] = {
+        str(r.get("symbol") or "").upper().strip(): dict(r)
+        for r in rows
+        if isinstance(r, dict) and r.get("symbol")
+    }
 
     opt_map: dict[str, dict[str, Any]] = {
         r["symbol"]: fetch_yahoo_options_summary(
@@ -1524,11 +1674,6 @@ def render_market_watch_page() -> None:
 
     saved_now, snap_path = save_daily_gex_oi_snapshot(rows, opt_map, zodiac_map, force=False)
     cur_snap_path = snap_path if saved_now else (st.session_state.get("last_snapshot_path") or snap_path)
-    st.session_state["mw_rows_by_symbol"] = {
-    str(r.get("symbol") or "").upper().strip(): dict(r)
-    for r in (rows or [])
-    if isinstance(r, dict) and r.get("symbol")
-}
     st.session_state["last_snapshot_path"] = cur_snap_path
     st.markdown(
         f'<div class="cq-snap-bar">💾 gex-oi-snapshots 同步状态：{"已写入最新快照" if saved_now else "当日快照已就绪"} · <code>{cur_snap_path}</code></div>',
@@ -1545,6 +1690,7 @@ def render_market_watch_page() -> None:
     body_html: list[str] = []
     for r in rows:
         sym = r["symbol"]
+        cname = str(names_map.get(sym) or r.get("name") or sym)
         earn = r.get("earnings_date") or "—"
         src = r.get("src") or "FB"
         today_px = float(r.get("today") or 0.0)
@@ -1579,6 +1725,7 @@ def render_market_watch_page() -> None:
         body_html.append(
             f"<tr>"
             f"<td>{sym}</td>"
+            f"<td>{cname}</td>"
             f"<td>{earn}</td>"
             f"<td>{src}</td>"
             f"<td>{today_px:.2f}</td>"
@@ -1598,7 +1745,7 @@ def render_market_watch_page() -> None:
 
     table_html = (
         "<div class='mw-table-wrap'><table class='cq-mw-table'><thead><tr>"
-        "<th>CODE</th><th>财报日</th><th>SRC</th><th>TODAY</th><th>PREV</th>"
+        "<th>CODE</th><th>公司名称</th><th>财报日</th><th>SRC</th><th>TODAY</th><th>PREV</th>"
         "<th>CHG</th><th>% CHG</th><th>MA20</th><th>MA50</th><th>MA200</th>"
         "<th>PE</th><th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>生肖五行</th>"
         "</tr></thead><tbody>"
@@ -1619,28 +1766,63 @@ def render_market_watch_page() -> None:
             label = f"● {sym}" if is_sel else sym
             if b_cols[idx].button(label, key=f"mw_pick_{sym}", use_container_width=True):
                 st.session_state.selected_ticker = sym
+                st.session_state.p2_active_ticker = sym
                 st.rerun()
 
-    selected_sym = str(st.session_state.get("selected_ticker") or (tickers[0] if tickers else "NVDA"))
+    selected_sym = str(st.session_state.get("selected_ticker") or tickers[0])
     _render_selected_stock_panel(selected_sym, row_map, opt_map, zodiac_map, use_live=use_live, nonce=nonce)
 
 
-# ==================== 预留接口：第 2 & 第 3 页面 ====================
+# ==================== 第 2 & 第 3 页面（真实模块接入 + 历史快照互通） ====================
 
 def render_stock_analysis_page(
     symbol: str,
     factor_radar_hook: Callable[[str], dict[str, Any]] | None = None,
 ) -> None:
-    if symbol:
-        st.session_state["p2_active_ticker"] = str(symbol).upper().strip()
-        st.session_state["selected_ticker"] = str(symbol).upper().strip()
-    active_quote = st.session_state.get(f"dual_rail_quote_{str(symbol).upper().strip()}")
-    render_14_factor_radar_page(symbol=symbol, quote_data=active_quote)
+    sym = str(symbol or "").upper().strip()
+    if sym:
+        st.session_state["p2_active_ticker"] = sym
+        st.session_state["selected_ticker"] = sym
+
+    active_quote = (
+        st.session_state.get(f"dual_rail_quote_{sym}")
+        or (st.session_state.get("mw_rows_by_symbol") or {}).get(sym)
+    )
+    if active_quote is None and sym:
+        dates = list_snapshot_dates()
+        if dates:
+            snap_item = load_snapshot_item(sym, dates[0])
+            if snap_item:
+                active_quote = _row_from_snapshot_item(sym, snap_item)
+                st.session_state[f"dual_rail_quote_{sym}"] = dict(active_quote)
+
+    if HAS_P2_MODULE and callable(render_14_factor_radar_page):
+        render_14_factor_radar_page(symbol=sym, quote_data=active_quote)
+    else:
+        st.markdown(f'<div class="cq-section-title">Stock Analysis — {sym or "未选择"}</div>', unsafe_allow_html=True)
+        st.info("未检测到外部模块 `page_14_factor_radar.py`，已展示共享行情与快照数据。")
+        if active_quote:
+            st.json(active_quote)
+    if factor_radar_hook is not None and sym:
+        st.json(factor_radar_hook(sym))
 
 
-# def render_options_intelligence_page(symbol: str) -> None:
-#     st.markdown(f'<div class="cq-section-title">Options Intelligence — {symbol}</div>', unsafe_allow_html=True)
-#     st.info("预留页面接口已就绪（Put/Call Wall、Max Pain、OI / GEX 链分析），后续阶段接入。 ")
+def _render_options_page_bridge(symbol: str) -> None:
+    sym = str(symbol or "").upper().strip()
+    if sym:
+        st.session_state["selected_ticker"] = sym
+        st.session_state["p2_active_ticker"] = sym
+
+    if HAS_P3_MODULE and callable(render_options_intelligence_page):
+        render_options_intelligence_page(sym)
+    else:
+        st.markdown(f'<div class="cq-section-title">Options Intelligence — {sym or "未选择"}</div>', unsafe_allow_html=True)
+        st.info("未检测到外部模块 `page_options_intelligence.py`，已展示仓库最新快照。")
+        dates = list_snapshot_dates()
+        if sym and dates:
+            snap = load_snapshot_item(sym, dates[0])
+            if snap:
+                st.json(snap)
 
 
 # ==================== 顶部导航栏与主入口 ====================
@@ -1700,14 +1882,14 @@ def main() -> None:
     _render_top_nav()
 
     page = str(st.session_state.get("active_page") or "1. Market Watch")
-    selected_sym = str(st.session_state.get("selected_ticker") or "NVDA")
+    selected_sym = str(st.session_state.get("selected_ticker") or "")
 
     if page == "1. Market Watch":
         render_market_watch_page()
     elif page == "2. Stock Analysis":
         render_stock_analysis_page(selected_sym, factor_radar_hook=None)
     elif page == "3. Options Intelligence":
-        render_options_intelligence_page(selected_sym)
+        _render_options_page_bridge(selected_sym)
 
 
 if __name__ == "__main__":
