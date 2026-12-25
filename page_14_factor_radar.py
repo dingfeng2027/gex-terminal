@@ -560,7 +560,7 @@ def _extract_mw_birthday(mw_row: dict[str, Any], fallback: datetime.date) -> dat
             except Exception:
                 pass
     return fallback
-   def _extract_mw_company_birth_year(mw_row: dict[str, Any]) -> tuple[int | None, str]:
+def _extract_mw_company_birth_year(mw_row: dict[str, Any]) -> tuple[int | None, str]:
     if not isinstance(mw_row, dict) or not mw_row:
         return None, ""
     keys = (
