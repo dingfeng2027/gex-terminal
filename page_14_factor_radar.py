@@ -718,23 +718,23 @@ def render_p9_company_dual_track(
     default_bdt = datetime.date(1974, 11, 28)
     c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.2, 1.4])
     el_opts = ["火", "水", "金", "木", "土"]
-with c1:
+    with c1:
     stock_el = st.selectbox("公司產業五行", el_opts, index=el_opts.index(default_el) if default_el in el_opts else 0, key=f"p2_p9_el_{tk}")
-with c2:
+    with c2:
     b_dt = st.date_input(
         "出生日期 (綠線)",
         value=datetime.date(1974, 11, 28),
         min_value=datetime.date(1940, 1, 1),
         key="p2_p9_bdt_user",
     )
-with c3:
+    with c3:
     user_zod = st.selectbox(
         "生肖屬相",
         _P9_ZODIAC_NAMES,
         index=_P9_ZODIAC_NAMES.index("虎") if "虎" in _P9_ZODIAC_NAMES else (b_dt.year - 4) % 12,
         key="p2_p9_zod_user",
     )
-with c4:
+    with c4:
     user_fav_el = st.selectbox(
         "本命喜用五行",
         ["水", "木", "火", "土", "金"],
