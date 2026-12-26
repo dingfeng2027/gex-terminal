@@ -968,6 +968,22 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         f"📋 统计21个因素的结果 — {symbol}（全量统一汇总图表与明细）</div>",
         unsafe_allow_html=True,
     )
+    _reg_map = _load_registry_map_for_factors()
+    _cache_entry = (
+        st.session_state.get("p3_factors_21_cache", {})
+        .get(symbol.upper(), {})
+    )
+    _payloads_1_5 = (
+        _cache_entry.get("factors_01_05_slots")
+        if isinstance(_cache_entry.get("factors_01_05_slots"), dict)
+        else {}
+    )
+    render_factors_1_to_5_pages(
+        ticker=symbol,
+        registry_map=_reg_map,
+        payloads_by_factor=_payloads_1_5,
+        mode="tabs",
+    )
     scores = [float(r["score"]) for r in records]
     mean_21 = float(np.mean(scores)) if scores else 50.0
     green_cnt = sum(1 for s in scores if s >= 62.0)
