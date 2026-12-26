@@ -16,7 +16,15 @@ try:
 except Exception:
     yf = None
     HAS_YF = False
+import json
+import urllib.request
+from datetime import date, timedelta
+from pathlib import Path
 
+try:
+    from oi_snapshot_store import build_past3_records_from_store
+except Exception:
+    build_past3_records_from_store = None
 try:
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
@@ -2478,7 +2486,16 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     short_cols: list[dict[str, Any]] = []
     for back_i in range(3, 0, -1):
         d_b = today_dt - timedelta(days=back_i)
-        matched_rec = next((r for r in repo_past3 if r["dt"] == d_b), None)
+        matched_rec = next(
+            (
+                r for r in repo_past3
+                if (
+                    r.get("dt") == d_b
+                    or str(r.get("dt") or r.get("date") or "")[:10] == d_b.strftime("%Y-%m-%d")
+                )
+            ),
+            None,
+        )
         snap_rec = _read_snapshot_item(chosen_sym, d_b.strftime("%Y-%m-%d"))
         if matched_rec is None and snap_rec:
             c_list = snap_rec.get("top3_calls") or snap_rec.get("top3_c") or []
