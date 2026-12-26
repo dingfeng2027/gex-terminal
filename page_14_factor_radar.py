@@ -989,6 +989,7 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     green_cnt = sum(1 for s in scores if s >= 62.0)
     red_cnt = sum(1 for s in scores if s < 46.0)
     entry = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(symbol.upper(), {})
+    entry["factors_01_05_slots"] = _payloads_1_5
     entry.update({
         "score_21": mean_21,
         "bias_21": float(np.clip((mean_21 - 54.0) / 18.0, -1.0, 1.0)),
