@@ -715,18 +715,32 @@ def render_p9_company_dual_track(
 
     mw_zod, mw_el = _extract_mw_zodiac_and_element(mw_info)
     default_el = mw_el or _P9_STOCK_DB.get(tk, "火")
-    default_bdt = _extract_mw_birthday(mw_info, datetime.date(1974, 11, 28))
+    default_bdt = datetime.date(1974, 11, 28)
     c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.2, 1.4])
     el_opts = ["火", "水", "金", "木", "土"]
     with c1:
         stock_el = st.selectbox("公司產業五行", el_opts, index=el_opts.index(default_el) if default_el in el_opts else 0, key=f"p2_p9_el_{tk}")
     with c2:
-        b_dt = st.date_input("出生日期 (綠線)", value=default_bdt, min_value=datetime.date(1940, 1, 1), key=f"p2_p9_bdt_{tk}")
-    with c3:
-        user_zod = st.selectbox("生肖屬相", _P9_ZODIAC_NAMES, index=(b_dt.year - 4) % 12, key=f"p2_p9_zod_{tk}")
-    with c4:
-        user_fav_el = st.selectbox("本命喜用五行", ["水", "木", "火", "土", "金"], index=1, key=f"p2_p9_fav_{tk}")
-
+    b_dt = st.date_input(
+        "出生日期 (綠線)",
+        value=datetime.date(1974, 11, 28),
+        min_value=datetime.date(1940, 1, 1),
+        key="p2_p9_bdt_user",
+    )
+with c3:
+    user_zod = st.selectbox(
+        "生肖屬相",
+        _P9_ZODIAC_NAMES,
+        index=_P9_ZODIAC_NAMES.index("虎") if "虎" in _P9_ZODIAC_NAMES else (b_dt.year - 4) % 12,
+        key="p2_p9_zod_user",
+    )
+with c4:
+    user_fav_el = st.selectbox(
+        "本命喜用五行",
+        ["水", "木", "火", "土", "金"],
+        index=1,
+        key="p2_p9_fav_user",
+    )
     mw_ipo_y, mw_ipo_str = _extract_mw_company_birth_year(mw_info)
     manual_ipo_y = mw_ipo_y
     today = datetime.date.today()
