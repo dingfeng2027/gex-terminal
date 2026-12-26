@@ -718,7 +718,7 @@ def render_p9_company_dual_track(
     default_bdt = datetime.date(1974, 11, 28)
     c1, c2, c3, c4 = st.columns([1.2, 1.2, 1.2, 1.4])
     el_opts = ["火", "水", "金", "木", "土"]
-    with c1:
+with c1:
     stock_el = st.selectbox("公司產業五行", el_opts, index=el_opts.index(default_el) if default_el in el_opts else 0, key=f"p2_p9_el_{tk}")
 with c2:
     b_dt = st.date_input(
