@@ -661,9 +661,9 @@ def _extract_mw_company_birth_year(mw_row: dict[str, Any]) -> tuple[int | None, 
     if not isinstance(mw_row, dict) or not mw_row:
         return None, ""
     keys = (
-        "company_birthday", "company_dob", "ipo_date", "listing_date",
-        "founded_date", "birth_date", "birthday", "dob", "生日", "公司生日",
-    )
+            "company_birthday", "company_dob", "birth_date", "birthday", "dob",
+            "生日", "公司生日", "founded_date", "ipo_date", "listing_date",
+        )
     for k in keys:
         raw = mw_row.get(k)
         if raw is None:
