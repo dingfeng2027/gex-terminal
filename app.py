@@ -1798,7 +1798,6 @@ def render_market_watch_page() -> None:
         sym = r["symbol"]
         cname = str(names_map.get(sym) or r.get("name") or sym)
         earn = r.get("earnings_date") or "—"
-        src = r.get("src") or "FB"
         today_px = float(r.get("today") or 0.0)
         prev_px = float(r.get("prev") or 0.0)
         chg = today_px - prev_px
@@ -1807,8 +1806,6 @@ def render_market_watch_page() -> None:
         ma20 = float(r.get("ma20") or 0.0)
         ma50 = float(r.get("ma50") or 0.0)
         ma200 = float(r.get("ma200") or 0.0)
-        pe_val = r.get("pe")
-        pe_txt = f"{float(pe_val):.1f}" if pe_val is not None else "—"
         hi52 = float(r.get("hi52") or 0.0)
         lo52 = float(r.get("lo52") or 0.0)
         rsi14 = float(r.get("rsi") or 50.0)
