@@ -960,6 +960,200 @@ def _score_to_light_label(score: float) -> str:
         return "黄灯·谨慎观望/分批"
     return "红灯·暂不适合进场"
 
+_STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
+_BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+_ZODIACS = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
+
+FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
+    1: {
+        "code": "01/21",
+        "title": "基本面与市场份额",
+        "subtitle": "公司业务底色、产业链位置与盈利质量（无期权墙）",
+        "cols": 3,
+        "slots": [
+            ("主营业务", "main_business"),
+            ("市场定位", "market_positioning"),
+            ("上下游公司", "supply_chain"),
+            ("公司注册日", "registration_date"),
+            ("毛利率 / 净利率", "margins"),
+            ("营收增速", "revenue_growth"),
+            ("市场占比率", "market_share"),
+        ],
+    },
+    2: {
+        "code": "02/21",
+        "title": "宏观周期与 20 年注册周期",
+        "subtitle": "全部以公司注册日为基准推算周期、干支与坡向（无期权墙）",
+        "cols": 3,
+        "slots": [
+            ("利率 / 通胀背景影响", "macro_impact"),
+            ("时代景气度", "era_outlook"),
+            ("注册日年柱 / 流年", "reg_pillar"),
+            ("个人周期匹配度", "personal_match"),
+            ("当期节气提示", "solar_term_tip"),
+            ("20 年周期状态（注册日起算）", "cycle_20y"),
+            ("走上坡 / 走下坡", "trend_slope"),
+        ],
+    },
+    3: {
+        "code": "03/21",
+        "title": "财报记录、估值分位与仓位纪律",
+        "subtitle": "历史财报表现、事件节点、估值水位与执行规则（无期权墙）",
+        "cols": 2,
+        "slots": [
+            ("过去一年财报记录", "earnings_1y"),
+            ("下个财报 / 除息日", "next_events"),
+            ("PE / PS 历史分位", "valuation_percentile"),
+            ("仓位与分批规则", "position_rules"),
+        ],
+    },
+    4: {
+        "code": "04/21",
+        "title": "量价结构、资金流与拥挤度",
+        "subtitle": "趋势框架、相对强弱、回撤控制与市场参与度（无期权墙）",
+        "cols": 3,
+        "slots": [
+            ("均线 / 高低点", "ma_and_extremes"),
+            ("相对强弱", "relative_strength"),
+            ("最大回撤", "max_drawdown"),
+            ("成交额 / 资金净流", "turnover_and_flows"),
+            ("行业强弱", "sector_strength"),
+            ("拥挤度", "crowding"),
+        ],
+    },
+    5: {
+        "code": "05/21",
+        "title": "衍生品结构（期权墙 / IV 曲面 / 到期日）",
+        "subtitle": "仅在第 5 因子展示期权墙、行权价分布、IV 曲面与到期日结构",
+        "cols": 2,
+        "slots": [
+            ("期权墙（Call / Put Wall）", "option_walls"),
+            ("行权价分布", "strike_distribution"),
+            ("IV 曲面", "iv_surface"),
+            ("到期日结构", "expiry_structure"),
+        ],
+    },
+}
+
+
+def _parse_registration_date(val: Any) -> datetime.date | None:
+    if isinstance(val, datetime.datetime):
+        return val.date()
+    if isinstance(val, datetime.date):
+        return val
+    if not val:
+        return None
+    try:
+        return datetime.datetime.strptime(str(val).strip()[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _calc_registration_pillar(reg_date: datetime.date | None) -> str:
+    if not reg_date:
+        return "待录入公司注册日"
+    idx = (reg_date.year - 4) % 60
+    return f"{_STEMS[idx % 10]}{_BRANCHES[idx % 12]}・{_ZODIACS[idx % 12]}"
+
+
+def _calc_20y_from_registration(reg_date: datetime.date | None, today_ref: datetime.date | None = None) -> str:
+    if not reg_date:
+        return "待录入公司注册日"
+    ref = today_ref or datetime.date.today()
+    years = ref.year - reg_date.year - ((ref.month, ref.day) < (reg_date.month, reg_date.day))
+    years = max(0, years)
+    if years < 20:
+        return f"注册 {reg_date.isoformat()} · 第 {years + 1}/20 年（剩余 {20 - years} 年）"
+    return f"注册 {reg_date.isoformat()} · 已满 {years} 年（超出首轮 20 年）"
+
+
+def _format_slot_value(value: Any) -> str:
+    if value is None or value == "":
+        return "待接入数据源"
+    if isinstance(value, (list, tuple)):
+        items = [str(x).strip() for x in value if x not in (None, "")]
+        return "；".join(items) if items else "待接入数据源"
+    if isinstance(value, dict):
+        items = [f"{k}: {v}" for k, v in value.items() if v not in (None, "")]
+        return " | ".join(items) if items else "待接入数据源"
+    return str(value)
+
+
+def _render_single_factor_page(
+    factor_idx: int,
+    ticker: str,
+    registry_entry: dict[str, Any] | None = None,
+    factor_payload: dict[str, Any] | None = None,
+    status_badge: str = "骨架待填数",
+) -> None:
+    schema = FACTOR_1_TO_5_SCHEMAS[factor_idx]
+    reg = registry_entry or {}
+    payload = dict(factor_payload or {})
+    reg_date = _parse_registration_date(reg.get("registration_date") or payload.get("registration_date"))
+
+    if factor_idx == 1 and not payload.get("registration_date"):
+        payload["registration_date"] = reg_date.isoformat() if reg_date else "待录入公司注册日"
+    if factor_idx == 2:
+        if not payload.get("reg_pillar"):
+            payload["reg_pillar"] = _calc_registration_pillar(reg_date)
+        if not payload.get("cycle_20y"):
+            payload["cycle_20y"] = _calc_20y_from_registration(reg_date)
+
+    slots: list[tuple[str, str]] = schema["slots"]
+    filled = sum(1 for _, key in slots if payload.get(key) not in (None, "", [], {}))
+
+    with st.container(border=True):
+        h_left, h_right = st.columns([3, 1])
+        with h_left:
+            st.markdown(f"### [{schema['code']}] {schema['title']} — `{ticker}`")
+            st.caption(schema["subtitle"])
+        with h_right:
+            st.caption(f"状态：{status_badge}")
+            st.caption(f"槽位：{filled}/{len(slots)}")
+
+        col_count = schema["cols"]
+        for row_start in range(0, len(slots), col_count):
+            row_slots = slots[row_start : row_start + col_count]
+            cols = st.columns(col_count, border=True)
+            for col, (label, key) in zip(cols, row_slots):
+                with col:
+                    st.markdown(f"**{label}**")
+                    st.write(_format_slot_value(payload.get(key)))
+
+        with st.expander("预留数据源绑定槽位（后续接接口用）", expanded=False):
+            st.json(
+                {
+                    "ticker": ticker,
+                    "factor_idx": factor_idx,
+                    "registration_date_source": "company_registry.json -> registration_date",
+                    "slot_keys": [key for _, key in slots],
+                }
+            )
+
+
+def render_factors_1_to_5_pages(
+    ticker: str,
+    registry_map: dict[str, dict[str, Any]] | None = None,
+    payloads_by_factor: dict[int, dict[str, Any]] | None = None,
+    mode: str = "tabs",
+) -> None:
+    sym = ticker.upper()
+    reg_entry = (registry_map or {}).get(sym, {})
+    payloads = payloads_by_factor or {}
+
+    if mode == "stack":
+        for idx in range(1, 6):
+            _render_single_factor_page(idx, sym, reg_entry, payloads.get(idx))
+        return
+
+    tab_labels = [
+        f"{FACTOR_1_TO_5_SCHEMAS[i]['code']} {FACTOR_1_TO_5_SCHEMAS[i]['title']}"
+        for i in range(1, 6)
+    ]
+    tabs = st.tabs(tab_labels)
+    for idx, tab in enumerate(tabs, start=1):
+        with tab:
+            _render_single_factor_page(idx, sym, reg_entry, payloads.get(idx))
 def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
     if not os.path.exists(_REGISTRY_FILE):
         return {}
