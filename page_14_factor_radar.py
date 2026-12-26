@@ -18,7 +18,40 @@ import yfinance as yf
 import core_engine as _ce
 
 HAS_YF = yf is not None
+_REGISTRY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "company_registry.json")
 
+
+def _load_registry_date(symbol: str, custom_bday: str = "") -> str:
+    bday = str(custom_bday or "").strip()
+    if bday:
+        return bday
+    sym = str(symbol or "").upper().strip()
+    if not sym:
+        return ""
+    aliases = [sym]
+    if sym.endswith(".L"):
+        aliases.append(sym[:-2])
+    elif sym.endswith("."):
+        aliases.extend([sym[:-1], sym + "L"])
+    else:
+        aliases.append(sym + ".L")
+    try:
+        if os.path.exists(_REGISTRY_FILE):
+            with open(_REGISTRY_FILE, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                norm = {str(k).upper().strip(): v for k, v in raw.items()}
+                for k in aliases:
+                    item = norm.get(k)
+                    if isinstance(item, dict):
+                        val = str(item.get("birthday") or item.get("ipo_date") or "").strip()
+                        if val:
+                            return val
+                    elif isinstance(item, str) and item.strip():
+                        return item.strip()
+    except Exception:
+        pass
+    return ""
 DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
 REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
 _parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
