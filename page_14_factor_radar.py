@@ -909,21 +909,21 @@ with c4:
         st.pyplot(fig, use_container_width=True)
         plt.close(fig)
 
-    _render_solar_term_dual_track(bounds[:6], f"【上軌：前 6 個月】({bounds[0]['ym']} ~ {bounds[5]['ym']})")
-    st.markdown("---")
-    _render_solar_term_dual_track(bounds[6:], f"【下軌：後 6 個月】({bounds[6]['ym']} ~ {bounds[11]['ym']})")
+        _render_solar_term_dual_track(bounds[:6], f"【上軌：前 6 個月】({bounds[0]['ym']} ~ {bounds[5]['ym']})")
+        st.markdown("---")
+        _render_solar_term_dual_track(bounds[6:], f"【下軌：後 6 個月】({bounds[6]['ym']} ~ {bounds[11]['ym']})")
 
-    return {
-    "stock_el": stock_el,
-    "ipo_zod": ipo_zod,
-    "cp": cp,
-    "ann_vol": ann_vol,
-    "prices": prices,
-    "flags": flags,
-    "walls": {"cw1": round(cp * 1.08, 2), "pw1": round(cp * 0.92, 2)},
-    "earn_dates": earn_dates,
-    "wuxing_monthly": wuxing_monthly,
-           }
+        return {
+        "stock_el": stock_el,
+        "ipo_zod": ipo_zod,
+        "cp": cp,
+        "ann_vol": ann_vol,
+        "prices": prices,
+        "flags": flags,
+        "walls": {"cw1": round(cp * 1.08, 2), "pw1": round(cp * 0.92, 2)},
+        "earn_dates": earn_dates,
+        "wuxing_monthly": wuxing_monthly,
+               }
 
 
 def _render_ticker_switch_dropdown(sym: str, options: list[str]) -> str:
