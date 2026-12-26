@@ -1690,19 +1690,6 @@ def _p3_render_embedded_matrix_line_chart(
             )
 
     today_col = next((c for c in columns_spec if c.get("is_today")), None)
-    if today_col is not None and today_col.get("today_high") is not None and today_col.get("today_low") is not None:
-        t_hi = float(today_col["today_high"])
-        t_lo = float(today_col["today_low"])
-        fig.add_annotation(
-            x=today_col["date_label"],
-            y=t_hi,
-            text=f"高{t_hi:.1f} 收{spot:.1f} 低{t_lo:.1f}",
-            yshift=22,
-            showarrow=False,
-            bgcolor="#fef9c3",
-            bordercolor="#ca8a04",
-            font=dict(color="#0f172a", size=15),
-        )
 
     fig.add_trace(
         go.Scatter(
