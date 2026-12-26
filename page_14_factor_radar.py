@@ -960,7 +960,17 @@ def _score_to_light_label(score: float) -> str:
         return "黄灯·谨慎观望/分批"
     return "红灯·暂不适合进场"
 
-
+def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
+    if not os.path.exists(_REGISTRY_FILE):
+        return {}
+    try:
+        with open(_REGISTRY_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return {}
+        return {str(k).upper(): v for k, v in raw.items() if isinstance(v, dict)}
+    except Exception:
+        return {}
 def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     st.markdown(
         f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
