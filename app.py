@@ -1830,7 +1830,6 @@ def render_market_watch_page() -> None:
             f"<td>{sym}</td>"
             f"<td>{cname}</td>"
             f"<td>{earn}</td>"
-            f"<td>{src}</td>"
             f"<td>{today_px:.2f}</td>"
             f"<td>{prev_px:.2f}</td>"
             f"<td class='{chg_cls}'>{chg:+.2f}</td>"
@@ -1838,7 +1837,6 @@ def render_market_watch_page() -> None:
             f"<td>{ma20:.2f}</td>"
             f"<td>{ma50:.2f}</td>"
             f"<td>{ma200:.2f}</td>"
-            f"<td>{pe_txt}</td>"
             f"<td>{hi52:.2f}</td>"
             f"<td>{lo52:.2f}</td>"
             f"<td class='{rsi_cls}'>{rsi14:.1f}</td>"
@@ -1848,9 +1846,9 @@ def render_market_watch_page() -> None:
 
     table_html = (
         "<div class='mw-table-wrap'><table class='cq-mw-table'><thead><tr>"
-        "<th>CODE</th><th>公司名称</th><th>财报日</th><th>SRC</th><th>TODAY</th><th>PREV</th>"
+        "<th>CODE</th><th>公司名称</th><th>财报日</th><th>TODAY</th><th>PREV</th>"
         "<th>CHG</th><th>% CHG</th><th>MA20</th><th>MA50</th><th>MA200</th>"
-        "<th>PE</th><th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>生肖五行</th>"
+        "<th>52W HI</th><th>52W LO</th><th>RSI (14)</th><th>生肖五行</th>"
         "</tr></thead><tbody>"
         + "".join(body_html)
         + "</tbody></table></div>"
