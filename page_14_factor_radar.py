@@ -424,8 +424,22 @@ def _fetch_company_weekly_data(
         if d1_ret <= -5.0 or d5_ret <= -10.0:
             crash_info = {"d1": round(float(d1_ret), 2), "d5": round(float(d5_ret), 2), "last_dt": hist.index[-1].date()}
 
+    reg_dt = _load_registry_date(symbol)
+    reg_year = None
+    if reg_dt:
+        for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):
+            try:
+                reg_year = datetime.datetime.strptime(reg_dt[:10], fmt).year
+                break
+            except Exception:
+                continue
+        if reg_year is None and len(reg_dt) >= 4 and reg_dt[:4].isdigit():
+            reg_year = int(reg_dt[:4])
+
     if manual_ipo_y:
         ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
+    elif reg_year is not None:
+        ipo_y, ipo_dt_str = reg_year, reg_dt
     else:
         ipo_y, ipo_dt_str = int(hist.index[0].year), f"{hist.index[0].year}年"
         if t_obj is not None:
