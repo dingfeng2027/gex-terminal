@@ -408,15 +408,83 @@ def _p3_calc_ganzhi(symbol: str, custom_bday: str = "") -> dict[str, str]:
 
 # ==================== 仓库快照读取（过去3个交易日，无则留空） ====================
 
+_OI_REPO_RAW_URL = (
+    "https://raw.githubusercontent.com/dingfeng2027/gex-oi-snapshots/main/oi_daily_snapshots.json"
+)
+
+
+def _p3_load_oi_snapshot_store() -> dict[str, Any]:
+    cached = st.session_state.get("_p3_oi_snapshot_store_cache")
+    if isinstance(cached, dict) and cached:
+        return cached
+
+    local_paths = [
+        Path("data/matrix_exp_oi_history.json"),
+        Path("oi_daily_snapshots.json"),
+    ]
+    for p in local_paths:
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data:
+                    st.session_state["_p3_oi_snapshot_store_cache"] = data
+                    return data
+            except Exception:
+                continue
+
+    try:
+        req = urllib.request.Request(_OI_REPO_RAW_URL, headers={"User-Agent": "gex-terminal/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and data:
+                st.session_state["_p3_oi_snapshot_store_cache"] = data
+                return data
+    except Exception:
+        pass
+
+    return {}
+
+
+# ---------------- 仓库快照读取（过去3个交易日，无则留空） ----------------
 def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]]:
     sym = str(symbol or "").upper().strip()
+    target_dates = [
+        today_dt - timedelta(days=3),
+        today_dt - timedelta(days=2),
+        today_dt - timedelta(days=1),
+    ]
+    records: list[dict[str, Any]] = []
+
+    # 1) 优先走 oi_snapshot_store 适配器（本地文件 -> Raw JSON）
+    if callable(build_past3_records_from_store):
+        store = _p3_load_oi_snapshot_store()
+        if store:
+            try:
+                adapted = build_past3_records_from_store(
+                    store=store,
+                    ticker=sym,
+                    target_dates=target_dates,
+                )
+                for rec in adapted or []:
+                    if not isinstance(rec, dict):
+                        continue
+                    dt_obj = _p3_parse_date(str(rec.get("dt") or rec.get("date") or ""))
+                    if dt_obj is None:
+                        continue
+                    item = dict(rec)
+                    item["dt"] = dt_obj
+                    records.append(item)
+                if records:
+                    return records
+            except Exception:
+                pass
+
+    # 2) 兜底保留原本地目录扫描逻辑
     candidate_dirs = [
         Path("data/gex-oi-snapshots"),
         Path("gex-oi-snapshots"),
         Path("snapshots"),
     ]
-    records: list[dict[str, Any]] = []
-
     for base_dir in candidate_dirs:
         if not base_dir.exists() or not base_dir.is_dir():
             continue
@@ -433,33 +501,15 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
                         if not isinstance(item, dict):
                             continue
                         dt_obj = _p3_parse_date(str(item.get("date") or item.get("trade_date") or ""))
-                        if dt_obj is None or dt_obj >= today_dt:
+                        if dt_obj is None:
                             continue
-                        high_px = item.get("high")
-                        low_px = item.get("low")
-                        close_px = item.get("close")
-                        if high_px is not None and low_px is not None and close_px is not None:
-                            records.append({
-                                "dt": dt_obj,
-                                "high": round(float(high_px), 2),
-                                "low": round(float(low_px), 2),
-                                "close": round(float(close_px), 2),
-                                "em_plus": round(float(item["em_plus"]), 2) if item.get("em_plus") is not None else None,
-                                "em_minus": round(float(item["em_minus"]), 2) if item.get("em_minus") is not None else None,
-                                "call_wall": float(item["call_wall"]) if item.get("call_wall") is not None else None,
-                                "put_wall": float(item["put_wall"]) if item.get("put_wall") is not None else None,
-                                "max_pain": float(item["max_pain"]) if item.get("max_pain") is not None else None,
-                                "top3_calls": item.get("top3_calls"),
-                                "top3_puts": item.get("top3_puts"),
-                            })
+                        row_copy = dict(item)
+                        row_copy["dt"] = dt_obj
+                        records.append(row_copy)
             except Exception:
                 continue
-        if records:
-            break
-
     if not records:
         return []
-
     dedup: dict[date, dict[str, Any]] = {}
     for r in sorted(records, key=lambda x: x["dt"]):
         dedup[r["dt"]] = r
