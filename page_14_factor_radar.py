@@ -457,7 +457,7 @@ def _fetch_company_weekly_data(
         if d1_ret <= -5.0 or d5_ret <= -10.0:
             crash_info = {"d1": round(float(d1_ret), 2), "d5": round(float(d5_ret), 2), "last_dt": hist.index[-1].date()}
 
-    reg_dt = _load_registry_date(symbol)
+    reg_dt = _load_registry_date(tk)
     reg_year = None
     if reg_dt:
         for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d"):
