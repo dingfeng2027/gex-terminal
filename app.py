@@ -327,7 +327,25 @@ def _sync_store_to_url(
     except Exception:
         pass
 
-
+def _load_registry_fallback_tickers() -> list[str]:
+    try:
+        if not os.path.exists(COMPANY_REGISTRY_FILE):
+            return []
+        with open(COMPANY_REGISTRY_FILE, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return []
+        skip = {"ANTHROPIC", "CBRS"}
+        out: list[str] = []
+        for sym, item in raw.items():
+            key = str(sym or "").upper().strip()
+            if not key or key in skip:
+                continue
+            if isinstance(item, dict) and (item.get("ipo_date") or item.get("birthday")):
+                out.append(key)
+        return out
+    except Exception:
+        return []
 def _load_initial_store() -> dict[str, Any]:
     disk = _read_store_disk()
     url_cleared = False
@@ -360,7 +378,8 @@ def _load_initial_store() -> dict[str, Any]:
         s = str(sym or "").strip().upper()
         if s and s not in merged_tickers:
             merged_tickers.append(s)
-
+    if not merged_tickers and not disk.get("cleared") and not url_cleared:
+        merged_tickers = _load_registry_fallback_tickers()
     names = dict(disk.get("names") or {})
     birthdays = dict(disk.get("birthdays") or {})
     notes = dict(disk.get("notes") or {})
