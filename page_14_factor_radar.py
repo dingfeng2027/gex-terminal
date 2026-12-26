@@ -52,6 +52,56 @@ def _load_registry_date(symbol: str, custom_bday: str = "") -> str:
     except Exception:
         pass
     return ""
+_WUXING_GENERATES = {"木": "火", "火": "土", "土": "金", "金": "水", "水": "木"}
+_WUXING_CONTROLS = {"木": "土", "土": "水", "水": "火", "火": "金", "金": "木"}
+
+
+def _relation_score_10(source_el: str, target_el: str) -> float:
+    """返回 source_el 对 target_el 的生克得分（0~10）。"""
+    if source_el not in _WUXING_GENERATES or target_el not in _WUXING_GENERATES:
+        return 5.0
+    if source_el == target_el:
+        return 7.5
+    if _WUXING_GENERATES[source_el] == target_el:
+        return 9.0
+    if _WUXING_GENERATES[target_el] == source_el:
+        return 6.5
+    if _WUXING_CONTROLS[target_el] == source_el:
+        return 8.0
+    return 3.0
+
+
+def calc_wuxing_3_7_score(
+    stock_el: str,
+    target_el: str = "木",
+    ipo_el: str = "",
+    era_el: str = "火",
+) -> dict[str, float | str]:
+    """九运背景 30%（3分） + 公司个股能量 70%（7分）。"""
+    era_raw = _relation_score_10(era_el, target_el)
+    stock_main = _relation_score_10(stock_el, target_el)
+    if ipo_el in _WUXING_GENERATES:
+        stock_raw = 0.75 * stock_main + 0.25 * _relation_score_10(ipo_el, target_el)
+    else:
+        stock_raw = stock_main
+
+    era_pts = round(era_raw * 0.3, 2)
+    stock_pts = round(stock_raw * 0.7, 2)
+    total = round(era_pts + stock_pts, 2)
+
+    if total >= 7.5:
+        verdict = "顺势偏强"
+    elif total >= 5.5:
+        verdict = "中性震荡"
+    else:
+        verdict = "逆风谨慎"
+
+    return {
+        "era_pts": era_pts,
+        "stock_pts": stock_pts,
+        "total_score": total,
+        "verdict": verdict,
+    }
 DEFAULT_SUPPLY_CHAIN_PEERS = getattr(_ce, "DEFAULT_SUPPLY_CHAIN_PEERS", {})
 REFRESH_INTERVAL_SEC = getattr(_ce, "REFRESH_INTERVAL_SEC", 600)
 _parse_float_clean = getattr(_ce, "_parse_float_clean", lambda v: float(v) if v not in (None, "") else None)
