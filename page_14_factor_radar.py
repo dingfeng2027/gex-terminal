@@ -906,7 +906,7 @@ def render_p9_company_dual_track(
         lines1, labels1 = ax1.get_legend_handles_labels()
         lines2, labels2 = ax2.get_legend_handles_labels()
         ax1.legend(lines1 + lines2, labels1 + labels2, loc="lower left", fontsize=8.5, ncol=2)
-        st.pyplot(fig, use_container_width=True)
+        st.pyplot(fig, width="stretch")
         plt.close(fig)
         _render_solar_term_dual_track(bounds[:6], f"【上軌：前 6 個月】({bounds[0]['ym']} ~ {bounds[5]['ym']})")
         st.markdown("---")
