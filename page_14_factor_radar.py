@@ -741,8 +741,6 @@ def render_p9_company_dual_track(
             index=1,
             key="p2_p9_fav_user",
         )
-        key="p2_p9_fav_user",
-    )
     mw_ipo_y, mw_ipo_str = _extract_mw_company_birth_year(mw_info)
     manual_ipo_y = mw_ipo_y
     today = datetime.date.today()
