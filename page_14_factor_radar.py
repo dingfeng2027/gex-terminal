@@ -1656,7 +1656,33 @@ def _build_volatility_amplitude_ladder(symbol: str, spot: float, ann_vol: float,
         "score": 60.0,
     }
 
-
+def _load_registry_map_for_factors() -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    candidates = [
+        "company_registry.json",
+        "/mount/src/gex-terminal/company_registry.json",
+    ]
+    for p in candidates:
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                rows = data.get("companies") if isinstance(data.get("companies"), dict) else data
+                if isinstance(rows, dict):
+                    for k, v in rows.items():
+                        if isinstance(v, dict):
+                            out[str(k).upper().strip()] = v
+                elif isinstance(rows, list):
+                    for item in rows:
+                        if isinstance(item, dict):
+                            sym_k = str(item.get("symbol") or item.get("ticker") or "").upper().strip()
+                            if sym_k:
+                                out[sym_k] = item
+                if out:
+                    break
+        except Exception:
+            continue
+    return out
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page(*args, **kwargs) -> None:
     mw_rows = _read_market_watch_rows()
