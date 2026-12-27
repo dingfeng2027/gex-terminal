@@ -1201,6 +1201,8 @@ def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
         return {str(k).upper(): v for k, v in raw.items() if isinstance(v, dict)}
     except Exception:
         return {}
+
+
 FACTOR_6_TO_21_SCHEMAS: dict[int, dict[str, Any]] = {
     # 06-11: 衍生品与波动率深挖
     6: {
