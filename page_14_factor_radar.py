@@ -1208,6 +1208,35 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         f"📋 统计21个因素的结果 — {symbol}（全量统一汇总图表与明细）</div>",
         unsafe_allow_html=True,
     )
+    st.markdown(
+        f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
+        f"padding:10px 14px; margin:14px 0 8px 0; font-size:19px; font-weight:800; color:#f8fafc;'>"
+        f"📋 统计21个因素的结果 — {symbol}（全量统一汇总图表与明细）</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <style>
+        button[data-baseweb="tab"] {
+            color: #cbd5e1 !important;
+            font-weight: 600 !important;
+            background-color: rgba(15, 23, 42, 0.75) !important;
+            border-radius: 8px 8px 0 0 !important;
+        }
+        button[data-baseweb="tab"]:hover {
+            color: #f8fafc !important;
+            background-color: rgba(56, 189, 248, 0.18) !important;
+        }
+        button[data-baseweb="tab"][aria-selected="true"] {
+            color: #38bdf8 !important;
+            font-weight: 800 !important;
+            background-color: rgba(30, 41, 59, 0.95) !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    _reg_map = _load_registry_map_for_factors()
     _reg_map = _load_registry_map_for_factors()
     _cache_entry = (
         st.session_state.get("p3_factors_21_cache", {})
