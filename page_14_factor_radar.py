@@ -1432,7 +1432,34 @@ def _build_factor_payloads_1_to_21(
         },
     }
 
+def _to_score_10(raw_score) -> float | None:
+    if raw_score is None or raw_score == "":
+        return None
+    try:
+        val = float(raw_score)
+    except (TypeError, ValueError):
+        return None
+    if val != val:  # NaN
+        return None
+    # 兼容 0-100 制与 0-10 制
+    if val > 10.0:
+        val = val / 10.0
+    return round(float(max(0.0, min(10.0, val))), 1)
 
+
+def _score_10_to_light_label(score_10: float) -> str:
+    if score_10 >= 7.0:
+        return "绿灯·偏多"
+    if score_10 >= 4.5:
+        return "黄灯·观望"
+    return "红灯·偏空"
+
+
+def _score_to_light_label(raw_score) -> str:
+    s10 = _to_score_10(raw_score)
+    if s10 is None:
+        return "黄灯·观望"
+    return _score_10_to_light_label(s10)
 def _render_single_factor_page(symbol: str, factor_idx: int, record: dict | None = None) -> None:
     schema = FACTOR_1_TO_21_SCHEMAS.get(int(factor_idx))
     if not schema:
