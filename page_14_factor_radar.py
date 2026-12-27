@@ -1739,30 +1739,7 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
             "灯号结果": st.column_config.TextColumn(width="medium"),
         },
     )
-    _reg_map_live = _load_registry_map_for_factors()
-    _payloads_live = _build_factor_payloads_1_to_21(
-        sym=sym,
-        spot=spot,
-        mw_row=mw_row,
-        yf_snap=yf_snap,
-        er_info=er_info,
-        p9_meta=p9_meta,
-        reg_entry=_reg_map_live.get(sym.upper(), {}),
-        cw_val=cw_val,
-        pw_val=pw_val,
-        max_pain_px=max_pain_px,
-        gex_val=gex_val,
-        rvol_v=rvol_v,
-        ann_vol=ann_vol,
-        hi52_v=hi52_v,
-        lo52_v=lo52_v,
-        dd_from_hi_pct=dd_from_hi_pct,
-        rel_spread=rel_spread,
-        is_opex_week=is_opex_week,
-        now_dt=now_dt,
-    )
-    _cache_slot = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(sym.upper(), {})
-    _cache_slot["factors_01_21_slots"] = _payloads_live
+       
 
     # 2. 21 个因素统一统计图表（10分制 + 卡片面板 + 紧凑明细表）
     _render_21_factors_summary_page(sym, records)
