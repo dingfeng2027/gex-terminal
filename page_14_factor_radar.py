@@ -1211,23 +1211,41 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     st.markdown(
         """
         <style>
+        div[data-baseweb="tab-list"] {
+            gap: 8px !important;
+            flex-wrap: wrap !important;
+            border-bottom: none !important;
+            padding-bottom: 6px !important;
+        }
+        div[data-baseweb="tab-highlight"] {
+            display: none !important;
+        }
+        div[data-baseweb="tab-list"] button[data-baseweb="tab"] {
+            border: 1px solid #334155 !important;
+            border-radius: 10px !important;
+            padding: 8px 14px !important;
+            background-color: #1e293b !important;
+            transition: all 0.15s ease !important;
+        }
         div[data-baseweb="tab-list"] button[data-baseweb="tab"],
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"] * ,
-        [data-testid="stTab"] * {
+        div[data-baseweb="tab-list"] button[data-baseweb="tab"] * {
             color: #e2e8f0 !important;
             opacity: 1 !important;
             font-weight: 600 !important;
         }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"] {
-            background-color: #1e293b !important;
-            border-radius: 8px 8px 0 0 !important;
-            margin-right: 4px !important;
+        div[data-baseweb="tab-list"] button[data-baseweb="tab"]:hover {
+            border-color: #38bdf8 !important;
+            background-color: #0f172a !important;
+        }
+        div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] {
+            background-color: #0284c7 !important;
+            border-color: #7dd3fc !important;
+            box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.35) !important;
         }
         div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"],
         div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] * {
-            color: #facc15 !important;
+            color: #ffffff !important;
             font-weight: 800 !important;
-            background-color: #0f172a !important;
         }
         </style>
         """,
