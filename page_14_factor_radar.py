@@ -1740,8 +1740,123 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         },
     )
     
+@st.fragment(run_every=REFRESH_INTERVAL_SEC)
+def render_14_factor_radar_page(*args, **kwargs) -> None:
+    mw_rows = _read_market_watch_rows()
+    mw_symbols = list(mw_rows.keys())
 
-    # 2. 21 个因素统一统计图表（10分制 + 卡片面板 + 紧凑明细表）
-    _render_21_factors_summary_page(sym, records)   
+    if not mw_symbols:
+        st.markdown("### 📊 21因子多维雷达监控")
+        st.info("暂时没有：未从 1. Market Watch 读取到任何个股信息。请先在 Market Watch 添加个股后再查看。")
+        st.session_state.pop("p2_active_ticker", None)
+        return
 
+    preferred = str(
+        st.session_state.get("p2_active_ticker")
+        or st.session_state.get("selected_ticker")
+        or kwargs.get("symbol")
+        or mw_symbols[0]
+    ).upper().strip()
+    sym = preferred if preferred in mw_symbols else mw_symbols[0]
+    st.session_state["p2_active_ticker"] = sym
+
+    st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
+    sym = _render_ticker_switch_dropdown(sym, mw_symbols) or sym
+    mw_row = mw_rows.get(sym) or _read_mw_repo_row(sym)
+
+    now_dt = datetime.datetime.today()
+    nonce = int(st.session_state.get("calc_refresh_nonce", 0) or 0)
+    use_live = bool(st.session_state.get("use_live_api", True))
+    natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
+    yf_snap = _yf_direct_snapshot(sym) if use_live else {}
+    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
+    mw_price = next(
+        (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
+        None,
+    )
+    spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
+    prev = float(yf_snap.get("prev") or spot)
+    chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
+
+    p9_meta = render_p9_company_dual_track(sym, fallback_spot=spot, mw_row=mw_row) or {}
+    ann_vol = float(yf_snap.get("annual_vol") or p9_meta.get("ann_vol") or 0.35)
+    cw_val = float((p9_meta.get("walls") or {}).get("cw1") or round(spot * 1.06, 2))
+    pw_val = float((p9_meta.get("walls") or {}).get("pw1") or round(spot * 0.94, 2))
+
+    hist_df = yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame()
+    f8_data = _build_6m_option_wall_trend(sym, spot, cw_val, pw_val, now_dt.date())
+    f15_data = _build_1y_us_rates_vs_stock_fig(sym, spot, hist_df, now_dt.date())
+    f16_data = _build_volatility_amplitude_ladder(sym, spot, ann_vol, hist_df, cw_val)
+
+    bundle = compute_14_factors_bundle(sym, yf_snap, [], natal, er_info) if callable(compute_14_factors_bundle) else None
+    scores = dict((bundle or {}).get("scores") or {})
+    for k in [
+        "f1_fund", "f2_macro", "f3_val", "f4_chip", "f5_tech", "f6_wuxing", "f7_season",
+        "f8_opt", "f9_news", "f10_er", "f11_peer", "f12_lvl", "f13_vol", "f14_ev",
+    ]:
+        scores.setdefault(k, 55.0)
+
+    mt = dict((bundle or {}).get("metrics") or {})
+    rvol_v = float(yf_snap.get("vol_ratio") or 1.0)
+    hi52_v = float(yf_snap.get("hi52") or spot * 1.2)
+    lo52_v = float(yf_snap.get("lo52") or spot * 0.8)
+    dd_from_hi_pct = ((spot - hi52_v) / hi52_v * 100.0) if hi52_v > 0 else 0.0
+    max_pain_px = round((cw_val + pw_val) * 0.5, 2)
+    gex_val = round(((cw_val - spot) - (spot - pw_val)) / max(spot, 1.0) * 100.0, 2)
+    rel_spread = round(chg_pct - 0.25, 2)
+    is_opex_week = 14 <= now_dt.day <= 21
+
+    records = [
+        {"idx": 1, "short_title": "基本面", "title": "基本面因子", "score": scores["f1_fund"], "readout": f"营收 {mt.get('rev_growth', yf_snap.get('rev_growth', 0)):+.1f}%", "summary": "基本面监控。"},
+        {"idx": 2, "short_title": "宏观", "title": "宏观环境因子", "score": scores["f2_macro"], "readout": "九紫离火运", "summary": "宏观监控。"},
+        {"idx": 3, "short_title": "估值", "title": "估值因子", "score": scores["f3_val"], "readout": f"PE {yf_snap.get('pe', 22.0):.1f}x", "summary": "估值监控。"},
+        {"idx": 4, "short_title": "筹码", "title": "筹码与资金因子", "score": scores["f4_chip"], "readout": f"量比 {rvol_v:.2f}x", "summary": "筹码监控。"},
+        {"idx": 5, "short_title": "技术", "title": "技术面因子", "score": scores["f5_tech"], "readout": f"现价 ${spot:.2f}", "summary": "技术监控。"},
+        {"idx": 6, "short_title": "五行", "title": "五行节气因子", "score": scores["f6_wuxing"], "readout": f"公司屬{p9_meta.get('stock_el','火')}", "summary": "五行监控。"},
+        {"idx": 7, "short_title": "季节", "title": "季节规律因子", "score": scores["f7_season"], "readout": now_dt.strftime("%Y-%m"), "summary": "季节监控。"},
+        {"idx": 8, "short_title": "期权墙", "title": "期权多空墙因子", "score": f8_data["score"], "readout": f"Call ${cw_val:.2f} / Put ${pw_val:.2f}", "summary": f8_data["summary_text"]},
+        {"idx": 9, "short_title": "舆情", "title": "新闻舆情因子", "score": scores["f9_news"], "readout": "头条情绪", "summary": "舆情监控。"},
+        {"idx": 10, "short_title": "财报", "title": "财报周期因子", "score": scores["f10_er"], "readout": str((p9_meta.get("earn_dates") or ["无近期"])[0]), "summary": "财报监控。"},
+        {"idx": 11, "short_title": "联动", "title": "供应链联动因子", "score": scores["f11_peer"], "readout": ", ".join(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])), "summary": "联动监控。"},
+        {"idx": 12, "short_title": "价位", "title": "关键价位因子", "score": scores["f12_lvl"], "readout": f"52周 {lo52_v:.1f}~{hi52_v:.1f}", "summary": "价位监控。"},
+        {"idx": 13, "short_title": "波动", "title": "波动率因子", "score": scores["f13_vol"], "readout": f"年化 {ann_vol*100:.1f}%", "summary": "波动监控。"},
+        {"idx": 14, "short_title": "共振", "title": "多因子共振因子", "score": scores["f14_ev"], "readout": "综合共振", "summary": "共振监控。"},
+        {"idx": 15, "short_title": "利率", "title": "美国近1年利率走势因子", "score": f15_data["score"], "readout": f15_data["readout"], "summary": f15_data["summary"]},
+        {"idx": 16, "short_title": "波幅梯", "title": "历史股价波动幅度分层", "score": f16_data["score"], "readout": f16_data["readout"], "summary": f16_data["summary"]},
+        {"idx": 17, "short_title": "Gamma", "title": "期权结构定位因子", "score": 64.0 if gex_val >= 0 else 45.0, "readout": f"MaxPain ${max_pain_px:.2f}", "summary": "做市商定位。"},
+        {"idx": 18, "short_title": "量能", "title": "成交量结构因子", "score": 65.0 if rvol_v >= 1.1 else 55.0, "readout": f"VWAP ${round((spot + float(yf_snap.get('ma20') or spot)) * 0.5, 2):.2f}", "summary": "量能监控。"},
+        {"idx": 19, "short_title": "美元", "title": "美元指数相对强弱", "score": round(float(np.clip(55.0 + rel_spread * 4.0, 25.0, 85.0)), 1), "readout": f"超额 {rel_spread:+.2f}%", "summary": "跨市场强弱。"},
+        {"idx": 20, "short_title": "日历", "title": "日历与结算窗口", "score": 48.0 if is_opex_week else 63.0, "readout": "结算周" if is_opex_week else "常规周", "summary": "日历监控。"},
+        {"idx": 21, "short_title": "回撤", "title": "仓位与回撤缓冲", "score": round(float(np.clip(55.0 + abs(dd_from_hi_pct) * 0.6, 35.0, 80.0)), 1), "readout": f"距高 {dd_from_hi_pct:.1f}%", "summary": "回撤监控。"},
+    ]
+    for r in records:
+        r["light"] = _score_to_light_label(float(r["score"]))
+
+    _reg_map_live = _load_registry_map_for_factors()
+    _payloads_live = _build_factor_payloads_1_to_21(
+        sym=sym,
+        spot=spot,
+        mw_row=mw_row,
+        yf_snap=yf_snap,
+        er_info=er_info,
+        p9_meta=p9_meta,
+        reg_entry=_reg_map_live.get(sym.upper(), {}),
+        cw_val=cw_val,
+        pw_val=pw_val,
+        max_pain_px=max_pain_px,
+        gex_val=gex_val,
+        rvol_v=rvol_v,
+        ann_vol=ann_vol,
+        hi52_v=hi52_v,
+        lo52_v=lo52_v,
+        dd_from_hi_pct=dd_from_hi_pct,
+        rel_spread=rel_spread,
+        is_opex_week=is_opex_week,
+        now_dt=now_dt,
+    )
+    _cache_slot = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(sym.upper(), {})
+    _cache_slot["factors_01_21_slots"] = _payloads_live
+
+    _render_21_factors_summary_page(sym, records)
+   
    
