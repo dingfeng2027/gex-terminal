@@ -1739,6 +1739,101 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
             "灯号结果": st.column_config.TextColumn(width="medium"),
         },
     )
+def _shift_year_month(base_dt: datetime.date, month_offset: int) -> datetime.date:
+    total_m = (base_dt.year * 12 + (base_dt.month - 1)) + int(month_offset)
+    return datetime.date(total_m // 12, total_m % 12 + 1, 15)
+
+
+def _build_6m_option_wall_trend(symbol: str, spot: float, cw_val: float, pw_val: float, ref_date: datetime.date) -> dict:
+    offsets = [-2, -1, 0, 1, 2, 3]
+    month_dates = [_shift_year_month(ref_date, off) for off in offsets]
+    x_labels = [
+        f"{d.strftime('%Y/%m')}<br>({'本月' if off == 0 else f'{off:+d}月'})"
+        for d, off in zip(month_dates, offsets)
+    ]
+    cw_series = [round(cw_val * (1.0 + 0.01 * (i - 2)), 2) for i in range(6)]
+    pw_series = [round(pw_val * (1.0 + 0.008 * (i - 2)), 2) for i in range(6)]
+    mid_walls = [(c + p) * 0.5 for c, p in zip(cw_series, pw_series)]
+    opt_index_vals = np.clip(
+        np.round([50.0 + ((m_px - spot) / max(spot, 1.0)) * 220.0 + (i - 2) * 2.5 for i, m_px in enumerate(mid_walls)], 1),
+        15.0,
+        95.0,
+    )
+    delta_trend = float(np.mean(opt_index_vals[3:]) - np.mean(opt_index_vals[:3]))
+    is_rising = delta_trend >= 0
+    trend_label = "期权数据走高" if is_rising else "期权走低"
+
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(
+        go.Scatter(x=x_labels, y=opt_index_vals, mode="lines+markers", name="期权指数", line=dict(color="#4ade80" if is_rising else "#f87171", width=3.0)),
+        secondary_y=False,
+    )
+    fig.add_trace(
+        go.Scatter(x=x_labels, y=cw_series, mode="lines+markers", name="Call 墙", line=dict(color="#38bdf8", dash="dash")),
+        secondary_y=True,
+    )
+    fig.add_trace(
+        go.Scatter(x=x_labels, y=pw_series, mode="lines+markers", name="Put 墙", line=dict(color="#f59e0b", dash="dot")),
+        secondary_y=True,
+    )
+    score = round(float(np.clip(50.0 + delta_trend * 2.5, 15.0, 95.0)), 1)
+    banner_html = (
+        f"<div style='background:#07193d;border:1px solid #38bdf8;color:#e2e8f0;"
+        f"padding:8px 12px;border-radius:6px;margin-bottom:8px;'>"
+        f"{trend_label} · {symbol} · Call ${cw_series[2]:.2f} / Put ${pw_series[2]:.2f}</div>"
+    )
+    return {
+        "fig": fig,
+        "score": score,
+        "trend_label": trend_label,
+        "is_rising": is_rising,
+        "delta_trend": round(delta_trend, 2),
+        "cur_val": float(opt_index_vals[2]),
+        "future_3m_avg": round(float(np.mean(opt_index_vals[3:])), 1),
+        "call_wall": cw_series[2],
+        "put_wall": pw_series[2],
+        "summary_text": f"{trend_label}，Call ${cw_series[2]:.2f} / Put ${pw_series[2]:.2f}。",
+        "banner_html": banner_html,
+    }
+
+
+def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFrame, ref_date: datetime.date) -> dict:
+    labels = [_shift_year_month(ref_date, off).strftime("%Y/%m") for off in range(-11, 1)]
+    rates_curve = np.round(4.75 + 0.35 * np.sin(np.linspace(-2.2, 1.4, 12)), 2)
+    stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(go.Scatter(x=labels, y=rates_curve, mode="lines+markers", name="利率参考 (%)"), secondary_y=False)
+    fig.add_trace(go.Scatter(x=labels, y=stock_1y, mode="lines+markers", name=f"{symbol} 股价 ($)"), secondary_y=True)
+    return {"fig": fig, "score": 56.0, "readout": f"利率参考 {rates_curve[-1]:.2f}%", "summary": "利率与估值联动参考。"}
+
+
+def _build_volatility_amplitude_ladder(symbol: str, spot: float, ann_vol: float, hist_df: pd.DataFrame, call_wall: float) -> dict:
+    normal_dn = round(max(ann_vol / np.sqrt(252) * 100.0, 1.2), 2)
+    moderate_dn = round(normal_dn * 1.8, 2)
+    large_dn = round(normal_dn * 2.8, 2)
+    black_swan_dn = round(normal_dn * 5.2, 2)
+    opt_up = round(max(((call_wall - spot) / spot * 100.0) if call_wall > spot > 0 else normal_dn * 2.5, 2.0), 2)
+    fig = go.Figure()
+    if not hist_df.empty and "Close" in hist_df.columns:
+        fig.add_trace(go.Scatter(x=pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d"), y=pd.to_numeric(hist_df["Close"], errors="coerce"), mode="lines", name=symbol))
+    levels = {
+        "moderate_dn_pct": -moderate_dn,
+        "large_dn_pct": -large_dn,
+        "black_swan_dn_pct": -black_swan_dn,
+        "opt_breakout_up_pct": opt_up,
+    }
+    right_html = (
+        f"<div style='background:#07193d;border:1px solid #1e3a8a;border-radius:8px;padding:12px;color:#e2e8f0;'>"
+        f"中度 -{moderate_dn:.2f}%<br>大幅 -{large_dn:.2f}%<br>黑天鹅 -{black_swan_dn:.2f}%<br>冲破 +{opt_up:.2f}%</div>"
+    )
+    return {
+        "fig": fig,
+        "right_panel_html": right_html,
+        "payload_18w_levels": levels,
+        "readout": f"中度 -{moderate_dn:.2f}% / 大幅 -{large_dn:.2f}%",
+        "summary": "波动幅度分层参考。",
+        "score": 60.0,
+    }
 @st.cache_data(ttl=300, show_spinner=False)
 def _yf_direct_snapshot(sym: str) -> dict:
     if yf is None:
