@@ -1227,7 +1227,12 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
             if st.button(label, key=f"p14_btn_{symbol}_{idx}", type=btn_type, use_container_width=True):
                 st.session_state[_active_key] = idx
                 active_idx = idx
-
+_cache_entry = (
+        st.session_state.get("p3_factors_21_cache", {})
+        .get(symbol.upper(), {})
+    )
+    slots_raw = _cache_entry.get("factors_01_05_slots") if isinstance(_cache_entry, dict) else None
+    _payloads_1_5 = slots_raw if isinstance(slots_raw, dict) else {}
     _render_single_factor_page(
         active_idx,
         symbol,
