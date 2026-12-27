@@ -1079,33 +1079,68 @@ def _format_slot_value(value: Any) -> str:
     return str(value)
 
 
+def _format_section_score_10(val: Any) -> str:
+    if val is None or val == "":
+        return "—/10"
+    try:
+        num = max(0.0, min(10.0, float(val)))
+        return f"{num:.1f}/10"
+    except (TypeError, ValueError):
+        return f"{val}/10"
+
+
 def _render_single_factor_page(
     factor_idx: int,
     ticker: str,
     registry_entry: dict[str, Any] | None = None,
     factor_payload: dict[str, Any] | None = None,
     status_badge: str = "骨架待填数",
+    score_10: float | int | None = None,
 ) -> None:
     schema = FACTOR_1_TO_5_SCHEMAS[factor_idx]
     reg = registry_entry or {}
     payload = dict(factor_payload or {})
-    reg_date = _parse_registration_date(reg.get("registration_date") or payload.get("registration_date"))
+    reg_date = _parse_registration_date(
+        reg.get("registration_date") or payload.get("registration_date")
+    )
 
     if factor_idx == 1 and not payload.get("registration_date"):
-        payload["registration_date"] = reg_date.isoformat() if reg_date else "待录入公司注册日"
+        payload["registration_date"] = (
+            reg_date.isoformat() if reg_date else "待录入公司注册日"
+        )
     if factor_idx == 2:
         if not payload.get("reg_pillar"):
             payload["reg_pillar"] = _calc_registration_pillar(reg_date)
         if not payload.get("cycle_20y"):
             payload["cycle_20y"] = _calc_20y_from_registration(reg_date)
 
+    raw_score = (
+        score_10
+        if score_10 is not None
+        else payload.get("score_10", payload.get("section_score_10"))
+    )
+    score_badge = _format_section_score_10(raw_score)
+
     slots: list[tuple[str, str]] = schema["slots"]
     filled = sum(1 for _, key in slots if payload.get(key) not in (None, "", [], {}))
 
     with st.container(border=True):
-        h_left, h_right = st.columns([3, 1])
+        h_left, h_right = st.columns([4.2, 1.0], vertical_alignment="center")
         with h_left:
-            st.markdown(f"### [{schema['code']}] {schema['title']} — `{ticker}`")
+            st.markdown(
+                f"<div style='display:flex; align-items:center; gap:12px; flex-wrap:wrap;'>"
+                f"<span style='font-size:22px; font-weight:700; color:#f8fafc;'>"
+                f"[{schema['code']}] {schema['title']} — "
+                f"<code style='font-size:16px; padding:2px 6px; border-radius:6px;'>{ticker}</code>"
+                f"</span>"
+                f"<span style='font-size:14px; font-weight:700; color:#38bdf8; "
+                f"background:#0f172a; border:1px solid #38bdf8; "
+                f"padding:3px 10px; border-radius:999px;'>"
+                f"评分 {score_badge}"
+                f"</span>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
             st.caption(schema["subtitle"])
         with h_right:
             st.caption(f"状态：{status_badge}")
@@ -1125,6 +1160,7 @@ def _render_single_factor_page(
                 {
                     "ticker": ticker,
                     "factor_idx": factor_idx,
+                    "section_score_10": raw_score,
                     "registration_date_source": "company_registry.json -> registration_date",
                     "slot_keys": [key for _, key in slots],
                 }
