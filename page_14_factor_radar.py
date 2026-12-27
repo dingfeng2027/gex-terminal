@@ -1948,45 +1948,4 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     # 2. 21 个因素统一统计图表
     _render_21_factors_summary_page(sym, records)
 
-    # 3. 21 个因素独立的 21 个图表（已去掉 3 列网格，保留灯号筛选）
-    st.markdown(f"#### 🧩 21 个因素独立统计图表 — **{sym}**")
-    light_filter = st.radio("筛选灯号", ["全部 21 项", "仅绿灯", "仅黄灯", "仅红灯"], horizontal=True, key=f"p2_21_single_filter_{sym}")
-
-    def _keep(rec: dict) -> bool:
-        s = float(rec.get("score", 0.0))
-        if light_filter == "仅绿灯":
-            return s >= 62.0
-        if light_filter == "仅黄灯":
-            return 46.0 <= s < 62.0
-        if light_filter == "仅红灯":
-            return s < 46.0
-        return True
-
-    for idx_i, rec in enumerate(records, start=1):
-        if not _keep(rec):
-            continue
-        if idx_i == 8:
-            fig_i, extra_i, right_i = f8_data["fig"], f8_data["banner_html"], ""
-        elif idx_i == 15:
-            fig_i, extra_i, right_i = f15_data["fig"], "", ""
-        elif idx_i == 16:
-            fig_i, extra_i, right_i = f16_data["fig"], "", f16_data["right_panel_html"]
-        else:
-            fig_i = go.Figure(go.Bar(x=["PW", "现价", "CW", "得分"], y=[pw_val, spot, cw_val, float(rec["score"])]))
-            extra_i, right_i = "", ""
-        _render_single_factor_card(
-            idx_i, rec["title"], float(rec["score"]), sym, stock_name, spot, prev,
-            fig_i, rec["summary"], rec["readout"], f"p2_f{idx_i}_{sym}",
-            extra_html=extra_i, right_side_html=right_i,
-        )
-
-    _sync_18w_window_payload_for_p3(
-        sym,
-        spot,
-        bundle or {},
-        er_info,
-        f8_data,
-        [],
-        f16_data["payload_18w_levels"],
-        wuxing_monthly=p9_meta.get("wuxing_monthly"),
-    )
+   
