@@ -1208,66 +1208,32 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         f"📋 统计21个因素的结果 — {symbol}（全量统一汇总图表与明细）</div>",
         unsafe_allow_html=True,
     )
-    st.markdown(
-        """
-        <style>
-        div[data-baseweb="tab-list"] {
-            gap: 8px !important;
-            flex-wrap: wrap !important;
-            border-bottom: none !important;
-            padding-bottom: 6px !important;
-        }
-        div[data-baseweb="tab-highlight"] {
-            display: none !important;
-        }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"] {
-            border: 1px solid #334155 !important;
-            border-radius: 10px !important;
-            padding: 8px 14px !important;
-            background-color: #1e293b !important;
-            transition: all 0.15s ease !important;
-        }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"],
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"] * {
-            color: #e2e8f0 !important;
-            opacity: 1 !important;
-            font-weight: 600 !important;
-        }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"]:hover {
-            border-color: #38bdf8 !important;
-            background-color: #0f172a !important;
-        }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] {
-            background-color: #0284c7 !important;
-            border-color: #7dd3fc !important;
-            box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.35) !important;
-        }
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"],
-        div[data-baseweb="tab-list"] button[data-baseweb="tab"][aria-selected="true"] * {
-            color: #ffffff !important;
-            font-weight: 800 !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True, 
-    )
     _reg_map = _load_registry_map_for_factors()
     _cache_entry = (
         st.session_state.get("p3_factors_21_cache", {})
         .get(symbol.upper(), {})
     )
-    _payloads_1_5 = (
-        _cache_entry.get("factors_01_05_slots")
-        if isinstance(_cache_entry.get("factors_01_05_slots"), dict)
-        else {}
+    _active_key = f"p14_factor_1_5_active_{symbol}"
+    active_idx = int(st.session_state.get(_active_key, 1))
+    if active_idx not in FACTOR_1_TO_5_SCHEMAS:
+        active_idx = 1
+
+    btn_cols = st.columns(5, gap="small")
+    for idx in range(1, 6):
+        schema = FACTOR_1_TO_5_SCHEMAS[idx]
+        label = f"{schema['code']} {schema['title']}"
+        btn_type = "primary" if idx == active_idx else "secondary"
+        with btn_cols[idx - 1]:
+            if st.button(label, key=f"p14_btn_{symbol}_{idx}", type=btn_type, use_container_width=True):
+                st.session_state[_active_key] = idx
+                active_idx = idx
+
+    _render_single_factor_page(
+        active_idx,
+        symbol,
+        _reg_map.get(symbol.upper(), {}),
+        _payloads_1_5.get(active_idx),
     )
-    render_factors_1_to_5_pages(
-        ticker=symbol,
-        registry_map=_reg_map,
-        payloads_by_factor=_payloads_1_5,
-        mode="tabs",
-    )
-    scores = [float(r["score"]) for r in records]
     mean_21 = float(np.mean(scores)) if scores else 50.0
     green_cnt = sum(1 for s in scores if s >= 62.0)
     red_cnt = sum(1 for s in scores if s < 46.0)
