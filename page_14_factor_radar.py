@@ -1739,7 +1739,54 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
             "灯号结果": st.column_config.TextColumn(width="medium"),
         },
     )
-    
+@st.cache_data(ttl=300, show_spinner=False)
+def _yf_direct_snapshot(sym: str) -> dict:
+    if yf is None:
+        return {}
+    out: dict = {}
+    try:
+        tk = yf.Ticker(sym)
+        hist = tk.history(period="1y", interval="1d", auto_adjust=False)
+        if hist is not None and not hist.empty:
+            hist = hist.reset_index()
+            if "Date" not in hist.columns and "Datetime" in hist.columns:
+                hist["Date"] = hist["Datetime"]
+            out["hist_df"] = hist
+            closes = pd.to_numeric(hist["Close"], errors="coerce").dropna()
+            vols = (
+                pd.to_numeric(hist["Volume"], errors="coerce").dropna()
+                if "Volume" in hist.columns
+                else pd.Series(dtype=float)
+            )
+            if len(closes) >= 1:
+                out["price"] = round(float(closes.iloc[-1]), 2)
+                out["prev"] = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else out["price"]
+                out["ma20"] = round(float(closes.tail(20).mean()), 2)
+                out["ma50"] = round(float(closes.tail(50).mean()), 2)
+                out["ma200"] = round(float(closes.tail(200).mean()), 2)
+                out["hi52"] = round(float(closes.max()), 2)
+                out["lo52"] = round(float(closes.min()), 2)
+                rets = closes.pct_change().dropna()
+                if len(rets) >= 5:
+                    out["annual_vol"] = round(float(rets.std() * np.sqrt(252.0)), 4)
+            if len(vols) >= 5 and float(vols.tail(20).mean()) > 0:
+                out["vol_ratio"] = round(float(vols.iloc[-1] / vols.tail(20).mean()), 2)
+        info = tk.info or {}
+        if isinstance(info, dict) and info:
+            out["name"] = info.get("shortName") or info.get("longName") or sym
+            if info.get("trailingPE") or info.get("forwardPE"):
+                out["pe"] = round(float(info.get("trailingPE") or info.get("forwardPE")), 2)
+            if info.get("targetMeanPrice"):
+                out["tgt_px"] = round(float(info.get("targetMeanPrice")), 2)
+            if info.get("revenueGrowth") is not None:
+                out["rev_growth"] = round(float(info.get("revenueGrowth")) * 100.0, 1)
+            if info.get("earningsGrowth") is not None:
+                out["earn_growth"] = round(float(info.get("earningsGrowth")) * 100.0, 1)
+            if info.get("returnOnEquity") is not None:
+                out["roe"] = round(float(info.get("returnOnEquity")) * 100.0, 1)
+    except Exception:
+        pass
+    return out    
 @st.fragment(run_every=REFRESH_INTERVAL_SEC)
 def render_14_factor_radar_page(*args, **kwargs) -> None:
     mw_rows = _read_market_watch_rows()
