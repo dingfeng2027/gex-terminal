@@ -1246,11 +1246,11 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     entry["factors_01_05_slots"] = _payloads_1_5
     entry.update({
         "score_21": mean_21,
-        "bias_21": float(np.clip((mean_21 - 54.0) / 18.0, -1.0, 1.0)),
+        "bias_21": max(-1.0, min(1.0, (mean_21 - 54.0) / 18.0)),
         "net_signal": (green_cnt - red_cnt) / 21.0,
     })
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("21因子均分", f"{float(np.mean(scores)) if scores else 0.0:.1f}")
+    k1.metric("21因子均分", f"{(sum(scores) / len(scores)) if scores else 0.0:.1f}")
     k2.metric("绿灯偏多", f"{sum(1 for s in scores if s >= 62.0)} / 21")
     k3.metric("黄灯观望", f"{sum(1 for s in scores if 46.0 <= s < 62.0)} / 21")
     k4.metric("红灯防守", f"{sum(1 for s in scores if s < 46.0)} / 21")
