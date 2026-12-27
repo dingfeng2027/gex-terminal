@@ -1260,7 +1260,12 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     k2.metric("绿灯偏多", f"{sum(1 for s in scores if s >= 62.0)} / 21")
     k3.metric("黄灯观望", f"{sum(1 for s in scores if 46.0 <= s < 62.0)} / 21")
     k4.metric("红灯防守", f"{sum(1 for s in scores if s < 46.0)} / 21")
-
+render_factors_6_to_21_panel(
+        symbol=symbol,
+        cache_entry=entry,
+        spot=globals().get("spot"),
+        records=records,
+    )
     labels = [f"{r['idx']:02d}·{r['short_title']}" for r in records]
     colors = ["#22c55e" if s >= 62.0 else ("#facc15" if s >= 46.0 else "#ef4444") for s in scores]
     fig_sum = go.Figure(go.Bar(x=labels, y=scores, marker_color=colors, text=[f"{s:.1f}" for s in scores], textposition="outside"))
