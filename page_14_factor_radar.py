@@ -1249,7 +1249,7 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         }
         </style>
         """,
-        unsafe_allow_html=True,
+        unsafe_allow_html=True, 
     )
     _reg_map = _load_registry_map_for_factors()
     _cache_entry = (
