@@ -1201,6 +1201,440 @@ def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
         return {str(k).upper(): v for k, v in raw.items() if isinstance(v, dict)}
     except Exception:
         return {}
+
+
+FACTOR_6_TO_21_SCHEMAS: dict[int, dict[str, Any]] = {
+    # 06-11: 衍生品与波动率深挖
+    6: {
+        "code": "06/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "IV 期限结构与偏度",
+        "subtitle": "近月/次月 IV 差、25D Skew、事件溢价与对冲成本",
+        "slots": [
+            ("term_structure", "近月 vs 次月 IV", "待接入数据源"),
+            ("skew_25d", "25D Skew 偏度", "待接入数据源"),
+            ("event_iv_prem", "财报/事件 IV 溢价", "待接入数据源"),
+            ("iv_regime_pct", "IV 分位与对冲成本", "待接入数据源"),
+        ],
+    },
+    7: {
+        "code": "07/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "Gamma 敞口与翻转位",
+        "subtitle": "净 Gamma 方向、Zero Gamma 价位与做市商对冲路径",
+        "slots": [
+            ("gamma_regime", "净 Gamma 方向", "待接入数据源"),
+            ("zero_gamma", "Zero Gamma 翻转位", "待接入数据源"),
+            ("intraday_amp", "日内放大系数", "待接入数据源"),
+            ("cliff_level", "断崖风险与磁吸位", "待接入数据源"),
+        ],
+    },
+    8: {
+        "code": "08/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "未平仓合约与快照变化",
+        "subtitle": "Call/Put OI 净变动、墙体迁移与主力行权价集中度",
+        "slots": [
+            ("oi_delta", "Call/Put OI 净变动", "待接入数据源"),
+            ("wall_shift", "墙体迁移方向", "待接入数据源"),
+            ("strike_conc", "主力行权价集中度", "待接入数据源"),
+            ("unusual_oi", "异常大单标记", "待接入数据源"),
+        ],
+    },
+    9: {
+        "code": "09/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "成交量/持仓比与活跃度",
+        "subtitle": "Vol/OI 比率、主买主卖占比、末日期权与流动性深度",
+        "slots": [
+            ("vol_oi_ratio", "Vol/OI 比率", "待接入数据源"),
+            ("aggressor_flow", "主动买卖盘占比", "待接入数据源"),
+            ("zero_dte_share", "末日期权占比", "待接入数据源"),
+            ("depth_score", "流动性深度", "待接入数据源"),
+        ],
+    },
+    10: {
+        "code": "10/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "Max Pain 与结算引力",
+        "subtitle": "Max Pain 价位、现价偏离幅度与结算日历史表现",
+        "slots": [
+            ("max_pain_px", "Max Pain 价位", "待接入数据源"),
+            ("spot_dist_pct", "现价偏离幅度", "待接入数据源"),
+            ("expiry_hist", "结算日历史表现", "待接入数据源"),
+            ("roll_pressure", "展期压力", "待接入数据源"),
+        ],
+    },
+    11: {
+        "code": "11/21",
+        "group": "06-11 衍生品与波动率",
+        "title": "期权情绪与 PCR 结构",
+        "subtitle": "Volume/OI PCR、极端恐慌贪婪标记与反转确认",
+        "slots": [
+            ("vol_pcr", "Volume PCR", "待接入数据源"),
+            ("oi_pcr", "OI PCR", "待接入数据源"),
+            ("sentiment_tag", "情绪极值标记", "待接入数据源"),
+            ("reversal_cond", "反转确认条件", "待接入数据源"),
+        ],
+    },
+    # 12-16: 技术面与动量结构
+    12: {
+        "code": "12/21",
+        "group": "12-16 技术面与动量",
+        "title": "多周期趋势与均线排列",
+        "subtitle": "日/周线均线排列、动态支撑阻力与结构破坏点",
+        "slots": [
+            ("ma_alignment", "短/中/长均线排列", "待接入数据源"),
+            ("weekly_trend", "周线趋势方向", "待接入数据源"),
+            ("sr_levels", "支撑 / 阻力位", "待接入数据源"),
+            ("invalidation_px", "结构破坏点", "待接入数据源"),
+        ],
+    },
+    13: {
+        "code": "13/21",
+        "group": "12-16 技术面与动量",
+        "title": "动量指标与背离监测",
+        "subtitle": "RSI 状态/背离、MACD 柱状动能与假突破过滤",
+        "slots": [
+            ("rsi_state", "RSI 状态与背离", "待接入数据源"),
+            ("macd_momentum", "MACD 动能", "待接入数据源"),
+            ("inflection_tag", "加速/减速拐点", "待接入数据源"),
+            ("fakeout_filter", "假突破过滤", "待接入数据源"),
+        ],
+    },
+    14: {
+        "code": "14/21",
+        "group": "12-16 技术面与动量",
+        "title": "波动通道与 ATR 仓位尺",
+        "subtitle": "ATR(14) 绝对值与占比、通道位置与分批步长",
+        "slots": [
+            ("atr_abs_pct", "ATR(14) 与占比", "待接入数据源"),
+            ("channel_pos", "布林/通道位置", "待接入数据源"),
+            ("step_sizing", "建议分批步长", "待接入数据源"),
+            ("gap_risk", "跳空风险提示", "待接入数据源"),
+        ],
+    },
+    15: {
+        "code": "15/21",
+        "group": "12-16 技术面与动量",
+        "title": "成交量确认与突破质量",
+        "subtitle": "量能相对均量、OBV/资金累积与尾盘承接力度",
+        "slots": [
+            ("rel_volume", "量能相对均量", "待接入数据源"),
+            ("obv_flow", "OBV / 资金累积", "待接入数据源"),
+            ("breakout_q", "突破有效性", "待接入数据源"),
+            ("close_absorb", "尾盘承接力度", "待接入数据源"),
+        ],
+    },
+    16: {
+        "code": "16/21",
+        "group": "12-16 技术面与动量",
+        "title": "关键价位与分批挂单映射",
+        "subtitle": "ATR(14) 与期权墙自动映射：承接区、止盈区、底仓与盘前盘后",
+        "slots": [
+            ("buy_tiers_text", "三档/多档承接区", "待计算"),
+            ("tp_tiers_text", "分批止盈区", "待计算"),
+            ("core_keep_text", "核心仓保留比例", "待计算"),
+            ("ext_liq_text", "盘前盘后流动性提示", "待计算"),
+        ],
+    },
+    # 17-21: 情绪、宏观与命盘共振
+    17: {
+        "code": "17/21",
+        "group": "17-21 情绪、宏观与命盘",
+        "title": "机构持仓与股东变化",
+        "subtitle": "机构增减持倾向、内部人线索、ETF 权重与筹码集中度",
+        "slots": [
+            ("inst_flow", "机构增减持倾向", "待接入数据源"),
+            ("insider_clue", "内部人交易线索", "待接入数据源"),
+            ("etf_weight", "ETF 被动权重变化", "待接入数据源"),
+            ("chip_conc", "筹码集中度评价", "待接入数据源"),
+        ],
+    },
+    18: {
+        "code": "18/21",
+        "group": "17-21 情绪、宏观与命盘",
+        "title": "舆情热度与预期差",
+        "subtitle": "新闻/社交情绪、预期差方向、催化剂日历与噪音过滤",
+        "slots": [
+            ("news_sentiment", "舆情热度与情绪", "待接入数据源"),
+            ("expect_gap", "预期差方向", "待接入数据源"),
+            ("catalyst_cal", "催化剂日历", "待接入数据源"),
+            ("noise_filter", "噪音过滤提示", "待接入数据源"),
+        ],
+    },
+    19: {
+        "code": "19/21",
+        "group": "17-21 情绪、宏观与命盘",
+        "title": "跨资产与供应链联动",
+        "subtitle": "利率/汇率敏感度、同行龙头联动与上下游传导滞后",
+        "slots": [
+            ("rates_fx_sens", "利率/汇率敏感度", "待接入数据源"),
+            ("peer_leader", "同行龙头联动", "待接入数据源"),
+            ("supply_lag", "上下游传导滞后", "待接入数据源"),
+            ("risk_off_sig", "避险切换信号", "待接入数据源"),
+        ],
+    },
+    20: {
+        "code": "20/21",
+        "group": "17-21 情绪、宏观与命盘",
+        "title": "九紫离火与宏观底色",
+        "subtitle": "离火运行业契合度、大周期顺逆风与估值容忍度",
+        "slots": [
+            ("lihuo_fit", "离火运行业契合度", "待接入数据源"),
+            ("macro_wind", "大周期顺逆风", "待接入数据源"),
+            ("val_tol", "估值容忍度变化", "待接入数据源"),
+            ("stage_focus", "阶段观察重点", "待接入数据源"),
+        ],
+    },
+    21: {
+        "code": "21/21",
+        "group": "17-21 情绪、宏观与命盘",
+        "title": "个股干支与个人命盘共振",
+        "subtitle": "各股独立干支/注册日基准、个人匹配度与重点窗口",
+        "slots": [
+            ("entity_ganzhi", "个股干支/注册日基准", "待接入数据源"),
+            ("personal_match", "个人匹配度结论", "待接入数据源"),
+            ("window_alert", "重点窗口提示", "待接入数据源"),
+            ("exec_summary", "综合执行结论", "待接入数据源"),
+        ],
+    },
+}
+
+
+def _pct_from_spot(price: float, spot: float) -> float:
+    return round(((price - spot) / spot) * 100.0, 2) if spot > 0 else 0.0
+
+
+def build_factor_16_plan(
+    spot: float,
+    atr_14: float | None = None,
+    put_wall: float | None = None,
+    call_wall: float | None = None,
+    max_pain: float | None = None,
+    gamma_regime: str = "neutral",
+    currency: str = "$",
+    spread_pct: float | None = None,
+    ext_vol_ratio: float | None = None,
+) -> dict[str, Any]:
+    spot = float(spot or 0.0)
+    if spot <= 0:
+        return {"ready": False, "reason": "缺少有效现价"}
+
+    atr = float(atr_14) if (atr_14 and atr_14 > 0) else spot * 0.025
+    atr_pct = (atr / spot) * 100.0
+
+    if atr_pct >= 5.0:
+        allocs = (20.0, 35.0, 45.0)
+        base_keep = 18.0
+    elif atr_pct <= 2.0:
+        allocs = (35.0, 40.0, 25.0)
+        base_keep = 32.0
+    else:
+        allocs = (30.0, 40.0, 30.0)
+        base_keep = 25.0
+
+    if gamma_regime == "positive":
+        base_keep = min(40.0, base_keep + 5.0)
+    elif gamma_regime == "negative":
+        base_keep = max(15.0, base_keep - 5.0)
+
+    l1_base = spot - 1.0 * atr
+    if max_pain and 0 < float(max_pain) < spot:
+        l1 = 0.6 * l1_base + 0.4 * float(max_pain)
+    else:
+        l1 = l1_base
+
+    l2 = spot - 2.2 * atr
+    if put_wall and 0 < float(put_wall) < spot:
+        l2 = 0.5 * l2 + 0.5 * max(float(put_wall), spot - 3.2 * atr)
+
+    l3 = spot - 3.6 * atr
+    if put_wall and 0 < float(put_wall) < spot:
+        pw = float(put_wall)
+        l3 = min(pw * 1.01, l2 * 0.96) if l2 > pw else pw
+
+    # 防倒挂排序
+    buy_px = sorted([p for p in (l1, l2, l3) if p > 0], reverse=True)
+    while len(buy_px) < 3:
+        last_p = buy_px[-1] if buy_px else spot * 0.9
+        buy_px.append(last_p * 0.95)
+
+    buy_tiers = [
+        {"tier": "L1", "price": round(buy_px[0], 2), "pct": _pct_from_spot(buy_px[0], spot), "alloc_pct": allocs[0], "src": "ATR/MaxPain"},
+        {"tier": "L2", "price": round(buy_px[1], 2), "pct": _pct_from_spot(buy_px[1], spot), "alloc_pct": allocs[1], "src": "ATR/PutWall"},
+        {"tier": "L3", "price": round(buy_px[2], 2), "pct": _pct_from_spot(buy_px[2], spot), "alloc_pct": allocs[2], "src": "PutWall" if put_wall else "ATR兜底"},
+    ]
+
+    t1 = spot + 1.5 * atr
+    t2 = spot + 3.0 * atr
+    if call_wall and float(call_wall) > spot:
+        cw = float(call_wall)
+        if cw > t1 * 1.03:
+            t2 = min(t2, cw * 0.98)
+    t3 = float(call_wall) if (call_wall and float(call_wall) > t2) else (spot + 4.8 * atr)
+
+    tp_px = sorted([t1, t2, t3])
+    tp_tiers = [
+        {"tier": "T1", "price": round(tp_px[0], 2), "pct": _pct_from_spot(tp_px[0], spot), "trim_pct": 20.0, "src": "ATR(14)"},
+        {"tier": "T2", "price": round(tp_px[1], 2), "pct": _pct_from_spot(tp_px[1], spot), "trim_pct": 30.0, "src": "ATR/CallWall"},
+        {"tier": "T3", "price": round(tp_px[2], 2), "pct": _pct_from_spot(tp_px[2], spot), "trim_pct": 20.0, "src": "CallWall" if (call_wall and float(call_wall) > t2) else "ATR延伸"},
+    ]
+
+    if spread_pct is not None and ext_vol_ratio is not None:
+        if spread_pct > 0.6 or ext_vol_ratio < 0.03:
+            liq_hint = f"流动性偏薄（点差 {spread_pct:.2f}%）：仅限价单，暂停追单"
+        else:
+            liq_hint = f"盘前盘后可分批限价（点差 {spread_pct:.2f}%），控制单笔尺寸"
+    else:
+        liq_hint = "待接入盘口；默认仅限价（Outside RTH），点差 >0.5% 或量能极低时降半"
+
+    return {
+        "ready": True,
+        "currency": currency,
+        "atr_pct": round(atr_pct, 2),
+        "has_options_wall": bool(put_wall or call_wall or max_pain),
+        "buy_tiers": buy_tiers,
+        "tp_tiers": tp_tiers,
+        "core_keep_pct": round(base_keep, 1),
+        "liq_hint": liq_hint,
+    }
+
+
+def _factor_16_slots_from_plan(plan: dict[str, Any]) -> dict[str, str]:
+    if not plan.get("ready"):
+        return {}
+    cur = plan.get("currency", "$")
+    buy_txt = " · ".join(
+        f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, {t['alloc_pct']:.0f}%)"
+        for t in plan["buy_tiers"]
+    )
+    tp_txt = " · ".join(
+        f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, 减{t['trim_pct']:.0f}%)"
+        for t in plan["tp_tiers"]
+    )
+    anchor_txt = "ATR+期权墙" if plan.get("has_options_wall") else "纯ATR通道"
+    return {
+        "buy_tiers_text": buy_txt,
+        "tp_tiers_text": tp_txt,
+        "core_keep_text": f"保留 {plan['core_keep_pct']:.1f}% 底仓（ATR {plan['atr_pct']:.2f}% · {anchor_txt}）",
+        "ext_liq_text": plan["liq_hint"],
+    }
+
+
+def render_factors_6_to_21_panel(
+    symbol: str,
+    cache_entry: dict[str, Any] | None = None,
+    spot: float | None = None,
+    atr_14: float | None = None,
+    put_wall: float | None = None,
+    call_wall: float | None = None,
+    max_pain: float | None = None,
+    gamma_regime: str = "neutral",
+    currency: str = "$",
+    records: list[dict[str, Any]] | None = None,
+) -> None:
+    entry = cache_entry if isinstance(cache_entry, dict) else {}
+    score_map: dict[int, float] = {}
+    for rec in (records or []):
+        if isinstance(rec, dict) and rec.get("factor_id") is not None and rec.get("score") is not None:
+            try:
+                score_map[int(rec["factor_id"])] = float(rec["score"])
+            except (TypeError, ValueError):
+                pass
+
+    groups = [
+        ("06–11 衍生品", [6, 7, 8, 9, 10, 11]),
+        ("12–16 技术面", [12, 13, 14, 15, 16]),
+        ("17–21 宏观命盘", [17, 18, 19, 20, 21]),
+    ]
+
+    g_key = f"p14_6_21_group_{symbol}"
+    g_idx = int(st.session_state.get(g_key, 0))
+    if not (0 <= g_idx < len(groups)):
+        g_idx = 0
+
+    g_cols = st.columns(len(groups), gap="small")
+    for gi, (g_label, g_ids) in enumerate(groups):
+        with g_cols[gi]:
+            if st.button(
+                g_label,
+                key=f"p14_6_21_gbtn_{symbol}_{gi}",
+                type="primary" if gi == g_idx else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state[g_key] = gi
+                st.session_state[f"p14_6_21_factor_{symbol}"] = g_ids[0]
+                st.rerun()
+
+    cur_ids = groups[g_idx][1]
+    f_key = f"p14_6_21_factor_{symbol}"
+    active_id = int(st.session_state.get(f_key, cur_ids[0]))
+    if active_id not in cur_ids:
+        active_id = cur_ids[0]
+
+    f_cols = st.columns(len(cur_ids), gap="small")
+    for fi, fid in enumerate(cur_ids):
+        schema = FACTOR_6_TO_21_SCHEMAS[fid]
+        with f_cols[fi]:
+            if st.button(
+                f"{schema['code']} {schema['title']}",
+                key=f"p14_6_21_fbtn_{symbol}_{fid}",
+                type="primary" if fid == active_id else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state[f_key] = fid
+                st.rerun()
+
+    schema = FACTOR_6_TO_21_SCHEMAS[active_id]
+    raw_slots = entry.get(f"factor_{active_id:02d}_slots")
+    slots_val = dict(raw_slots) if isinstance(raw_slots, dict) else {}
+
+    if active_id == 16 and spot:
+        plan_16 = build_factor_16_plan(
+            spot=spot,
+            atr_14=atr_14,
+            put_wall=put_wall,
+            call_wall=call_wall,
+            max_pain=max_pain,
+            gamma_regime=gamma_regime,
+            currency=currency,
+        )
+        auto_16 = _factor_16_slots_from_plan(plan_16)
+        for k, v in auto_16.items():
+            slots_val.setdefault(k, v)
+
+    rating_txt = f"{score_map[active_id] / 10.0:.1f}/10" if active_id in score_map else "—/10"
+    st.markdown(
+        f"<div style='background:#07193d;border:1px solid #334155;border-radius:10px;"
+        f"padding:12px 16px;margin:8px 0 10px 0;'>"
+        f"<div style='font-size:18px;font-weight:800;color:#f8fafc;'>"
+        f"[{schema['code']}] {schema['title']} — "
+        f"<span style='background:#0f172a;padding:2px 8px;border-radius:6px;border:1px solid #38bdf8;'>{symbol}</span> "
+        f"<span style='font-size:13px;padding:2px 8px;border-radius:999px;background:#0c4a6e;color:#e0f2fe;'>评分 {rating_txt}</span>"
+        f"</div>"
+        f"<div style='color:#94a3b8;font-size:13px;margin-top:4px;'>{schema['subtitle']}</div>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    slot_defs = schema["slots"]
+    for row_start in range(0, len(slot_defs), 2):
+        row_cols = st.columns(2, gap="medium")
+        for col_i in range(2):
+            if row_start + col_i >= len(slot_defs):
+                continue
+            s_key, s_title, s_default = slot_defs[row_start + col_i]
+            s_val = slots_val.get(s_key, s_default)
+            with row_cols[col_i]:
+                st.markdown(
+                    f"<div style='background:#0b1220;border:1px solid #334155;border-radius:10px;"
+                    f"padding:12px 14px;margin-bottom:10px;min-height:84px;'>"
+                    f"<div style='font-weight:700;color:#f8fafc;margin-bottom:6px;'>{s_title}</div>"
+                    f"<div style='color:#cbd5e1;font-size:14px;'>{s_val}</div>"
+                    f"</div>",
+                    unsafe_allow_html=True,
+                )
 def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
     st.markdown(
         f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
