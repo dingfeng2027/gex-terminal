@@ -1239,6 +1239,12 @@ def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
         _reg_map.get(symbol.upper(), {}),
         _payloads_1_5.get(active_idx),
     )
+    scores = [
+    float(r.get("score"))
+    for r in (records or [])
+    if isinstance(r, dict) and r.get("score") is not None
+    ]
+    mean_21 = (sum(scores) / len(scores)) if scores else 50.0
     mean_21 = (sum(scores) / len(scores)) if scores else 50.0
     green_cnt = sum(1 for s in scores if s >= 62.0)
     red_cnt = sum(1 for s in scores if s < 46.0)
