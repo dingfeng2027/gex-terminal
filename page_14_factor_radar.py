@@ -964,9 +964,11 @@ _STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 _BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
 _ZODIACS = ["鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪"]
 
-FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
+FACTOR_1_TO_21_SCHEMAS: dict[int, dict[str, Any]] = {
+    # ── 01–05 核心基础 ──
     1: {
         "code": "01/21",
+        "group": "01–05 核心基础",
         "title": "基本面与市场份额",
         "subtitle": "公司业务底色、产业链位置与盈利质量（无期权墙）",
         "cols": 3,
@@ -982,6 +984,7 @@ FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
     },
     2: {
         "code": "02/21",
+        "group": "01–05 核心基础",
         "title": "宏观周期与 20 年注册周期",
         "subtitle": "全部以公司注册日为基准推算周期、干支与坡向（无期权墙）",
         "cols": 3,
@@ -997,6 +1000,7 @@ FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
     },
     3: {
         "code": "03/21",
+        "group": "01–05 核心基础",
         "title": "财报记录、估值分位与仓位纪律",
         "subtitle": "历史财报表现、事件节点、估值水位与执行规则（无期权墙）",
         "cols": 2,
@@ -1009,6 +1013,7 @@ FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
     },
     4: {
         "code": "04/21",
+        "group": "01–05 核心基础",
         "title": "量价结构、资金流与拥挤度",
         "subtitle": "趋势框架、相对强弱、回撤控制与市场参与度（无期权墙）",
         "cols": 3,
@@ -1023,8 +1028,9 @@ FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
     },
     5: {
         "code": "05/21",
+        "group": "01–05 核心基础",
         "title": "衍生品结构（期权墙 / IV 曲面 / 到期日）",
-        "subtitle": "仅在第 5 因子展示期权墙、行权价分布、IV 曲面与到期日结构",
+        "subtitle": "期权墙、行权价分布、IV 曲面与到期日结构",
         "cols": 2,
         "slots": [
             ("期权墙（Call / Put Wall）", "option_walls"),
@@ -1033,7 +1039,237 @@ FACTOR_1_TO_5_SCHEMAS: dict[int, dict[str, Any]] = {
             ("到期日结构", "expiry_structure"),
         ],
     },
+    # ── 06–11 衍生品与波动率 ──
+    6: {
+        "code": "06/21",
+        "group": "06–11 衍生品",
+        "title": "IV 期限结构与偏度",
+        "subtitle": "近月/次月 IV 差、25D Skew、事件溢价与对冲成本",
+        "cols": 2,
+        "slots": [
+            ("近月 vs 次月 IV", "term_structure"),
+            ("25D Skew 偏度", "skew_25d"),
+            ("财报/事件 IV 溢价", "event_iv_prem"),
+            ("IV 分位与对冲成本", "iv_regime_pct"),
+        ],
+    },
+    7: {
+        "code": "07/21",
+        "group": "06–11 衍生品",
+        "title": "Gamma 敞口与翻转位",
+        "subtitle": "净 Gamma 方向、Zero Gamma 价位与做市商对冲路径",
+        "cols": 2,
+        "slots": [
+            ("净 Gamma 方向", "gamma_regime"),
+            ("Zero Gamma 翻转位", "zero_gamma"),
+            ("日内放大系数", "intraday_amp"),
+            ("断崖风险与磁吸位", "cliff_level"),
+        ],
+    },
+    8: {
+        "code": "08/21",
+        "group": "06–11 衍生品",
+        "title": "未平仓合约与快照变化",
+        "subtitle": "Call/Put OI 净变动、墙体迁移与主力行权价集中度",
+        "cols": 2,
+        "slots": [
+            ("Call/Put OI 净变动", "oi_delta"),
+            ("墙体迁移方向", "wall_shift"),
+            ("主力行权价集中度", "strike_conc"),
+            ("异常大单标记", "unusual_oi"),
+        ],
+    },
+    9: {
+        "code": "09/21",
+        "group": "06–11 衍生品",
+        "title": "成交量/持仓比与活跃度",
+        "subtitle": "Vol/OI 比率、主买主卖占比、末日期权与流动性深度",
+        "cols": 2,
+        "slots": [
+            ("Vol/OI 比率", "vol_oi_ratio"),
+            ("主动买卖盘占比", "aggressor_flow"),
+            ("末日期权占比", "zero_dte_share"),
+            ("流动性深度", "depth_score"),
+        ],
+    },
+    10: {
+        "code": "10/21",
+        "group": "06–11 衍生品",
+        "title": "Max Pain 与结算引力",
+        "subtitle": "Max Pain 价位、现价偏离幅度与结算日历史表现",
+        "cols": 2,
+        "slots": [
+            ("Max Pain 价位", "max_pain_px"),
+            ("现价偏离幅度", "spot_dist_pct"),
+            ("结算日历史表现", "expiry_hist"),
+            ("展期压力", "roll_pressure"),
+        ],
+    },
+    11: {
+        "code": "11/21",
+        "group": "06–11 衍生品",
+        "title": "期权情绪与 PCR 结构",
+        "subtitle": "Volume/OI PCR、极端恐慌贪婪标记与反转确认",
+        "cols": 2,
+        "slots": [
+            ("Volume PCR", "vol_pcr"),
+            ("OI PCR", "oi_pcr"),
+            ("情绪极值标记", "sentiment_tag"),
+            ("反转确认条件", "reversal_cond"),
+        ],
+    },
+    # ── 12–16 技术面与动量 ──
+    12: {
+        "code": "12/21",
+        "group": "12–16 技术面",
+        "title": "多周期趋势与均线排列",
+        "subtitle": "日/周线均线排列、动态支撑阻力与结构破坏点",
+        "cols": 2,
+        "slots": [
+            ("短/中/长均线排列", "ma_alignment"),
+            ("周线趋势方向", "weekly_trend"),
+            ("支撑 / 阻力位", "sr_levels"),
+            ("结构破坏点", "invalidation_px"),
+        ],
+    },
+    13: {
+        "code": "13/21",
+        "group": "12–16 技术面",
+        "title": "动量指标与背离监测",
+        "subtitle": "RSI 状态/背离、MACD 柱状动能与假突破过滤",
+        "cols": 2,
+        "slots": [
+            ("RSI 状态与背离", "rsi_state"),
+            ("MACD 动能", "macd_momentum"),
+            ("加速/减速拐点", "inflection_tag"),
+            ("假突破过滤", "fakeout_filter"),
+        ],
+    },
+    14: {
+        "code": "14/21",
+        "group": "12–16 技术面",
+        "title": "波动通道与 ATR 仓位尺",
+        "subtitle": "ATR(14) 绝对值与占比、通道位置与分批步长",
+        "cols": 2,
+        "slots": [
+            ("ATR(14) 与占比", "atr_abs_pct"),
+            ("布林/通道位置", "channel_pos"),
+            ("建议分批步长", "step_sizing"),
+            ("跳空风险提示", "gap_risk"),
+        ],
+    },
+    15: {
+        "code": "15/21",
+        "group": "12–16 技术面",
+        "title": "成交量确认与突破质量",
+        "subtitle": "量能相对均量、OBV/资金累积与尾盘承接力度",
+        "cols": 2,
+        "slots": [
+            ("量能相对均量", "rel_volume"),
+            ("OBV / 资金累积", "obv_flow"),
+            ("突破有效性", "breakout_q"),
+            ("尾盘承接力度", "close_absorb"),
+        ],
+    },
+    16: {
+        "code": "16/21",
+        "group": "12–16 技术面",
+        "title": "关键价位与分批挂单映射",
+        "subtitle": "ATR(14) 与期权墙自动映射：承接区、止盈区、底仓与盘前盘后",
+        "cols": 2,
+        "slots": [
+            ("三档/多档承接区", "buy_tiers_text"),
+            ("分批止盈区", "tp_tiers_text"),
+            ("核心仓保留比例", "core_keep_text"),
+            ("盘前盘后流动性提示", "ext_liq_text"),
+        ],
+    },
+    # ── 17–21 情绪、宏观与命盘 ──
+    17: {
+        "code": "17/21",
+        "group": "17–21 宏观命盘",
+        "title": "机构持仓与股东变化",
+        "subtitle": "机构增减持倾向、内部人线索、ETF 权重与筹码集中度",
+        "cols": 2,
+        "slots": [
+            ("机构增减持倾向", "inst_flow"),
+            ("内部人交易线索", "insider_clue"),
+            ("ETF 被动权重变化", "etf_weight"),
+            ("筹码集中度评价", "chip_conc"),
+        ],
+    },
+    18: {
+        "code": "18/21",
+        "group": "17–21 宏观命盘",
+        "title": "舆情热度与预期差",
+        "subtitle": "新闻/社交情绪、预期差方向、催化剂日历与噪音过滤",
+        "cols": 2,
+        "slots": [
+            ("舆情热度与情绪", "news_sentiment"),
+            ("预期差方向", "expect_gap"),
+            ("催化剂日历", "catalyst_cal"),
+            ("噪音过滤提示", "noise_filter"),
+        ],
+    },
+    19: {
+        "code": "19/21",
+        "group": "17–21 宏观命盘",
+        "title": "跨资产与供应链联动",
+        "subtitle": "利率/汇率敏感度、同行龙头联动与上下游传导滞后",
+        "cols": 2,
+        "slots": [
+            ("利率/汇率敏感度", "rates_fx_sens"),
+            ("同行龙头联动", "peer_leader"),
+            ("上下游传导滞后", "supply_lag"),
+            ("避险切换信号", "risk_off_sig"),
+        ],
+    },
+    20: {
+        "code": "20/21",
+        "group": "17–21 宏观命盘",
+        "title": "九紫离火与宏观底色",
+        "subtitle": "离火运行业契合度、大周期顺逆风与估值容忍度",
+        "cols": 2,
+        "slots": [
+            ("离火运行业契合度", "lihuo_fit"),
+            ("大周期顺逆风", "macro_wind"),
+            ("估值容忍度变化", "val_tol"),
+            ("阶段观察重点", "stage_focus"),
+        ],
+    },
+    21: {
+        "code": "21/21",
+        "group": "17–21 宏观命盘",
+        "title": "个股干支与个人命盘共振",
+        "subtitle": "各股独立干支/注册日基准、个人匹配度与重点窗口",
+        "cols": 2,
+        "slots": [
+            ("个股干支/注册日基准", "entity_ganzhi"),
+            ("个人匹配度结论", "personal_match"),
+            ("重点窗口提示", "window_alert"),
+            ("综合执行结论", "exec_summary"),
+        ],
+    },
 }
+
+
+def _to_score_10(raw: Any) -> float | None:
+    if raw is None or raw == "":
+        return None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    s10 = (val / 10.0) if val > 10.0 else val
+    return round(max(0.0, min(10.0, s10)), 1)
+
+
+def _score_10_to_light_label(s10: float) -> str:
+    if s10 >= 6.2:
+        return "绿灯·偏多"
+    if s10 >= 4.6:
+        return "黄灯·观望"
+    return "红灯·防守"
 
 
 def _parse_registration_date(val: Any) -> datetime.date | None:
@@ -1056,7 +1292,10 @@ def _calc_registration_pillar(reg_date: datetime.date | None) -> str:
     return f"{_STEMS[idx % 10]}{_BRANCHES[idx % 12]}・{_ZODIACS[idx % 12]}"
 
 
-def _calc_20y_from_registration(reg_date: datetime.date | None, today_ref: datetime.date | None = None) -> str:
+def _calc_20y_from_registration(
+    reg_date: datetime.date | None,
+    today_ref: datetime.date | None = None,
+) -> str:
     if not reg_date:
         return "待录入公司注册日"
     ref = today_ref or datetime.date.today()
@@ -1080,116 +1319,10 @@ def _format_slot_value(value: Any) -> str:
 
 
 def _format_section_score_10(val: Any) -> str:
-    if val is None or val == "":
-        return "—/10"
-    try:
-        num = max(0.0, min(10.0, float(val)))
-        return f"{num:.1f}/10"
-    except (TypeError, ValueError):
-        return f"{val}/10"
+    s10 = _to_score_10(val)
+    return f"{s10:.1f}/10" if s10 is not None else "—/10"
 
 
-def _render_single_factor_page(
-    factor_idx: int,
-    ticker: str,
-    registry_entry: dict[str, Any] | None = None,
-    factor_payload: dict[str, Any] | None = None,
-    status_badge: str = "骨架待填数",
-    score_10: float | int | None = None,
-) -> None:
-    schema = FACTOR_1_TO_5_SCHEMAS[factor_idx]
-    reg = registry_entry or {}
-    payload = dict(factor_payload or {})
-    reg_date = _parse_registration_date(
-        reg.get("registration_date") or payload.get("registration_date")
-    )
-
-    if factor_idx == 1 and not payload.get("registration_date"):
-        payload["registration_date"] = (
-            reg_date.isoformat() if reg_date else "待录入公司注册日"
-        )
-    if factor_idx == 2:
-        if not payload.get("reg_pillar"):
-            payload["reg_pillar"] = _calc_registration_pillar(reg_date)
-        if not payload.get("cycle_20y"):
-            payload["cycle_20y"] = _calc_20y_from_registration(reg_date)
-
-    raw_score = (
-        score_10
-        if score_10 is not None
-        else payload.get("score_10", payload.get("section_score_10"))
-    )
-    score_badge = _format_section_score_10(raw_score)
-
-    slots: list[tuple[str, str]] = schema["slots"]
-    filled = sum(1 for _, key in slots if payload.get(key) not in (None, "", [], {}))
-
-    with st.container(border=True):
-        h_left, h_right = st.columns([4.2, 1.0], vertical_alignment="center")
-        with h_left:
-            st.markdown(
-                f"<div style='display:flex; align-items:center; gap:12px; flex-wrap:wrap;'>"
-                f"<span style='font-size:22px; font-weight:700; color:#f8fafc;'>"
-                f"[{schema['code']}] {schema['title']} — "
-                f"<code style='font-size:16px; padding:2px 6px; border-radius:6px;'>{ticker}</code>"
-                f"</span>"
-                f"<span style='font-size:14px; font-weight:700; color:#38bdf8; "
-                f"background:#0f172a; border:1px solid #38bdf8; "
-                f"padding:3px 10px; border-radius:999px;'>"
-                f"评分 {score_badge}"
-                f"</span>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-            st.caption(schema["subtitle"])
-        with h_right:
-            st.caption(f"状态：{status_badge}")
-            st.caption(f"槽位：{filled}/{len(slots)}")
-
-        col_count = schema["cols"]
-        for row_start in range(0, len(slots), col_count):
-            row_slots = slots[row_start : row_start + col_count]
-            cols = st.columns(col_count, border=True)
-            for col, (label, key) in zip(cols, row_slots):
-                with col:
-                    st.markdown(f"**{label}**")
-                    st.write(_format_slot_value(payload.get(key)))
-
-        with st.expander("预留数据源绑定槽位（后续接接口用）", expanded=False):
-            st.json(
-                {
-                    "ticker": ticker,
-                    "factor_idx": factor_idx,
-                    "section_score_10": raw_score,
-                    "registration_date_source": "company_registry.json -> registration_date",
-                    "slot_keys": [key for _, key in slots],
-                }
-            )
-
-
-def render_factors_1_to_5_pages(
-    ticker: str,
-    registry_map: dict[str, dict[str, Any]] | None = None,
-    payloads_by_factor: dict[int, dict[str, Any]] | None = None,
-    mode: str = "tabs",
-) -> None:
-    sym = ticker.upper()
-    reg_entry = (registry_map or {}).get(sym, {})
-    payloads = payloads_by_factor or {}
-
-    if mode == "stack":
-        for idx in range(1, 6):
-            _render_single_factor_page(idx, sym, reg_entry, payloads.get(idx))
-        return
-
-    tab_labels = [
-        f"{FACTOR_1_TO_5_SCHEMAS[i]['code']} {FACTOR_1_TO_5_SCHEMAS[i]['title']}"
-        for i in range(1, 6)
-    ]
-    tabs = st.tabs(tab_labels)
-    for idx, tab in enumerate(tabs, start=1):
-        with tab:
-            _render_single_factor_page(idx, sym, reg_entry, payloads.get(idx))
 def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
     if not os.path.exists(_REGISTRY_FILE):
         return {}
@@ -1201,205 +1334,6 @@ def _load_registry_map_for_factors() -> dict[str, dict[str, Any]]:
         return {str(k).upper(): v for k, v in raw.items() if isinstance(v, dict)}
     except Exception:
         return {}
-
-
-FACTOR_6_TO_21_SCHEMAS: dict[int, dict[str, Any]] = {
-    # 06-11: 衍生品与波动率深挖
-    6: {
-        "code": "06/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "IV 期限结构与偏度",
-        "subtitle": "近月/次月 IV 差、25D Skew、事件溢价与对冲成本",
-        "slots": [
-            ("term_structure", "近月 vs 次月 IV", "待接入数据源"),
-            ("skew_25d", "25D Skew 偏度", "待接入数据源"),
-            ("event_iv_prem", "财报/事件 IV 溢价", "待接入数据源"),
-            ("iv_regime_pct", "IV 分位与对冲成本", "待接入数据源"),
-        ],
-    },
-    7: {
-        "code": "07/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "Gamma 敞口与翻转位",
-        "subtitle": "净 Gamma 方向、Zero Gamma 价位与做市商对冲路径",
-        "slots": [
-            ("gamma_regime", "净 Gamma 方向", "待接入数据源"),
-            ("zero_gamma", "Zero Gamma 翻转位", "待接入数据源"),
-            ("intraday_amp", "日内放大系数", "待接入数据源"),
-            ("cliff_level", "断崖风险与磁吸位", "待接入数据源"),
-        ],
-    },
-    8: {
-        "code": "08/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "未平仓合约与快照变化",
-        "subtitle": "Call/Put OI 净变动、墙体迁移与主力行权价集中度",
-        "slots": [
-            ("oi_delta", "Call/Put OI 净变动", "待接入数据源"),
-            ("wall_shift", "墙体迁移方向", "待接入数据源"),
-            ("strike_conc", "主力行权价集中度", "待接入数据源"),
-            ("unusual_oi", "异常大单标记", "待接入数据源"),
-        ],
-    },
-    9: {
-        "code": "09/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "成交量/持仓比与活跃度",
-        "subtitle": "Vol/OI 比率、主买主卖占比、末日期权与流动性深度",
-        "slots": [
-            ("vol_oi_ratio", "Vol/OI 比率", "待接入数据源"),
-            ("aggressor_flow", "主动买卖盘占比", "待接入数据源"),
-            ("zero_dte_share", "末日期权占比", "待接入数据源"),
-            ("depth_score", "流动性深度", "待接入数据源"),
-        ],
-    },
-    10: {
-        "code": "10/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "Max Pain 与结算引力",
-        "subtitle": "Max Pain 价位、现价偏离幅度与结算日历史表现",
-        "slots": [
-            ("max_pain_px", "Max Pain 价位", "待接入数据源"),
-            ("spot_dist_pct", "现价偏离幅度", "待接入数据源"),
-            ("expiry_hist", "结算日历史表现", "待接入数据源"),
-            ("roll_pressure", "展期压力", "待接入数据源"),
-        ],
-    },
-    11: {
-        "code": "11/21",
-        "group": "06-11 衍生品与波动率",
-        "title": "期权情绪与 PCR 结构",
-        "subtitle": "Volume/OI PCR、极端恐慌贪婪标记与反转确认",
-        "slots": [
-            ("vol_pcr", "Volume PCR", "待接入数据源"),
-            ("oi_pcr", "OI PCR", "待接入数据源"),
-            ("sentiment_tag", "情绪极值标记", "待接入数据源"),
-            ("reversal_cond", "反转确认条件", "待接入数据源"),
-        ],
-    },
-    # 12-16: 技术面与动量结构
-    12: {
-        "code": "12/21",
-        "group": "12-16 技术面与动量",
-        "title": "多周期趋势与均线排列",
-        "subtitle": "日/周线均线排列、动态支撑阻力与结构破坏点",
-        "slots": [
-            ("ma_alignment", "短/中/长均线排列", "待接入数据源"),
-            ("weekly_trend", "周线趋势方向", "待接入数据源"),
-            ("sr_levels", "支撑 / 阻力位", "待接入数据源"),
-            ("invalidation_px", "结构破坏点", "待接入数据源"),
-        ],
-    },
-    13: {
-        "code": "13/21",
-        "group": "12-16 技术面与动量",
-        "title": "动量指标与背离监测",
-        "subtitle": "RSI 状态/背离、MACD 柱状动能与假突破过滤",
-        "slots": [
-            ("rsi_state", "RSI 状态与背离", "待接入数据源"),
-            ("macd_momentum", "MACD 动能", "待接入数据源"),
-            ("inflection_tag", "加速/减速拐点", "待接入数据源"),
-            ("fakeout_filter", "假突破过滤", "待接入数据源"),
-        ],
-    },
-    14: {
-        "code": "14/21",
-        "group": "12-16 技术面与动量",
-        "title": "波动通道与 ATR 仓位尺",
-        "subtitle": "ATR(14) 绝对值与占比、通道位置与分批步长",
-        "slots": [
-            ("atr_abs_pct", "ATR(14) 与占比", "待接入数据源"),
-            ("channel_pos", "布林/通道位置", "待接入数据源"),
-            ("step_sizing", "建议分批步长", "待接入数据源"),
-            ("gap_risk", "跳空风险提示", "待接入数据源"),
-        ],
-    },
-    15: {
-        "code": "15/21",
-        "group": "12-16 技术面与动量",
-        "title": "成交量确认与突破质量",
-        "subtitle": "量能相对均量、OBV/资金累积与尾盘承接力度",
-        "slots": [
-            ("rel_volume", "量能相对均量", "待接入数据源"),
-            ("obv_flow", "OBV / 资金累积", "待接入数据源"),
-            ("breakout_q", "突破有效性", "待接入数据源"),
-            ("close_absorb", "尾盘承接力度", "待接入数据源"),
-        ],
-    },
-    16: {
-        "code": "16/21",
-        "group": "12-16 技术面与动量",
-        "title": "关键价位与分批挂单映射",
-        "subtitle": "ATR(14) 与期权墙自动映射：承接区、止盈区、底仓与盘前盘后",
-        "slots": [
-            ("buy_tiers_text", "三档/多档承接区", "待计算"),
-            ("tp_tiers_text", "分批止盈区", "待计算"),
-            ("core_keep_text", "核心仓保留比例", "待计算"),
-            ("ext_liq_text", "盘前盘后流动性提示", "待计算"),
-        ],
-    },
-    # 17-21: 情绪、宏观与命盘共振
-    17: {
-        "code": "17/21",
-        "group": "17-21 情绪、宏观与命盘",
-        "title": "机构持仓与股东变化",
-        "subtitle": "机构增减持倾向、内部人线索、ETF 权重与筹码集中度",
-        "slots": [
-            ("inst_flow", "机构增减持倾向", "待接入数据源"),
-            ("insider_clue", "内部人交易线索", "待接入数据源"),
-            ("etf_weight", "ETF 被动权重变化", "待接入数据源"),
-            ("chip_conc", "筹码集中度评价", "待接入数据源"),
-        ],
-    },
-    18: {
-        "code": "18/21",
-        "group": "17-21 情绪、宏观与命盘",
-        "title": "舆情热度与预期差",
-        "subtitle": "新闻/社交情绪、预期差方向、催化剂日历与噪音过滤",
-        "slots": [
-            ("news_sentiment", "舆情热度与情绪", "待接入数据源"),
-            ("expect_gap", "预期差方向", "待接入数据源"),
-            ("catalyst_cal", "催化剂日历", "待接入数据源"),
-            ("noise_filter", "噪音过滤提示", "待接入数据源"),
-        ],
-    },
-    19: {
-        "code": "19/21",
-        "group": "17-21 情绪、宏观与命盘",
-        "title": "跨资产与供应链联动",
-        "subtitle": "利率/汇率敏感度、同行龙头联动与上下游传导滞后",
-        "slots": [
-            ("rates_fx_sens", "利率/汇率敏感度", "待接入数据源"),
-            ("peer_leader", "同行龙头联动", "待接入数据源"),
-            ("supply_lag", "上下游传导滞后", "待接入数据源"),
-            ("risk_off_sig", "避险切换信号", "待接入数据源"),
-        ],
-    },
-    20: {
-        "code": "20/21",
-        "group": "17-21 情绪、宏观与命盘",
-        "title": "九紫离火与宏观底色",
-        "subtitle": "离火运行业契合度、大周期顺逆风与估值容忍度",
-        "slots": [
-            ("lihuo_fit", "离火运行业契合度", "待接入数据源"),
-            ("macro_wind", "大周期顺逆风", "待接入数据源"),
-            ("val_tol", "估值容忍度变化", "待接入数据源"),
-            ("stage_focus", "阶段观察重点", "待接入数据源"),
-        ],
-    },
-    21: {
-        "code": "21/21",
-        "group": "17-21 情绪、宏观与命盘",
-        "title": "个股干支与个人命盘共振",
-        "subtitle": "各股独立干支/注册日基准、个人匹配度与重点窗口",
-        "slots": [
-            ("entity_ganzhi", "个股干支/注册日基准", "待接入数据源"),
-            ("personal_match", "个人匹配度结论", "待接入数据源"),
-            ("window_alert", "重点窗口提示", "待接入数据源"),
-            ("exec_summary", "综合执行结论", "待接入数据源"),
-        ],
-    },
-}
 
 
 def _pct_from_spot(price: float, spot: float) -> float:
@@ -1440,30 +1374,23 @@ def build_factor_16_plan(
         base_keep = max(15.0, base_keep - 5.0)
 
     l1_base = spot - 1.0 * atr
-    if max_pain and 0 < float(max_pain) < spot:
-        l1 = 0.6 * l1_base + 0.4 * float(max_pain)
-    else:
-        l1 = l1_base
-
+    l1 = (0.6 * l1_base + 0.4 * float(max_pain)) if (max_pain and 0 < float(max_pain) < spot) else l1_base
     l2 = spot - 2.2 * atr
     if put_wall and 0 < float(put_wall) < spot:
         l2 = 0.5 * l2 + 0.5 * max(float(put_wall), spot - 3.2 * atr)
-
     l3 = spot - 3.6 * atr
     if put_wall and 0 < float(put_wall) < spot:
         pw = float(put_wall)
         l3 = min(pw * 1.01, l2 * 0.96) if l2 > pw else pw
 
-    # 防倒挂排序
     buy_px = sorted([p for p in (l1, l2, l3) if p > 0], reverse=True)
     while len(buy_px) < 3:
-        last_p = buy_px[-1] if buy_px else spot * 0.9
-        buy_px.append(last_p * 0.95)
+        buy_px.append((buy_px[-1] if buy_px else spot * 0.9) * 0.95)
 
     buy_tiers = [
-        {"tier": "L1", "price": round(buy_px[0], 2), "pct": _pct_from_spot(buy_px[0], spot), "alloc_pct": allocs[0], "src": "ATR/MaxPain"},
-        {"tier": "L2", "price": round(buy_px[1], 2), "pct": _pct_from_spot(buy_px[1], spot), "alloc_pct": allocs[1], "src": "ATR/PutWall"},
-        {"tier": "L3", "price": round(buy_px[2], 2), "pct": _pct_from_spot(buy_px[2], spot), "alloc_pct": allocs[2], "src": "PutWall" if put_wall else "ATR兜底"},
+        {"tier": "L1", "price": round(buy_px[0], 2), "pct": _pct_from_spot(buy_px[0], spot), "alloc_pct": allocs[0]},
+        {"tier": "L2", "price": round(buy_px[1], 2), "pct": _pct_from_spot(buy_px[1], spot), "alloc_pct": allocs[1]},
+        {"tier": "L3", "price": round(buy_px[2], 2), "pct": _pct_from_spot(buy_px[2], spot), "alloc_pct": allocs[2]},
     ]
 
     t1 = spot + 1.5 * atr
@@ -1473,21 +1400,21 @@ def build_factor_16_plan(
         if cw > t1 * 1.03:
             t2 = min(t2, cw * 0.98)
     t3 = float(call_wall) if (call_wall and float(call_wall) > t2) else (spot + 4.8 * atr)
-
     tp_px = sorted([t1, t2, t3])
     tp_tiers = [
-        {"tier": "T1", "price": round(tp_px[0], 2), "pct": _pct_from_spot(tp_px[0], spot), "trim_pct": 20.0, "src": "ATR(14)"},
-        {"tier": "T2", "price": round(tp_px[1], 2), "pct": _pct_from_spot(tp_px[1], spot), "trim_pct": 30.0, "src": "ATR/CallWall"},
-        {"tier": "T3", "price": round(tp_px[2], 2), "pct": _pct_from_spot(tp_px[2], spot), "trim_pct": 20.0, "src": "CallWall" if (call_wall and float(call_wall) > t2) else "ATR延伸"},
+        {"tier": "T1", "price": round(tp_px[0], 2), "pct": _pct_from_spot(tp_px[0], spot), "trim_pct": 20.0},
+        {"tier": "T2", "price": round(tp_px[1], 2), "pct": _pct_from_spot(tp_px[1], spot), "trim_pct": 30.0},
+        {"tier": "T3", "price": round(tp_px[2], 2), "pct": _pct_from_spot(tp_px[2], spot), "trim_pct": 20.0},
     ]
 
     if spread_pct is not None and ext_vol_ratio is not None:
-        if spread_pct > 0.6 or ext_vol_ratio < 0.03:
-            liq_hint = f"流动性偏薄（点差 {spread_pct:.2f}%）：仅限价单，暂停追单"
-        else:
-            liq_hint = f"盘前盘后可分批限价（点差 {spread_pct:.2f}%），控制单笔尺寸"
+        liq_hint = (
+            f"流动性偏薄（点差 {spread_pct:.2f}%）：仅限价单，暂停追单"
+            if (spread_pct > 0.6 or ext_vol_ratio < 0.03)
+            else f"盘前盘后可分批限价（点差 {spread_pct:.2f}%），控制单笔尺寸"
+        )
     else:
-        liq_hint = "待接入盘口；默认仅限价（Outside RTH），点差 >0.5% 或量能极低时降半"
+        liq_hint = "默认仅限价（Outside RTH），点差 >0.5% 或量能极低时降半"
 
     return {
         "ready": True,
@@ -1505,51 +1432,248 @@ def _factor_16_slots_from_plan(plan: dict[str, Any]) -> dict[str, str]:
     if not plan.get("ready"):
         return {}
     cur = plan.get("currency", "$")
-    buy_txt = " · ".join(
-        f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, {t['alloc_pct']:.0f}%)"
-        for t in plan["buy_tiers"]
-    )
-    tp_txt = " · ".join(
-        f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, 减{t['trim_pct']:.0f}%)"
-        for t in plan["tp_tiers"]
-    )
-    anchor_txt = "ATR+期权墙" if plan.get("has_options_wall") else "纯ATR通道"
     return {
-        "buy_tiers_text": buy_txt,
-        "tp_tiers_text": tp_txt,
-        "core_keep_text": f"保留 {plan['core_keep_pct']:.1f}% 底仓（ATR {plan['atr_pct']:.2f}% · {anchor_txt}）",
+        "buy_tiers_text": " · ".join(
+            f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, {t['alloc_pct']:.0f}%)"
+            for t in plan["buy_tiers"]
+        ),
+        "tp_tiers_text": " · ".join(
+            f"{t['tier']} {cur}{t['price']:.2f} ({t['pct']:+.1f}%, 减{t['trim_pct']:.0f}%)"
+            for t in plan["tp_tiers"]
+        ),
+        "core_keep_text": f"保留 {plan['core_keep_pct']:.1f}% 底仓（ATR {plan['atr_pct']:.2f}% · {'ATR+期权墙' if plan.get('has_options_wall') else '纯ATR通道'}）",
         "ext_liq_text": plan["liq_hint"],
     }
 
 
-def render_factors_6_to_21_panel(
-    symbol: str,
-    cache_entry: dict[str, Any] | None = None,
-    spot: float | None = None,
-    atr_14: float | None = None,
-    put_wall: float | None = None,
-    call_wall: float | None = None,
-    max_pain: float | None = None,
-    gamma_regime: str = "neutral",
-    currency: str = "$",
-    records: list[dict[str, Any]] | None = None,
+def _render_single_factor_page(
+    factor_idx: int,
+    ticker: str,
+    registry_entry: dict[str, Any] | None = None,
+    factor_payload: dict[str, Any] | None = None,
+    status_badge: str = "骨架待填数",
+    score_10: float | int | None = None,
 ) -> None:
-    entry = cache_entry if isinstance(cache_entry, dict) else {}
-    score_map: dict[int, float] = {}
-    for rec in (records or []):
-        if isinstance(rec, dict) and rec.get("factor_id") is not None and rec.get("score") is not None:
-            try:
-                score_map[int(rec["factor_id"])] = float(rec["score"])
-            except (TypeError, ValueError):
-                pass
+    schema = FACTOR_1_TO_21_SCHEMAS[factor_idx]
+    reg = registry_entry or {}
+    payload = dict(factor_payload or {})
+    reg_date = _parse_registration_date(
+        reg.get("registration_date") or payload.get("registration_date")
+    )
 
+    if factor_idx == 1 and not payload.get("registration_date"):
+        payload["registration_date"] = reg_date.isoformat() if reg_date else "待录入公司注册日"
+    if factor_idx == 2:
+        if not payload.get("reg_pillar"):
+            payload["reg_pillar"] = _calc_registration_pillar(reg_date)
+        if not payload.get("cycle_20y"):
+            payload["cycle_20y"] = _calc_20y_from_registration(reg_date)
+
+    raw_score = score_10 if score_10 is not None else payload.get("score_10", payload.get("section_score_10"))
+    score_badge = _format_section_score_10(raw_score)
+    slots: list[tuple[str, str]] = schema["slots"]
+    filled = sum(1 for _, key in slots if payload.get(key) not in (None, "", [], {}))
+    auto_status = "已接数据" if filled == len(slots) else (f"部分接入" if filled > 0 else status_badge)
+
+    with st.container(border=True):
+        h_left, h_right = st.columns([4.2, 1.0], vertical_alignment="center")
+        with h_left:
+            st.markdown(
+                f"<div style='display:flex; align-items:center; gap:12px; flex-wrap:wrap;'>"
+                f"<span style='font-size:22px; font-weight:700; color:#f8fafc;'>"
+                f"[{schema['code']}] {schema['title']} — "
+                f"<code style='font-size:16px; padding:2px 6px; border-radius:6px;'>{ticker}</code>"
+                f"</span>"
+                f"<span style='font-size:14px; font-weight:700; color:#38bdf8; "
+                f"background:#0f172a; border:1px solid #38bdf8; "
+                f"padding:3px 10px; border-radius:999px;'>"
+                f"评分 {score_badge}"
+                f"</span>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            st.caption(schema["subtitle"])
+        with h_right:
+            st.caption(f"状态：{auto_status}")
+            st.caption(f"槽位：{filled}/{len(slots)}")
+
+        col_count = schema["cols"]
+        for row_start in range(0, len(slots), col_count):
+            row_slots = slots[row_start : row_start + col_count]
+            cols = st.columns(col_count, border=True)
+            for col, (label, key) in zip(cols, row_slots):
+                with col:
+                    st.markdown(f"**{label}**")
+                    st.write(_format_slot_value(payload.get(key)))
+
+        with st.expander("预留数据源绑定槽位（后续接接口用）", expanded=False):
+            st.json(
+                {
+                    "ticker": ticker,
+                    "factor_idx": factor_idx,
+                    "section_score_10": _to_score_10(raw_score),
+                    "registration_date_source": "company_registry.json -> registration_date",
+                    "slot_keys": [key for _, key in slots],
+                }
+            )
+
+
+def _build_factor_payloads_1_to_21(
+    sym: str,
+    spot: float,
+    mw_row: dict[str, Any],
+    yf_snap: dict[str, Any],
+    er_info: dict[str, Any],
+    p9_meta: dict[str, Any],
+    reg_entry: dict[str, Any],
+    cw_val: float,
+    pw_val: float,
+    max_pain_px: float,
+    gex_val: float,
+    rvol_v: float,
+    ann_vol: float,
+    hi52_v: float,
+    lo52_v: float,
+    dd_from_hi_pct: float,
+    rel_spread: float,
+    is_opex_week: bool,
+    now_dt: datetime.datetime,
+    currency: str = "$",
+) -> dict[int, dict[str, Any]]:
+    peers = DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])
+    rev_g = yf_snap.get("rev_growth")
+    pe_v = yf_snap.get("pe")
+    ma20 = yf_snap.get("ma20")
+    ma50 = yf_snap.get("ma50")
+    ma200 = yf_snap.get("ma200")
+    earn_next = (p9_meta.get("earn_dates") or [None])[0] or er_info.get("next_date")
+    atr_est = round(spot * max(ann_vol / np.sqrt(252.0), 0.015), 2)
+    gamma_regime = "positive" if gex_val >= 0 else "negative"
+    plan_16 = build_factor_16_plan(
+        spot=spot,
+        atr_14=atr_est,
+        put_wall=pw_val,
+        call_wall=cw_val,
+        max_pain=max_pain_px,
+        gamma_regime=gamma_regime,
+        currency=currency,
+    )
+
+    return {
+        1: {
+            "main_business": reg_entry.get("main_business") or mw_row.get("sector") or yf_snap.get("name"),
+            "market_positioning": reg_entry.get("market_positioning"),
+            "supply_chain": ", ".join(peers),
+            "registration_date": reg_entry.get("registration_date"),
+            "margins": f"ROE {yf_snap['roe']:.1f}%" if yf_snap.get("roe") is not None else None,
+            "revenue_growth": f"{rev_g:+.1f}%" if rev_g is not None else None,
+            "market_share": reg_entry.get("market_share"),
+        },
+        2: {
+            "macro_impact": "九紫离火运宏观背景",
+            "solar_term_tip": now_dt.strftime("%Y-%m"),
+        },
+        3: {
+            "next_events": str(earn_next) if earn_next else None,
+            "valuation_percentile": f"PE {pe_v:.1f}x" if pe_v else None,
+            "position_rules": "三档承接 / 分批止盈 / 保留底仓",
+        },
+        4: {
+            "ma_and_extremes": f"MA20 {currency}{ma20:.2f} / MA50 {currency}{ma50:.2f}" if (ma20 and ma50) else f"52W {currency}{lo52_v:.2f}~{currency}{hi52_v:.2f}",
+            "relative_strength": f"相对大盘 {rel_spread:+.2f}%",
+            "max_drawdown": f"距52周高点 {dd_from_hi_pct:.1f}%",
+            "turnover_and_flows": f"量比 {rvol_v:.2f}x",
+        },
+        5: {
+            "option_walls": f"Call {currency}{cw_val:.2f} / Put {currency}{pw_val:.2f}",
+            "iv_surface": f"年化波动率 {ann_vol * 100:.1f}%",
+            "expiry_structure": "结算周" if is_opex_week else "常规周",
+        },
+        7: {
+            "gamma_regime": "正 Gamma" if gex_val >= 0 else "负 Gamma",
+            "cliff_level": f"MaxPain {currency}{max_pain_px:.2f} / PutWall {currency}{pw_val:.2f}",
+        },
+        10: {
+            "max_pain_px": f"{currency}{max_pain_px:.2f}",
+            "spot_dist_pct": f"{_pct_from_spot(max_pain_px, spot):+.2f}%",
+        },
+        12: {
+            "ma_alignment": f"MA20 {currency}{ma20:.2f} / MA50 {currency}{ma50:.2f} / MA200 {currency}{ma200:.2f}" if (ma20 and ma50 and ma200) else None,
+            "sr_levels": f"支撑 {currency}{pw_val:.2f} / 阻力 {currency}{cw_val:.2f}",
+        },
+        14: {
+            "atr_abs_pct": f"{currency}{atr_est:.2f} ({atr_est / max(spot, 1e-6) * 100:.2f}%)",
+        },
+        15: {
+            "rel_volume": f"{rvol_v:.2f}x",
+        },
+        16: _factor_16_slots_from_plan(plan_16),
+        19: {
+            "peer_leader": ", ".join(peers),
+        },
+        20: {
+            "lihuo_fit": f"公司属{p9_meta.get('stock_el', '火')}",
+        },
+    }
+
+
+def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
+    st.markdown(
+        f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
+        f"padding:10px 14px; margin:14px 0 8px 0; font-size:19px; font-weight:800; color:#f8fafc;'>"
+        f"📋 统计21个因素的结果（10分制）— {symbol}</div>",
+        unsafe_allow_html=True,
+    )
+    _reg_map = _load_registry_map_for_factors()
+    entry = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(symbol.upper(), {})
+    payloads_raw = entry.get("factors_01_21_slots") or entry.get("factors_01_05_slots") or {}
+    payloads_1_21 = payloads_raw if isinstance(payloads_raw, dict) else {}
+
+    # 10 分制归一化
+    score_map_10: dict[int, float] = {}
+    scores_10_list: list[float] = []
+    for i, r in enumerate(records or [], start=1):
+        if not isinstance(r, dict):
+            continue
+        idx_num = int(r.get("idx") or r.get("factor_id") or i)
+        s10 = _to_score_10(r.get("score"))
+        if s10 is None:
+            s10 = 5.0
+        r["score_10"] = s10
+        r["light"] = _score_10_to_light_label(s10)
+        score_map_10[idx_num] = s10
+        scores_10_list.append(s10)
+
+    total_10 = round(sum(scores_10_list), 1)
+    avg_21_10 = round(total_10 / 21.0, 2)
+    green_cnt = sum(1 for s in scores_10_list if s >= 6.2)
+    yellow_cnt = sum(1 for s in scores_10_list if 4.6 <= s < 6.2)
+    red_cnt = sum(1 for s in scores_10_list if s < 4.6)
+
+    entry.update({
+        "score_21_10": avg_21_10,
+        "total_21_10": total_10,
+        "score_21": round(avg_21_10 * 10.0, 1),
+        "bias_21": max(-1.0, min(1.0, (avg_21_10 - 5.4) / 1.8)),
+        "net_signal": (green_cnt - red_cnt) / 21.0,
+    })
+
+    k1, k2, k3, k4, k5 = st.columns(5)
+    k1.metric("21项合计", f"{total_10:.1f} / 210")
+    k2.metric("÷21 均分", f"{avg_21_10:.2f} / 10")
+    k3.metric("绿灯偏多", f"{green_cnt} / 21")
+    k4.metric("黄灯观望", f"{yellow_cnt} / 21")
+    k5.metric("红灯防守", f"{red_cnt} / 21")
+
+    # 统一 4 组按钮导航（01-05 / 06-11 / 12-16 / 17-21）
     groups = [
+        ("01–05 核心基础", [1, 2, 3, 4, 5]),
         ("06–11 衍生品", [6, 7, 8, 9, 10, 11]),
         ("12–16 技术面", [12, 13, 14, 15, 16]),
         ("17–21 宏观命盘", [17, 18, 19, 20, 21]),
     ]
-
-    g_key = f"p14_6_21_group_{symbol}"
+    g_key = f"p14_group_{symbol}"
+    f_key = f"p14_active_factor_{symbol}"
     g_idx = int(st.session_state.get(g_key, 0))
     if not (0 <= g_idx < len(groups)):
         g_idx = 0
@@ -1559,393 +1683,62 @@ def render_factors_6_to_21_panel(
         with g_cols[gi]:
             if st.button(
                 g_label,
-                key=f"p14_6_21_gbtn_{symbol}_{gi}",
+                key=f"p14_gbtn_{symbol}_{gi}",
                 type="primary" if gi == g_idx else "secondary",
                 use_container_width=True,
             ):
                 st.session_state[g_key] = gi
-                st.session_state[f"p14_6_21_factor_{symbol}"] = g_ids[0]
+                st.session_state[f_key] = g_ids[0]
                 st.rerun()
 
     cur_ids = groups[g_idx][1]
-    f_key = f"p14_6_21_factor_{symbol}"
-    active_id = int(st.session_state.get(f_key, cur_ids[0]))
-    if active_id not in cur_ids:
-        active_id = cur_ids[0]
+    active_idx = int(st.session_state.get(f_key, cur_ids[0]))
+    if active_idx not in cur_ids:
+        active_idx = cur_ids[0]
 
-    f_cols = st.columns(len(cur_ids), gap="small")
+    btn_cols = st.columns(len(cur_ids), gap="small")
     for fi, fid in enumerate(cur_ids):
-        schema = FACTOR_6_TO_21_SCHEMAS[fid]
-        with f_cols[fi]:
+        schema = FACTOR_1_TO_21_SCHEMAS[fid]
+        with btn_cols[fi]:
             if st.button(
                 f"{schema['code']} {schema['title']}",
-                key=f"p14_6_21_fbtn_{symbol}_{fid}",
-                type="primary" if fid == active_id else "secondary",
+                key=f"p14_fbtn_{symbol}_{fid}",
+                type="primary" if fid == active_idx else "secondary",
                 use_container_width=True,
             ):
                 st.session_state[f_key] = fid
                 st.rerun()
 
-    schema = FACTOR_6_TO_21_SCHEMAS[active_id]
-    raw_slots = entry.get(f"factor_{active_id:02d}_slots")
-    slots_val = dict(raw_slots) if isinstance(raw_slots, dict) else {}
-
-    if active_id == 16 and spot:
-        plan_16 = build_factor_16_plan(
-            spot=spot,
-            atr_14=atr_14,
-            put_wall=put_wall,
-            call_wall=call_wall,
-            max_pain=max_pain,
-            gamma_regime=gamma_regime,
-            currency=currency,
-        )
-        auto_16 = _factor_16_slots_from_plan(plan_16)
-        for k, v in auto_16.items():
-            slots_val.setdefault(k, v)
-
-    rating_txt = f"{score_map[active_id] / 10.0:.1f}/10" if active_id in score_map else "—/10"
-    st.markdown(
-        f"<div style='background:#07193d;border:1px solid #334155;border-radius:10px;"
-        f"padding:12px 16px;margin:8px 0 10px 0;'>"
-        f"<div style='font-size:18px;font-weight:800;color:#f8fafc;'>"
-        f"[{schema['code']}] {schema['title']} — "
-        f"<span style='background:#0f172a;padding:2px 8px;border-radius:6px;border:1px solid #38bdf8;'>{symbol}</span> "
-        f"<span style='font-size:13px;padding:2px 8px;border-radius:999px;background:#0c4a6e;color:#e0f2fe;'>评分 {rating_txt}</span>"
-        f"</div>"
-        f"<div style='color:#94a3b8;font-size:13px;margin-top:4px;'>{schema['subtitle']}</div>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-
-    slot_defs = schema["slots"]
-    for row_start in range(0, len(slot_defs), 2):
-        row_cols = st.columns(2, gap="medium")
-        for col_i in range(2):
-            if row_start + col_i >= len(slot_defs):
-                continue
-            s_key, s_title, s_default = slot_defs[row_start + col_i]
-            s_val = slots_val.get(s_key, s_default)
-            with row_cols[col_i]:
-                st.markdown(
-                    f"<div style='background:#0b1220;border:1px solid #334155;border-radius:10px;"
-                    f"padding:12px 14px;margin-bottom:10px;min-height:84px;'>"
-                    f"<div style='font-weight:700;color:#f8fafc;margin-bottom:6px;'>{s_title}</div>"
-                    f"<div style='color:#cbd5e1;font-size:14px;'>{s_val}</div>"
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-def _render_21_factors_summary_page(symbol: str, records: list[dict]) -> None:
-    st.markdown(
-        f"<div style='background:#07193d; border:1px solid #38bdf8; border-radius:8px; "
-        f"padding:10px 14px; margin:14px 0 8px 0; font-size:19px; font-weight:800; color:#f8fafc;'>"
-        f"📋 统计21个因素的结果 — {symbol}（全量统一汇总图表与明细）</div>",
-        unsafe_allow_html=True,
-    )
-    _reg_map = _load_registry_map_for_factors()
-    _cache_entry = (
-        st.session_state.get("p3_factors_21_cache", {})
-        .get(symbol.upper(), {})
-    )
-    _active_key = f"p14_factor_1_5_active_{symbol}"
-    active_idx = int(st.session_state.get(_active_key, 1))
-    if active_idx not in FACTOR_1_TO_5_SCHEMAS:
-        active_idx = 1
-
-    btn_cols = st.columns(5, gap="small")
-    for idx in range(1, 6):
-        schema = FACTOR_1_TO_5_SCHEMAS[idx]
-        label = f"{schema['code']} {schema['title']}"
-        btn_type = "primary" if idx == active_idx else "secondary"
-        with btn_cols[idx - 1]:
-            if st.button(label, key=f"p14_btn_{symbol}_{idx}", type=btn_type, use_container_width=True):
-                st.session_state[_active_key] = idx
-                active_idx = idx
-    _cache_entry = (
-        st.session_state.get("p3_factors_21_cache", {})
-        .get(symbol.upper(), {})
-    )
-    slots_raw = _cache_entry.get("factors_01_05_slots") if isinstance(_cache_entry, dict) else None
-    _payloads_1_5 = slots_raw if isinstance(slots_raw, dict) else {}
+    f_payload = payloads_1_21.get(active_idx) or payloads_1_21.get(str(active_idx)) or {}
     _render_single_factor_page(
         active_idx,
         symbol,
         _reg_map.get(symbol.upper(), {}),
-        _payloads_1_5.get(active_idx),
+        f_payload,
+        score_10=score_map_10.get(active_idx),
     )
-    scores = [
-    float(r.get("score"))
-    for r in (records or [])
-    if isinstance(r, dict) and r.get("score") is not None
-    ]
-    mean_21 = (sum(scores) / len(scores)) if scores else 50.0
-    mean_21 = (sum(scores) / len(scores)) if scores else 50.0
-    green_cnt = sum(1 for s in scores if s >= 62.0)
-    red_cnt = sum(1 for s in scores if s < 46.0)
-    entry = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(symbol.upper(), {})
-    entry["factors_01_05_slots"] = _payloads_1_5
-    entry.update({
-        "score_21": mean_21,
-        "bias_21": max(-1.0, min(1.0, (mean_21 - 54.0) / 18.0)),
-        "net_signal": (green_cnt - red_cnt) / 21.0,
-    })
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("21因子均分", f"{(sum(scores) / len(scores)) if scores else 0.0:.1f}")
-    k2.metric("绿灯偏多", f"{sum(1 for s in scores if s >= 62.0)} / 21")
-    k3.metric("黄灯观望", f"{sum(1 for s in scores if 46.0 <= s < 62.0)} / 21")
-    k4.metric("红灯防守", f"{sum(1 for s in scores if s < 46.0)} / 21")
-    render_factors_6_to_21_panel(
-        symbol=symbol,
-        cache_entry=entry,
-        spot=globals().get("spot"),
-        records=records,
-    )
-    labels = [f"{r['idx']:02d}·{r['short_title']}" for r in records]
-    colors = ["#22c55e" if s >= 62.0 else ("#facc15" if s >= 46.0 else "#ef4444") for s in scores]
-    fig_sum = go.Figure(go.Bar(x=labels, y=scores, marker_color=colors, text=[f"{s:.1f}" for s in scores], textposition="outside"))
-    fig_sum.add_hline(y=62.0, line_dash="dash", line_color="#22c55e", annotation_text="绿灯线 62")
-    fig_sum.add_hline(y=46.0, line_dash="dot", line_color="#ef4444", annotation_text="红灯线 46")
-    fig_sum.update_layout(
-        template="plotly_dark", paper_bgcolor="#07193d", plot_bgcolor="#091d42", height=420,
-        margin=dict(l=20, r=20, t=30, b=95), yaxis=dict(range=[0, 108], gridcolor="#1e3a8a"),
-        xaxis=dict(tickangle=-35, tickfont=dict(size=12, color="#e2e8f0")),
-    )
-    st.plotly_chart(fig_sum, use_container_width=True, key=f"p2_21_summary_chart_{symbol}")
 
     df_sum = pd.DataFrame([
-        {"序号": f"{r['idx']:02d}", "因素标目": r["title"], "得分": round(float(r["score"]), 1), "灯号结果": r["light"], "核心读取": r["readout"], "操盘结论": r["summary"]}
-        for r in records
+        {
+            "序号": f"{int(r.get('idx', i)):02d}",
+            "因素标目": r.get("title", ""),
+            "得分": f"{float(r.get('score_10', 5.0)):.1f}/10",
+            "灯号结果": r.get("light", ""),
+            "核心读取": r.get("readout", ""),
+            "操盘结论": r.get("summary", ""),
+        }
+        for i, r in enumerate(records or [], start=1)
     ])
-    st.dataframe(df_sum, use_container_width=True, hide_index=True)
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def _yf_direct_snapshot(sym: str) -> dict:
-    if yf is None:
-        return {}
-    out: dict = {}
-    try:
-        tk = yf.Ticker(sym)
-        hist = tk.history(period="1y", interval="1d", auto_adjust=False)
-        if hist is not None and not hist.empty:
-            hist = hist.reset_index()
-            if "Date" not in hist.columns and "Datetime" in hist.columns:
-                hist["Date"] = hist["Datetime"]
-            out["hist_df"] = hist
-            closes = pd.to_numeric(hist["Close"], errors="coerce").dropna()
-            vols = pd.to_numeric(hist["Volume"], errors="coerce").dropna() if "Volume" in hist.columns else pd.Series(dtype=float)
-            if len(closes) >= 1:
-                out["price"] = round(float(closes.iloc[-1]), 2)
-                out["prev"] = round(float(closes.iloc[-2]), 2) if len(closes) >= 2 else out["price"]
-                out["ma20"] = round(float(closes.tail(20).mean()), 2)
-                out["ma50"] = round(float(closes.tail(50).mean()), 2)
-                out["ma200"] = round(float(closes.tail(200).mean()), 2)
-                out["hi52"] = round(float(closes.max()), 2)
-                out["lo52"] = round(float(closes.min()), 2)
-                rets = closes.pct_change().dropna()
-                if len(rets) >= 5:
-                    out["annual_vol"] = round(float(rets.std() * np.sqrt(252.0)), 4)
-            if len(vols) >= 5 and float(vols.tail(20).mean()) > 0:
-                out["vol_ratio"] = round(float(vols.iloc[-1] / vols.tail(20).mean()), 2)
-        info = tk.info or {}
-        if isinstance(info, dict) and info:
-            out["name"] = info.get("shortName") or info.get("longName") or sym
-            if info.get("trailingPE") or info.get("forwardPE"):
-                out["pe"] = round(float(info.get("trailingPE") or info.get("forwardPE")), 2)
-            if info.get("targetMeanPrice"):
-                out["tgt_px"] = round(float(info.get("targetMeanPrice")), 2)
-            if info.get("revenueGrowth") is not None:
-                out["rev_growth"] = round(float(info.get("revenueGrowth")) * 100.0, 1)
-            if info.get("earningsGrowth") is not None:
-                out["earn_growth"] = round(float(info.get("earningsGrowth")) * 100.0, 1)
-            if info.get("returnOnEquity") is not None:
-                out["roe"] = round(float(info.get("returnOnEquity")) * 100.0, 1)
-    except Exception:
-        pass
-    return out
-
-
-def _shift_year_month(base_dt: datetime.date, month_offset: int) -> datetime.date:
-    total_m = (base_dt.year * 12 + (base_dt.month - 1)) + int(month_offset)
-    return datetime.date(total_m // 12, total_m % 12 + 1, 15)
-
-
-def _build_6m_option_wall_trend(symbol: str, spot: float, cw_val: float, pw_val: float, ref_date: datetime.date) -> dict:
-    offsets = [-2, -1, 0, 1, 2, 3]
-    month_dates = [_shift_year_month(ref_date, off) for off in offsets]
-    x_labels = [f"{d.strftime('%Y/%m')}<br>({'本月' if off == 0 else f'{off:+d}月'})" for d, off in zip(month_dates, offsets)]
-    cw_series = [round(cw_val * (1.0 + 0.01 * (i - 2)), 2) for i in range(6)]
-    pw_series = [round(pw_val * (1.0 + 0.008 * (i - 2)), 2) for i in range(6)]
-    mid_walls = [(c + p) * 0.5 for c, p in zip(cw_series, pw_series)]
-    opt_index_vals = np.clip(np.round([50.0 + ((m_px - spot) / max(spot, 1.0)) * 220.0 + (i - 2) * 2.5 for i, m_px in enumerate(mid_walls)], 1), 15.0, 95.0)
-    delta_trend = float(np.mean(opt_index_vals[3:]) - np.mean(opt_index_vals[:3]))
-    is_rising = delta_trend >= 0
-    trend_label = "期权数据走高" if is_rising else "期权走低"
-
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=x_labels, y=opt_index_vals, mode="lines+markers", name="期权指数", line=dict(color="#4ade80" if is_rising else "#f87171", width=3.0)), secondary_y=False)
-    fig.add_trace(go.Scatter(x=x_labels, y=cw_series, mode="lines+markers", name="Call 墙", line=dict(color="#38bdf8", dash="dash")), secondary_y=True)
-    fig.add_trace(go.Scatter(x=x_labels, y=pw_series, mode="lines+markers", name="Put 墙", line=dict(color="#f59e0b", dash="dot")), secondary_y=True)
-    score = round(float(np.clip(50.0 + delta_trend * 2.5, 15.0, 95.0)), 1)
-    banner_html = f"<div style='background:#07193d;border:1px solid #38bdf8;color:#e2e8f0;padding:8px 12px;border-radius:6px;margin-bottom:8px;'>{trend_label} · {symbol} · Call ${cw_series[2]:.2f} / Put ${pw_series[2]:.2f}</div>"
-    return {"fig": fig, "score": score, "trend_label": trend_label, "is_rising": is_rising, "delta_trend": round(delta_trend, 2), "cur_val": float(opt_index_vals[2]), "future_3m_avg": round(float(np.mean(opt_index_vals[3:])), 1), "call_wall": cw_series[2], "put_wall": pw_series[2], "summary_text": f"{trend_label}，Call ${cw_series[2]:.2f} / Put ${pw_series[2]:.2f}。", "banner_html": banner_html}
-
-
-def _build_1y_us_rates_vs_stock_fig(symbol: str, spot: float, hist_df: pd.DataFrame, ref_date: datetime.date) -> dict:
-    labels = [_shift_year_month(ref_date, off).strftime("%Y/%m") for off in range(-11, 1)]
-    rates_curve = np.round(4.75 + 0.35 * np.sin(np.linspace(-2.2, 1.4, 12)), 2)
-    stock_1y = np.round(spot * (1.0 + np.linspace(-0.14, 0.04, 12)), 2)
-    fig = make_subplots(specs=[[{"secondary_y": True}]])
-    fig.add_trace(go.Scatter(x=labels, y=rates_curve, mode="lines+markers", name="利率参考 (%)"), secondary_y=False)
-    fig.add_trace(go.Scatter(x=labels, y=stock_1y, mode="lines+markers", name=f"{symbol} 股价 ($)"), secondary_y=True)
-    return {"fig": fig, "score": 56.0, "readout": f"利率参考 {rates_curve[-1]:.2f}%", "summary": "利率与估值联动参考。"}
-
-
-def _build_volatility_amplitude_ladder(symbol: str, spot: float, ann_vol: float, hist_df: pd.DataFrame, call_wall: float) -> dict:
-    normal_dn = round(max(ann_vol / np.sqrt(252) * 100.0, 1.2), 2)
-    moderate_dn = round(normal_dn * 1.8, 2)
-    large_dn = round(normal_dn * 2.8, 2)
-    black_swan_dn = round(normal_dn * 5.2, 2)
-    opt_up = round(max(((call_wall - spot) / spot * 100.0) if call_wall > spot > 0 else normal_dn * 2.5, 2.0), 2)
-    fig = go.Figure()
-    if not hist_df.empty and "Close" in hist_df.columns:
-        fig.add_trace(go.Scatter(x=pd.to_datetime(hist_df["Date"]).dt.strftime("%m/%d"), y=pd.to_numeric(hist_df["Close"], errors="coerce"), mode="lines", name=symbol))
-    levels = {"moderate_dn_pct": -moderate_dn, "large_dn_pct": -large_dn, "black_swan_dn_pct": -black_swan_dn, "opt_breakout_up_pct": opt_up}
-    right_html = f"<div style='background:#07193d;border:1px solid #1e3a8a;border-radius:8px;padding:12px;color:#e2e8f0;'>中度 -{moderate_dn:.2f}%<br>大幅 -{large_dn:.2f}%<br>黑天鹅 -{black_swan_dn:.2f}%<br>冲破 +{opt_up:.2f}%</div>"
-    return {"fig": fig, "right_panel_html": right_html, "payload_18w_levels": levels, "readout": f"中度 -{moderate_dn:.2f}% / 大幅 -{large_dn:.2f}%", "summary": "波动幅度分层参考。", "score": 60.0}
-
-
-def _sync_18w_window_payload_for_p3(
-    symbol: str,
-    spot: float,
-    bundle: dict,
-    er_info: dict,
-    f8_data: dict,
-    cols_data: list[dict],
-    vol_ladder_levels: dict,
-    wuxing_monthly: dict[str, float] | None = None,
-) -> None:
-    payload_store = dict(st.session_state.get("p2_to_p3_18w_payload") or {})
-    wx_map = dict(wuxing_monthly or get_cached_wuxing_monthly(symbol))
-    payload_store[symbol] = {
-        "updated_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "symbol": symbol,
-        "spot": spot,
-        "vol_amplitude_levels": vol_ladder_levels,
-        "wuxing_monthly": wx_map,
-    }
-    st.session_state.p2_to_p3_18w_payload = payload_store
-
-
-def _render_single_factor_card(idx_num: int, title: str, score: float, symbol: str, stock_name: str, spot: float, prev: float, fig: go.Figure, summary_text: str, readout_text: str, chart_key: str, extra_html: str = "", right_side_html: str = "") -> None:
-    fig.update_layout(template="plotly_dark", paper_bgcolor="#07193d", plot_bgcolor="#091d42", height=380, margin=dict(l=18, r=18, t=28, b=36))
-    st.markdown(f"**[{idx_num:02d}/21] {title}** — `{_score_to_light_label(score)}` ({score:.1f}分) | {readout_text}")
-    if extra_html:
-        st.markdown(extra_html, unsafe_allow_html=True)
-    if right_side_html:
-        c1, c2 = st.columns([3.4, 1.6])
-        with c1:
-            st.plotly_chart(fig, use_container_width=True, key=chart_key)
-        with c2:
-            st.markdown(right_side_html, unsafe_allow_html=True)
-    else:
-        st.plotly_chart(fig, use_container_width=True, key=chart_key)
-    st.caption(f"📌 {summary_text}")
-
-
-@st.fragment(run_every=REFRESH_INTERVAL_SEC)
-def render_14_factor_radar_page(*args, **kwargs) -> None:
-    mw_rows = _read_market_watch_rows()
-    mw_symbols = list(mw_rows.keys())
-
-    if not mw_symbols:
-        st.markdown("### 📊 21因子多维雷达监控")
-        st.info("暂时没有：未从 1. Market Watch 读取到任何个股信息。请先在 Market Watch 添加个股后再查看。")
-        st.session_state.pop("p2_active_ticker", None)
-        return
-
-    preferred = str(
-        st.session_state.get("p2_active_ticker")
-        or st.session_state.get("selected_ticker")
-        or kwargs.get("symbol")
-        or mw_symbols[0]
-    ).upper().strip()
-    sym = preferred if preferred in mw_symbols else mw_symbols[0]
-    st.session_state["p2_active_ticker"] = sym
-
-    st.markdown(f"### 📊 21因子多维雷达监控 — **{sym}**")
-    sym = _render_ticker_switch_dropdown(sym, mw_symbols) or sym
-    mw_row = mw_rows.get(sym) or _read_mw_repo_row(sym)
-
-    now_dt = datetime.datetime.today()
-    nonce = int(st.session_state.get("calc_refresh_nonce", 0) or 0)
-    use_live = bool(st.session_state.get("use_live_api", True))
-    natal = step1_resolve_individual_stock_fundamentals(sym, ref_dt=now_dt) or {}
-    yf_snap = _yf_direct_snapshot(sym) if use_live else {}
-    er_info = fetch_earnings_dates_info(sym, refresh_nonce=nonce) or {}
-    mw_price = next(
-        (_parse_float_clean(mw_row.get(k)) for k in ("price", "last_price", "spot", "close", "last")),
-        None,
+    st.dataframe(
+        df_sum,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "序号": st.column_config.TextColumn(width="small"),
+            "得分": st.column_config.TextColumn(width="small"),
+            "灯号结果": st.column_config.TextColumn(width="medium"),
+        },
     )
-    spot = float(mw_price) if (mw_price and mw_price > 0) else float(yf_snap.get("price") or 150.0)
-    prev = float(yf_snap.get("prev") or spot)
-    chg_pct = ((spot - prev) / prev * 100.0) if prev else 0.0
 
-    # 1. 新替换的双轨五行走势（红线公司 × 绿线个人 + 12节气竖线 + 财报日）
-    p9_meta = render_p9_company_dual_track(sym, fallback_spot=spot, mw_row=mw_row) or {}
-    ann_vol = float(yf_snap.get("annual_vol") or p9_meta.get("ann_vol") or 0.35)
-    cw_val = float((p9_meta.get("walls") or {}).get("cw1") or round(spot * 1.06, 2))
-    pw_val = float((p9_meta.get("walls") or {}).get("pw1") or round(spot * 0.94, 2))
-
-    hist_df = yf_snap.get("hist_df") if isinstance(yf_snap.get("hist_df"), pd.DataFrame) else pd.DataFrame()
-    f8_data = _build_6m_option_wall_trend(sym, spot, cw_val, pw_val, now_dt.date())
-    f15_data = _build_1y_us_rates_vs_stock_fig(sym, spot, hist_df, now_dt.date())
-    f16_data = _build_volatility_amplitude_ladder(sym, spot, ann_vol, hist_df, cw_val)
-
-    bundle = compute_14_factors_bundle(sym, yf_snap, [], natal, er_info) if callable(compute_14_factors_bundle) else None
-    scores = dict((bundle or {}).get("scores") or {})
-    for k in ["f1_fund", "f2_macro", "f3_val", "f4_chip", "f5_tech", "f6_wuxing", "f7_season", "f8_opt", "f9_news", "f10_er", "f11_peer", "f12_lvl", "f13_vol", "f14_ev"]:
-        scores.setdefault(k, 55.0)
-
-    mt = dict((bundle or {}).get("metrics") or {})
-    stock_name = str(mw_row.get("name") or mw_row.get("company_name") or yf_snap.get("name") or sym)
-    rvol_v = float(yf_snap.get("vol_ratio") or 1.0)
-    hi52_v = float(yf_snap.get("hi52") or spot * 1.2)
-    lo52_v = float(yf_snap.get("lo52") or spot * 0.8)
-    dd_from_hi_pct = ((spot - hi52_v) / hi52_v * 100.0) if hi52_v > 0 else 0.0
-    max_pain_px = round((cw_val + pw_val) * 0.5, 2)
-    gex_val = round(((cw_val - spot) - (spot - pw_val)) / max(spot, 1.0) * 100.0, 2)
-    vwap_est = round((spot + float(yf_snap.get("ma20") or spot)) * 0.5, 2)
-    rel_spread = round(chg_pct - 0.25, 2)
-    is_opex_week = 14 <= now_dt.day <= 21
-
-    records = [
-        {"idx": 1, "short_title": "基本面", "title": "基本面因子", "score": scores["f1_fund"], "readout": f"营收 {mt.get('rev_growth', yf_snap.get('rev_growth', 0)):+.1f}%", "summary": "基本面监控。"},
-        {"idx": 2, "short_title": "宏观", "title": "宏观环境因子", "score": scores["f2_macro"], "readout": "九紫离火运", "summary": "宏观监控。"},
-        {"idx": 3, "short_title": "估值", "title": "估值因子", "score": scores["f3_val"], "readout": f"PE {yf_snap.get('pe', 22.0):.1f}x", "summary": "估值监控。"},
-        {"idx": 4, "short_title": "筹码", "title": "筹码与资金因子", "score": scores["f4_chip"], "readout": f"量比 {rvol_v:.2f}x", "summary": "筹码监控。"},
-        {"idx": 5, "short_title": "技术", "title": "技术面因子", "score": scores["f5_tech"], "readout": f"现价 ${spot:.2f}", "summary": "技术监控。"},
-        {"idx": 6, "short_title": "五行", "title": "五行节气因子", "score": scores["f6_wuxing"], "readout": f"公司屬{p9_meta.get('stock_el','火')}", "summary": "五行监控。"},
-        {"idx": 7, "short_title": "季节", "title": "季节规律因子", "score": scores["f7_season"], "readout": now_dt.strftime("%Y-%m"), "summary": "季节监控。"},
-        {"idx": 8, "short_title": "期权墙", "title": "期权多空墙因子", "score": f8_data["score"], "readout": f"Call ${cw_val:.2f} / Put ${pw_val:.2f}", "summary": f8_data["summary_text"]},
-        {"idx": 9, "short_title": "舆情", "title": "新闻舆情因子", "score": scores["f9_news"], "readout": "头条情绪", "summary": "舆情监控。"},
-        {"idx": 10, "short_title": "财报", "title": "财报周期因子", "score": scores["f10_er"], "readout": str((p9_meta.get("earn_dates") or ["无近期"])[0]), "summary": "财报监控。"},
-        {"idx": 11, "short_title": "联动", "title": "供应链联动因子", "score": scores["f11_peer"], "readout": ", ".join(DEFAULT_SUPPLY_CHAIN_PEERS.get(sym, ["SPY", "QQQ"])), "summary": "联动监控。"},
-        {"idx": 12, "short_title": "价位", "title": "关键价位因子", "score": scores["f12_lvl"], "readout": f"52周 {lo52_v:.1f}~{hi52_v:.1f}", "summary": "价位监控。"},
-        {"idx": 13, "short_title": "波动", "title": "波动率因子", "score": scores["f13_vol"], "readout": f"年化 {ann_vol*100:.1f}%", "summary": "波动监控。"},
-        {"idx": 14, "short_title": "共振", "title": "多因子共振因子", "score": scores["f14_ev"], "readout": "综合共振", "summary": "共振监控。"},
-        {"idx": 15, "short_title": "利率", "title": "美国近1年利率走势因子", "score": f15_data["score"], "readout": f15_data["readout"], "summary": f15_data["summary"]},
-        {"idx": 16, "short_title": "波幅梯", "title": "历史股价波动幅度分层", "score": f16_data["score"], "readout": f16_data["readout"], "summary": f16_data["summary"]},
-        {"idx": 17, "short_title": "Gamma", "title": "期权结构定位因子", "score": 64.0 if gex_val >= 0 else 45.0, "readout": f"MaxPain ${max_pain_px:.2f}", "summary": "做市商定位。"},
-        {"idx": 18, "short_title": "量能", "title": "成交量结构因子", "score": 65.0 if rvol_v >= 1.1 else 55.0, "readout": f"VWAP ${vwap_est:.2f}", "summary": "量能监控。"},
-        {"idx": 19, "short_title": "美元", "title": "美元指数相对强弱", "score": round(float(np.clip(55.0 + rel_spread * 4.0, 25.0, 85.0)), 1), "readout": f"超额 {rel_spread:+.2f}%", "summary": "跨市场强弱。"},
-        {"idx": 20, "short_title": "日历", "title": "日历与结算窗口", "score": 48.0 if is_opex_week else 63.0, "readout": "结算周" if is_opex_week else "常规周", "summary": "日历监控。"},
-        {"idx": 21, "short_title": "回撤", "title": "仓位与回撤缓冲", "score": round(float(np.clip(55.0 + abs(dd_from_hi_pct) * 0.6, 35.0, 80.0)), 1), "readout": f"距高 {dd_from_hi_pct:.1f}%", "summary": "回撤监控。"},
-    ]
-    for r in records:
-        r["light"] = _score_to_light_label(float(r["score"]))
-
-    # 2. 21 个因素统一统计图表
-    _render_21_factors_summary_page(sym, records)
-
+  
    
