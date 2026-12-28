@@ -1051,6 +1051,8 @@ FACTOR_1_TO_21_SCHEMAS: dict[int, dict] = {
             ("position_discipline", "仓位与分批规则"),
         ],
     },
+    _c_dbg = _load_cached_factors_1_to_21(sym)
+st.caption(f"dbg sym={sym} keys={list(_c_dbg.keys())} c1_name={(_c_dbg.get(1) or {}).get('company_name')}")
     4: {
         "short_title": "量价结构与资金流",
         "title": "量价结构、资金流与拥挤度",
