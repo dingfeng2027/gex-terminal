@@ -1339,7 +1339,12 @@ def _build_factor_payloads_1_to_21(
     c6 = cached_factors.get(6) or {}
     c15 = cached_factors.get(15) or {}
     c16 = cached_factors.get(16) or {}
-    reg_date = str((reg_entry or {}).get("registration_date") or (reg_entry or {}).get("founded") or "").strip()
+    reg_date = (
+            str((reg_entry or {}).get("registration_date") or (reg_entry or {}).get("founded") or "").strip()
+            or str(c2.get("registration_date") or "").strip()
+            or str(c1.get("birthday") or "").strip()
+            or str(c1.get("registration_date") or "").strip()
+        )
     name_txt = str(yf_snap.get("name") or (reg_entry or {}).get("main_business") or "").strip()
     rev_g = yf_snap.get("rev_growth")
     earn_g = yf_snap.get("earn_growth")
