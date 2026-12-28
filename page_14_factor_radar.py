@@ -1356,7 +1356,7 @@ def _build_factor_payloads_1_to_21(
     daily_sig = max(ann_vol / np.sqrt(252.0) * 100.0, 0.8)
     vwap_ref = round((spot + float(yf_snap.get("ma20") or spot)) * 0.5, 2)
 
-    return {
+    payloads = {
         1: {
             "main_business": str(c1.get("company_name") or "").strip() or name_txt or f"{sym_u} 主营业务待录入 company_registry.json",
             "market_positioning": (
@@ -1512,7 +1512,14 @@ def _build_factor_payloads_1_to_21(
             "take_profit": "分批兑现，保留核心底仓",
         },
     }
-
+}
+    for _idx, _p in payloads.items():
+        _c = cached_factors.get(_idx) or {}
+        if isinstance(_c, dict) and isinstance(_p, dict):
+            for _k, _v in _c.items():
+                if _v not in (None, "", []):
+                    _p[_k] = _v
+    return payloads
 def _to_score_10(raw_score) -> float | None:
     if raw_score is None or raw_score == "":
         return None
