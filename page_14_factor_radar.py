@@ -16,6 +16,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 import yfinance as yf
 import core_engine as _ce
+from pathlib import Path
 
 HAS_YF = yf is not None
 _REGISTRY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "company_registry.json")
