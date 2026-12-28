@@ -1351,7 +1351,7 @@ def _build_factor_payloads_1_to_21(
     vwap_ref = round((spot + float(yf_snap.get("ma20") or spot)) * 0.5, 2)
 
     return {
-        1： {
+        1: {
             "main_business": name_txt or f"{sym_u} 主营业务待录入 company_registry.json",
             "market_positioning": str((reg_entry or {}).get("market_positioning") or ""),
             "supply_chain": peers,
