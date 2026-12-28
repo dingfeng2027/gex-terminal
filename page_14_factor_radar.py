@@ -1919,8 +1919,13 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     sel_rec = next((r for r in records if int(r["idx"]) == sel_idx), records[0])
     btn_cols = st.columns(7)
     for idx_i in range(1, 22):
+        rec_i = next((r for r in records if int(r["idx"]) == idx_i), {})
+        dot = {"绿灯·偏多": "🟢", "黄灯·观望": "🟡", "红灯·偏空": "🔴"}.get(
+            str(rec_i.get("light") or ""), "🟡"
+        )
+        label = f"{dot} {idx_i:02d}"
         with btn_cols[(idx_i - 1) % 7]:
-            if st.button(f"{idx_i:02d}", key=f"f_btn_{sym}_{idx_i}", use_container_width=True):
+            if st.button(label, key=f"f_btn_{sym}_{idx_i}", use_container_width=True):
                 st.session_state["p2_selected_factor_idx"] = idx_i
                 st.rerun()
 
