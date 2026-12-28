@@ -1353,13 +1353,24 @@ def _build_factor_payloads_1_to_21(
 
     return {
         1: {
-            "main_business": name_txt or f"{sym_u} 主营业务待录入 company_registry.json",
-            "market_positioning": str((reg_entry or {}).get("market_positioning") or ""),
+            "main_business": str(c1.get("company_name") or "").strip() or name_txt or f"{sym_u} 主营业务待录入 company_registry.json",
+            "market_positioning": (
+                " / ".join(x for x in [c1.get("sector"), c1.get("industry")] if x)
+                or str((reg_entry or {}).get("market_positioning") or "").strip()
+            ),
             "supply_chain": peers,
-            "registration_date": reg_date or "待录入公司注册日",
+            "registration_date": (
+                str(c1.get("birthday") or "").strip()
+                or str(c2.get("registration_date") or "").strip()
+                or reg_date
+                or "待录入公司注册日"
+            ),
             "margins": f"ROE {roe_v:.1f}%" if isinstance(roe_v, (int, float)) else "",
             "revenue_growth": f"{rev_g:+.1f}%" if isinstance(rev_g, (int, float)) else "",
-            "market_share": str((reg_entry or {}).get("market_share") or ""),
+            "market_share": (
+                str(c1.get("market_share") or "").strip()
+                or str((reg_entry or {}).get("market_share") or "").strip()
+            ),
         },
         2: {
             "macro_rates_inflation": "待接入利率 / 通胀宏观数据源（已与九紫离火运拆分）",
