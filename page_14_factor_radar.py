@@ -1284,7 +1284,30 @@ FACTOR_1_TO_21_SCHEMAS: dict[int, dict] = {
         ],
     },
 }
-
+def _load_cached_factors_1_to_21(sym: str) -> dict[int, dict]:
+    cache_path = Path(__file__).resolve().parent / "factor_profiles_cache.json"
+    if not cache_path.exists():
+        return {}
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    sym_u = str(sym or "").strip().upper()
+    entry = data.get(sym_u) or data.get("NG.L" if sym_u == "NG." else sym_u) or {}
+    raw_factors = entry.get("factors") if isinstance(entry, dict) else {}
+    if not isinstance(raw_factors, dict):
+        return {}
+    out: dict[int, dict] = {}
+    for k, v in raw_factors.items():
+        try:
+            idx = int(str(k).strip())
+        except ValueError:
+            continue
+        if 1 <= idx <= 21 and isinstance(v, dict):
+            out[idx] = v
+    return out
 
 def _build_factor_payloads_1_to_21(
     sym: str,
@@ -1308,6 +1331,13 @@ def _build_factor_payloads_1_to_21(
     now_dt: datetime.datetime,
 ) -> dict[int, dict]:
     sym_u = str(sym or "").upper().strip()
+    cached_factors = _load_cached_factors_1_to_21(sym_u)
+    c1 = cached_factors.get(1) or {}
+    c2 = cached_factors.get(2) or {}
+    c3 = cached_factors.get(3) or {}
+    c6 = cached_factors.get(6) or {}
+    c15 = cached_factors.get(15) or {}
+    c16 = cached_factors.get(16) or {}
     reg_date = str((reg_entry or {}).get("registration_date") or (reg_entry or {}).get("founded") or "").strip()
     name_txt = str(yf_snap.get("name") or (reg_entry or {}).get("main_business") or "").strip()
     rev_g = yf_snap.get("rev_growth")
@@ -1321,7 +1351,7 @@ def _build_factor_payloads_1_to_21(
     vwap_ref = round((spot + float(yf_snap.get("ma20") or spot)) * 0.5, 2)
 
     return {
-        1: {
+        1： {
             "main_business": name_txt or f"{sym_u} 主营业务待录入 company_registry.json",
             "market_positioning": str((reg_entry or {}).get("market_positioning") or ""),
             "supply_chain": peers,
