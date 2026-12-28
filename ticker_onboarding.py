@@ -30,11 +30,31 @@ _MONTH_SEASON_HINT = {
     7: "暑期成交偏淡·Q2 财报", 8: "夏末避险·波动抬升", 9: "Q3 季末·机构调仓",
     10: "三季报密集·秋收窗口", 11: "税损收割与感恩节流动性", 12: "圣诞行情与年终结算",
 }
+_DEFAULT_PEERS = {
+    "MSFT": "AAPL, GOOGL, AMZN, META, NVDA",
+    "NVDA": "AMD, TSM, AVGO, MRVL, SMCI",
+    "AAPL": "MSFT, GOOGL, TSM, QCOM",
+    "AMZN": "MSFT, GOOGL, SHOP, WMT",
+    "GOOGL": "META, MSFT, AMZN, NFLX",
+    "META": "GOOGL, SNAP, PINS, TTWO",
+    "TSLA": "RIVN, LCID, BYD, GM",
+    "AMD": "NVDA, INTC, TSM, AVGO",
+    "TSM": "ASML, NVDA, AMD, AMAT",
+    "NG.L": "SSE.L, CNA.L, SVT.L, UU.L",
+    "VUAG.L": "SPY, VOO, CSPX.L, EQQQ.L",
+    "EQQQ.L": "QQQ, QQQM, IUXT.L",
+    "CSH2.L": "SONIA / 货币市场基准",
+}
 
 
 def normalize_symbol(sym: str) -> str:
     s = str(sym or "").strip().upper()
-    return "NG.L" if s == "NG." else s
+    return "NG.L" if s in {"NG.", "NG.L"} else s
+
+
+def _yf_ticker_symbol(sym: str) -> str:
+    norm = normalize_symbol(sym)
+    return "NG." if norm == "NG.L" else norm
 
 
 def _year_ganzhi(year: int) -> str:
@@ -80,6 +100,7 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def _write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -96,7 +117,7 @@ def _fetch_light_yf_bundle(sym: str) -> dict[str, Any]:
     if yf is None:
         return out
     try:
-        tk = yf.Ticker("NG." if sym == "NG.L" else sym)
+        tk = yf.Ticker(_yf_ticker_symbol(sym))
         info = tk.info or {}
         if isinstance(info, dict):
             out["info"] = info
@@ -186,16 +207,19 @@ def build_all_21_factors(
     user_wuxing: str = "木",
     ref_date: datetime.date | None = None,
 ) -> dict[str, Any]:
+    sym_u = normalize_symbol(sym)
     ref = ref_date or datetime.date.today()
     info = bundle.get("info") or {}
     stats = bundle.get("hist_stats") or {}
-    asset_type = reg_entry.get("asset_type") or _infer_asset_type(sym, info)
-    currency = reg_entry.get("currency") or _infer_currency(sym, info)
-    is_uk = currency == "GBP" or sym.endswith(".L")
+    asset_type = reg_entry.get("asset_type") or _infer_asset_type(sym_u, info)
+    currency = reg_entry.get("currency") or _infer_currency(sym_u, info)
+    is_uk = currency == "GBP" or sym_u.endswith(".L")
+    px_prefix = "£" if is_uk else "$"
 
     bday = str(reg_entry.get("birthday") or "").strip()
     ipo = str(reg_entry.get("ipo_date") or "").strip()
-    anchor_year_str = (bday or ipo)[:4]
+    reg_date_val = bday or ipo
+    anchor_year_str = reg_date_val[:4]
     anchor_year = int(anchor_year_str) if anchor_year_str.isdigit() else None
     reg_pillar = _year_ganzhi(anchor_year) if anchor_year else "未录入"
     flow_pillar = _year_ganzhi(ref.year)
@@ -205,6 +229,10 @@ def build_all_21_factors(
     ma20 = stats.get("ma20")
     ma50 = stats.get("ma50")
     ma200 = stats.get("ma200")
+    hi52 = stats.get("high_52w")
+    lo52 = stats.get("low_52w")
+    dd_hi = stats.get("dd_from_52w_high_pct")
+    rvol = stats.get("rvol")
     ann_vol = float(stats.get("ann_vol_pct") or 28.0)
     daily_sig = float(stats.get("daily_sigma_pct") or max(ann_vol / np.sqrt(252.0), 1.2))
     moderate_dn = round(max(daily_sig * 2.5, 4.0), 2)
@@ -214,58 +242,105 @@ def build_all_21_factors(
 
     month_zhi = _ZHI[(ref.month + 1) % 12]
     month_wx = _ZHI_WUXING.get(month_zhi, "土")
-    sector_txt = str(info.get("sector") or reg_entry.get("sector") or "").lower()
+    sector_val = str(reg_entry.get("sector") or info.get("sector") or "").strip()
+    industry_val = str(reg_entry.get("industry") or info.get("industry") or "").strip()
+    company_name = str(reg_entry.get("name") or info.get("longName") or info.get("shortName") or sym_u).strip()
+    sector_txt = f"{sector_val} {industry_val}".lower()
+
     if asset_type == "etf":
         stock_wx = "土"
-    elif any(k in sector_txt for k in ("tech", "semiconductor", "communicat", "utilit")):
+    elif any(k in sector_txt for k in ("tech", "semiconductor", "communicat", "utilit", "software", "cloud")):
         stock_wx = "火"
-    elif any(k in sector_txt for k in ("energy", "material", "industrial")):
+    elif any(k in sector_txt for k in ("energy", "material", "industrial", "mining")):
         stock_wx = "金"
-    elif any(k in sector_txt for k in ("health", "consumer")):
+    elif any(k in sector_txt for k in ("health", "consumer", "biotech")):
         stock_wx = "木"
     else:
         stock_wx = "水"
 
     pe = info.get("trailingPE") or info.get("forwardPE")
     ps = info.get("priceToSalesTrailing12Months")
+    roe = info.get("returnOnEquity")
+    rev_g = info.get("revenueGrowth")
+    earn_g = info.get("earningsGrowth")
     div_yield = info.get("dividendYield")
+
+    market_pos = " / ".join(x for x in [sector_val, industry_val] if x) or (
+        "ETF 指数篮子" if asset_type == "etf" else "待补充行业定位"
+    )
+    market_share = (
+        "指数跟踪 / 资产配置工具"
+        if asset_type == "etf"
+        else str(reg_entry.get("market_share") or "待补充市场份额定位")
+    )
+    peers_str = str(reg_entry.get("peers") or _DEFAULT_PEERS.get(sym_u) or "SPY, QQQ")
+    earnings_1y = [] if asset_type == "etf" else (bundle.get("earnings_1y") or [])
+    next_er = "" if asset_type == "etf" else (bundle.get("next_earnings") or "")
+    next_ex_div = bundle.get("next_ex_div") or ""
+    cycle_20y_phase = (
+        f"第 {(years_since // 20) + 1} 个20年段（已历 {years_since} 年）"
+        if years_since is not None and years_since >= 0
+        else ("ETF/无成立日" if asset_type == "etf" else "待补注册日")
+    )
+    cycle_slope = f"{stats['ret_1y_pct']:+.1f}%/年" if isinstance(stats.get("ret_1y_pct"), (int, float)) else "待接入"
+    rate_infl_impact = "GBP/USD 与折现率双向传导" if is_uk else "长端利率对估值久期敏感"
 
     factors: dict[str, dict[str, Any]] = {
         "01": {
             "name": "基本面与市场份额",
-            "company_name": reg_entry.get("name") or sym,
+            "company_name": company_name,
+            "main_business": company_name,
             "asset_type": asset_type,
             "birthday": bday,
             "ipo_date": ipo,
-            "sector": reg_entry.get("sector") or str(info.get("sector") or ""),
-            "industry": reg_entry.get("industry") or str(info.get("industry") or ""),
+            "registration_date": reg_date_val,
+            "sector": sector_val,
+            "industry": industry_val,
+            "market_positioning": market_pos,
+            "market_share": market_share,
+            "supply_chain": peers_str,
             "gross_margins": info.get("grossMargins"),
             "operating_margins": info.get("operatingMargins"),
-            "revenue_growth": info.get("revenueGrowth"),
+            "revenue_growth": rev_g,
+            "margins": f"ROE {float(roe) * 100:.1f}%" if isinstance(roe, (int, float)) else "",
         },
         "02": {
             "name": "宏观周期与20年注册周期",
             "macro_regime": "九紫离火运（2024–2043）· 结合利率与通胀斜率",
+            "macro_rates_inflation": rate_infl_impact,
             "jiuzi_base": "离火运底色",
+            "era_outlook": "九紫离火运（2024–2043）宏观底色：占总周期权重 30%",
             "reg_pillar": reg_pillar,
             "flow_pillar": flow_pillar,
-            "cycle_20y_phase": (
-                f"第 {(years_since // 20) + 1} 个20年段（已历 {years_since} 年）"
-                if years_since is not None and years_since >= 0
-                else ("ETF/无成立日" if asset_type == "etf" else "待补注册日")
-            ),
-            "cycle_slope": f"{stats['ret_1y_pct']:+.1f}%/年" if isinstance(stats.get("ret_1y_pct"), (int, float)) else "待接入",
-            "rate_infl_impact": "GBP/USD 与折现率双向传导" if is_uk else "长端利率对估值久期敏感",
+            "registration_date": reg_date_val,
+            "reg_cycle_ganzhi": f"{reg_pillar}年柱 / 流年{flow_pillar}" if anchor_year else (f"注册日 {reg_date_val}" if reg_date_val else ""),
+            "cycle_20y_phase": cycle_20y_phase,
+            "cycle_slope": cycle_slope,
+            "trend_slope": cycle_slope,
+            "rate_infl_impact": rate_infl_impact,
+            "personal_cycle_match": f"{user_birth_year} {user_wuxing}命 · 标的属{stock_wx}",
         },
         "03": {
             "name": "财报记录、估值分位与仓位",
-            "earnings_history_1y": [] if asset_type == "etf" else (bundle.get("earnings_1y") or []),
-            "next_earnings_date": "" if asset_type == "etf" else (bundle.get("next_earnings") or ""),
-            "next_ex_div_date": bundle.get("next_ex_div") or "",
+            "earnings_history_1y": earnings_1y,
+            "earnings_1y_history": earnings_1y,
+            "next_earnings_date": next_er,
+            "next_ex_div_date": next_ex_div,
+            "next_earnings_exdiv": " / ".join(x for x in [next_er, next_ex_div] if x) or ("ETF 无财报窗口" if asset_type == "etf" else ""),
+            "earnings_consensus": (
+                f"盈利增速参考 {float(earn_g) * 100:+.1f}%"
+                if isinstance(earn_g, (int, float))
+                else ("ETF 无个股盈利预期" if asset_type == "etf" else "")
+            ),
+            "pe_ps_percentile": (
+                f"PE {float(pe):.1f}x（历史分位待接入）"
+                if isinstance(pe, (int, float))
+                else ("ETF 无 PE 估值" if asset_type == "etf" else "")
+            ),
             "consensus_expectation": {
                 "target_mean_price": info.get("targetMeanPrice"),
-                "revenue_growth_pct": round(float(info["revenueGrowth"]) * 100, 1) if info.get("revenueGrowth") is not None else None,
-                "earnings_growth_pct": round(float(info["earningsGrowth"]) * 100, 1) if info.get("earningsGrowth") is not None else None,
+                "revenue_growth_pct": round(float(rev_g) * 100, 1) if isinstance(rev_g, (int, float)) else None,
+                "earnings_growth_pct": round(float(earn_g) * 100, 1) if isinstance(earn_g, (int, float)) else None,
             },
             "valuation_snapshot": {
                 "pe": round(float(pe), 2) if isinstance(pe, (int, float)) else None,
@@ -278,28 +353,41 @@ def build_all_21_factors(
             "name": "量价结构与资金流",
             "last": last_px,
             "ma20": ma20,
-            "rvol": stats.get("rvol"),
+            "rvol": rvol,
             "trend_vs_ma20": "above" if (last_px and ma20 and last_px >= ma20) else "below_or_na",
+            "vwap_summary": (
+                f"现价 {px_prefix}{float(last_px):.2f} ｜ MA20 {px_prefix}{float(ma20 or last_px):.2f} ｜ 量比 {float(rvol or 1.0):.2f}x"
+                if isinstance(last_px, (int, float))
+                else ""
+            ),
+            "support_vol": f"MA20 {px_prefix}{float(ma20 or last_px):.2f}" if isinstance(last_px, (int, float)) else "",
         },
         "05": {
             "name": "衍生品结构",
             "source": "gex-oi-snapshots / 实时链",
             "status": "待接入当日期权快照",
+            "iv_regime": f"年化波动参考 {ann_vol:.1f}%",
         },
         "06": {
             "name": "五行节气匹配",
             "stock_wuxing": stock_wx,
+            "stock_element": stock_wx,
             "month_zhi": month_zhi,
             "month_wuxing": month_wx,
+            "month_branch": ref.strftime("%Y-%m"),
             "zhi_relation": f"当月月支 {month_zhi}（{month_wx}）",
             "weight_rule": "3:7（个人命盘与标的五行加权，雷达页实时计算）",
+            "energy_weight": "3 分九紫离火运 + 7 分公司本身天干地支",
             "user_anchor": {"birth_year": user_birth_year, "wuxing": user_wuxing},
+            "user_match": f"{user_birth_year}/11/28 属虎（{user_wuxing}命）匹配参考",
             "jiuyun_trend": "九运火象背景下跟踪景气与回撤节奏",
         },
         "07": {
             "name": "季节规律",
             "month": ref.month,
+            "current_month": ref.strftime("%Y-%m"),
             "season_hint": _MONTH_SEASON_HINT.get(ref.month, ""),
+            "season_window": _MONTH_SEASON_HINT.get(ref.month, "常规月度观察"),
         },
         "08": {
             "name": "期权多空墙趋势",
@@ -309,38 +397,64 @@ def build_all_21_factors(
         "09": {
             "name": "分红与利录",
             "dividends_1y": bundle.get("dividends_1y") or [],
-            "next_ex_div_date": bundle.get("next_ex_div") or "",
+            "div_1y_history": bundle.get("dividends_1y") or [],
+            "next_ex_div_date": next_ex_div,
+            "next_ex_div": next_ex_div,
             "dividend_yield_pct": round(float(div_yield) * 100, 2) if isinstance(div_yield, (int, float)) else None,
+            "expected_div_yield": f"{float(div_yield) * 100:.2f}%" if isinstance(div_yield, (int, float)) else "",
             "account_note": "英股/ETF 留意 ISA 与预扣税规则",
+            "tax_isa_note": "英股/ETF 优先核对 ISA 免税额度与除息日规则",
         },
         "10": {
             "name": "财报周期与事件窗口",
-            "next_earnings_date": "" if asset_type == "etf" else (bundle.get("next_earnings") or ""),
+            "next_earnings_date": next_er,
+            "next_er_date": next_er or ("ETF 无财报" if asset_type == "etf" else "无近期财报"),
+            "er_window": "ETF 无财报窗口" if asset_type == "etf" else "按财报日历监控",
+            "implied_move": f"单日波动参考 ±{daily_sig:.2f}%",
             "status": "ETF 无财报窗口" if asset_type == "etf" else "按财报日历监控",
         },
         "11": {
             "name": "供应链与同行联动",
             "currency": currency,
-            "sector": reg_entry.get("sector") or str(info.get("sector") or ""),
-            "peers": [],
+            "sector": sector_val,
+            "peers": [x.strip() for x in peers_str.split(",") if x.strip()],
+            "peers_list": peers_str,
         },
         "12": {
             "name": "关键价位与52周区间",
-            "high_52w": stats.get("high_52w"),
-            "low_52w": stats.get("low_52w"),
-            "dd_from_52w_high_pct": stats.get("dd_from_52w_high_pct"),
+            "high_52w": hi52,
+            "low_52w": lo52,
+            "dd_from_52w_high_pct": dd_hi,
             "ma50": ma50,
             "ma200": ma200,
+            "spot_price": f"{px_prefix}{float(last_px):.2f}" if isinstance(last_px, (int, float)) else "",
+            "range_52w": (
+                f"{px_prefix}{float(lo52):.2f} ~ {px_prefix}{float(hi52):.2f}"
+                if isinstance(lo52, (int, float)) and isinstance(hi52, (int, float))
+                else ""
+            ),
+            "dd_from_high": f"{float(dd_hi):+.1f}%" if isinstance(dd_hi, (int, float)) else "",
+            "ma_alignment": (
+                f"MA20 {px_prefix}{float(ma20 or last_px):.2f} / "
+                f"MA50 {px_prefix}{float(ma50 or last_px):.2f} / "
+                f"MA200 {px_prefix}{float(ma200 or last_px):.2f}"
+                if isinstance(last_px, (int, float))
+                else ""
+            ),
         },
         "13": {
             "name": "波动率与风险预算",
             "ann_vol_pct": stats.get("ann_vol_pct"),
             "daily_sigma_pct": stats.get("daily_sigma_pct"),
+            "ann_vol": f"{ann_vol:.1f}%",
+            "daily_sigma": f"±{daily_sig:.2f}%",
+            "vol_regime": "高波动" if ann_vol >= 40.0 else ("中波动" if ann_vol >= 25.0 else "低波动"),
         },
         "14": {
             "name": "多因子综合共振",
             "mode": "21-factor-radar",
             "status": "页面聚合计算",
+            "resonance_summary": f"{sym_u} 档案已建档（{market_pos}）",
         },
         "15": {
             "name": "国家利息与国债利率",
@@ -349,6 +463,8 @@ def build_all_21_factors(
             "next_meeting_date": "",
             "implied_path": "待接入利率路径",
             "duration_fx_impact": "GBP/USD 汇兑传导" if is_uk else "美债实际利率与久期传导",
+            "duration_impact": "GBP/USD 汇兑传导" if is_uk else "高估值成长股对长端利率更敏感",
+            "fx_link": "关注 GBP/USD 汇率对英镑账户折算的影响" if is_uk else "关注美元指数与美债收益率联动",
             "rate_hike_impact": "走高：估值折现承压（偏负）",
             "rate_cut_impact": "走低：久期与流动性修复（偏正）",
         },
@@ -356,6 +472,10 @@ def build_all_21_factors(
             "name": "历史波幅分层与三档挂单百分比",
             "hist_ann_vol_pct": round(ann_vol, 2),
             "hist_daily_sigma_pct": round(daily_sig, 2),
+            "moderate_dn": f"-{moderate_dn:.2f}%",
+            "large_dn": f"-{heavy_dn:.2f}%",
+            "black_swan_dn": f"-{tail_dn:.2f}%",
+            "breakout_up": f"+{breakout_up:.2f}%",
             "pullback_tiers_pct": {
                 "moderate_pullback_pct": -moderate_dn,
                 "heavy_pullback_pct": -heavy_dn,
@@ -375,28 +495,35 @@ def build_all_21_factors(
         },
         "18": {
             "name": "成交量结构与 VWAP",
-            "rvol": stats.get("rvol"),
+            "rvol": rvol,
+            "vol_ratio": f"{float(rvol):.2f}x" if isinstance(rvol, (int, float)) else "",
             "vwap_ref": ma20,
+            "vwap_px": f"{px_prefix}{float(ma20):.2f}" if isinstance(ma20, (int, float)) else "",
         },
         "19": {
             "name": "美元指数相对强弱",
             "ret_1y_pct": stats.get("ret_1y_pct"),
+            "rel_spread": f"{float(stats['ret_1y_pct']):+.2f}%" if isinstance(stats.get("ret_1y_pct"), (int, float)) else "",
             "fx_pair": "GBP/USD" if is_uk else "DXY/USD",
         },
         "20": {
             "name": "日历与结算窗口",
             "ref_date": ref.isoformat(),
+            "window_date": ref.isoformat(),
             "status": "按 OPEX/节气日历对齐",
         },
         "21": {
             "name": "仓位与回撤缓冲",
-            "dd_from_52w_high_pct": stats.get("dd_from_52w_high_pct"),
+            "dd_from_52w_high_pct": dd_hi,
+            "dd_buffer": f"{float(dd_hi):+.1f}%" if isinstance(dd_hi, (int, float)) else "",
             "buffer_rule": "保留现金与分批止盈缓冲",
+            "entry_plan": "三档限价单分批低吸（Outside RTH 视流动性）",
+            "take_profit": "分批兑现，保留核心底仓",
         },
     }
 
     return {
-        "symbol": sym,
+        "symbol": sym_u,
         "factor_count": 21,
         "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "factors": factors,
@@ -419,11 +546,12 @@ def add_ticker_and_persist_profiles(
     info = bundle.get("info") or {}
 
     registry = _read_json(registry_path)
-    existing = dict(registry.get(sym) or {})
+    existing = dict(registry.get(sym) or registry.get("NG." if sym == "NG.L" else sym) or {})
 
     registry[sym] = {
         "name": existing.get("name") or info.get("longName") or info.get("shortName") or sym,
-        "symbol": "NG." if sym == "NG.L" else sym,
+        "symbol": sym,
+        "yf_symbol": _yf_ticker_symbol(sym),
         "asset_type": existing.get("asset_type") or _infer_asset_type(sym, info),
         "birthday": existing.get("birthday") or "",
         "ipo_date": existing.get("ipo_date") or _safe_date_str(info.get("ipoDate") or info.get("firstTradeDateEpochUtc")),
@@ -444,4 +572,8 @@ def add_ticker_and_persist_profiles(
     )
     _write_json(factor_store_path, factor_store)
 
-    return {"symbol": sym, "registry_entry": registry[sym], "factor_profile": factor_store[sym]}
+    return {
+        "symbol": sym,
+        "registry_entry": registry[sym],
+        "factor_profile": factor_store[sym],
+    }
