@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import traceback
+from ticker_onboarding import add_ticker_and_persist_profiles
 try:
     from page_14_factor_radar import render_14_factor_radar_page
 
@@ -1706,13 +1707,17 @@ def render_market_watch_page() -> None:
             label_visibility="collapsed",
             key="mw_new_bday_input",
         )
-    with c_btn_add:
-        if st.button("ADD TICKER", key="mw_add_ticker_btn", use_container_width=True):
-            added = persist_ticker_and_meta(new_ticker, company_name=new_name, birthday=new_bday)
-            if added:
-                st.session_state.selected_ticker = added
-                st.session_state.p2_active_ticker = added
-                st.rerun()
+    if st.button("ADD TICKER", key="mw_add_ticker_btn", use_container_width=True):
+                added = persist_ticker_and_meta(new_ticker, company_name=new_name, birthday=new_bday)
+                if added:
+                    try:
+                        add_ticker_and_persist_profiles(added)
+                    except Exception as e:
+                        st.warning(f"档案/21因子缓存补全跳过：{e}")
+                    st.cache_data.clear()
+                    st.session_state.selected_ticker = added
+                    st.session_state.p2_active_ticker = added
+                    st.rerun()
     with c_btn_ref:
         if st.button("REFRESH", key="mw_manual_refresh_btn", use_container_width=True):
             st.cache_data.clear()
