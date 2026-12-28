@@ -1572,13 +1572,27 @@ def _render_single_factor_page(symbol: str, factor_idx: int, record: dict | None
     if score_10 is None:
         score_10 = 5.5
     light_txt = _score_10_to_light_label(score_10)
-    status_txt = "已接入" if filled == len(slots) and slots else ("部分接入" if filled > 0 else "待接入")
+        _light_style = {
+            "绿灯·偏多": ("#16a34a", "rgba(22, 163, 74, 0.16)", "🟢"),
+            "黄灯·观望": ("#eab308", "rgba(234, 179, 8, 0.16)", "🟡"),
+            "红灯·偏空": ("#ef4444", "rgba(239, 68, 68, 0.16)", "🔴"),
+        }
+        fg_col, bg_col, dot_ico = _light_style.get(
+            light_txt, ("#eab308", "rgba(234, 179, 8, 0.16)", "🟡")
+        )
+        status_txt = "已接入" if filled == len(slots) and slots else ("部分接入" if filled > 0 else "待接入")
 
-    # 顶部通栏抬头
-    with st.container(border=True):
-        c_left, c_right = st.columns([4, 1])
-        with c_left:
-            st.markdown(f"#### [{int(factor_idx):02d}/21] {schema['title']} — `{sym_u}`  `评分 {score_10:.1f}/10`  `{light_txt}`")
+        # 顶部通栏抬头
+        with st.container(border=True):
+            c_left, c_right = st.columns([4, 1])
+            with c_left:
+                st.markdown(
+                    f"#### [{int(factor_idx):02d}/21] {schema['title']} — "
+                    f"<span style='padding:2px 8px;border-radius:6px;background:rgba(148,163,184,0.16);font-size:0.85em;'>{sym_u}</span> "
+                    f"<span style='padding:2px 8px;border-radius:6px;background:rgba(148,163,184,0.16);font-size:0.85em;'>评分 {score_10:.1f}/10</span> "
+                    f"<span style='padding:2px 8px;border-radius:6px;background:{bg_col};color:{fg_col};border:1px solid {fg_col};font-size:0.85em;font-weight:600;'>{dot_ico} {light_txt}</span>",
+                    unsafe_allow_html=True,
+                )
             st.caption(schema.get("subtitle", ""))
         with c_right:
             st.caption(f"状态：{status_txt}")
