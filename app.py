@@ -456,6 +456,28 @@ def persist_ticker_and_meta(
     st.session_state.ticker_notes = notes
 
     _save_all_store(sync_url=True)
+    try:
+        from ticker_onboarding import add_ticker_and_persist_profiles, normalize_symbol
+
+        _sym = normalize_symbol(sym)
+        if _sym:
+            _store_cache = st.session_state.setdefault("p3_factors_21_cache", {})
+            _slot = _store_cache.get(_sym) or {}
+            if not _slot.get("factors_01_21_slots"):
+                _res = add_ticker_and_persist_profiles(
+                    _sym,
+                    user_birth_year=1974,
+                    user_wuxing="木",
+                )
+                _factors_raw = ((_res or {}).get("factor_profile") or {}).get("factors") or {}
+                _slots_by_int = {
+                    int(k): v for k, v in _factors_raw.items()
+                    if str(k).isdigit() and isinstance(v, dict)
+                }
+                if _slots_by_int:
+                    _store_cache.setdefault(_sym, {})["factors_01_21_slots"] = _slots_by_int
+    except Exception:
+        pass
     return sym
 
 
