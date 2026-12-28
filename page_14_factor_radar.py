@@ -1512,7 +1512,6 @@ def _build_factor_payloads_1_to_21(
             "take_profit": "分批兑现，保留核心底仓",
         },
     }
-}
     for _idx, _p in payloads.items():
         _c = cached_factors.get(_idx) or {}
         if isinstance(_c, dict) and isinstance(_p, dict):
