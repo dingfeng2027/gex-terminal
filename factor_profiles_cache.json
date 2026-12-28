@@ -1,0 +1,17 @@
+{
+  "MSFT": {
+    "factors": {
+      "01": {
+        "company_name": "Microsoft Corporation",
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "birthday": "1975-04-04",
+        "ipo_date": "1986-03-13",
+        "market_share": "企业软件 / 云基础设施头部"
+      },
+      "02": {
+        "registration_date": "1975-04-04"
+      }
+    }
+  }
+}
