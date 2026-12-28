@@ -927,7 +927,41 @@ def render_p9_company_dual_track(
         "wuxing_monthly": wuxing_monthly,
                }
 
-
+def _load_registry_map_for_factors() -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    candidates = [
+        "company_registry.json",
+        "/mount/src/gex-terminal/company_registry.json",
+    ]
+    for p in candidates:
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                continue
+            rows = data.get("companies") if isinstance(data.get("companies"), dict) else data
+            if isinstance(rows, dict):
+                for k, v in rows.items():
+                    if not isinstance(v, dict):
+                        continue
+                    item = dict(v)
+                    reg_dt = str(item.get("registration_date") or item.get("founded") or item.get("birthday") or "").strip()
+                    ipo_dt = str(item.get("ipo_date") or "").strip()
+                    item["registration_date"] = reg_dt
+                    item["ipo_date"] = ipo_dt
+                    item["main_business"] = str(item.get("main_business") or item.get("name") or "").strip()
+                    key_u = str(k).upper().strip()
+                    sym_u = str(item.get("symbol") or key_u).upper().strip()
+                    out[key_u] = item
+                    out[sym_u] = item
+                    if key_u == "NG.L" or sym_u == "NG.":
+                        out["NG.L"] = item
+                        out["NG."] = item
+            if out:
+                break
+        except Exception:
+            continue
+    return out
 def _render_ticker_switch_dropdown(sym: str, options: list[str]) -> str:
     clean_opts = [str(x).upper().strip() for x in options if str(x).strip()]
     if not clean_opts:
