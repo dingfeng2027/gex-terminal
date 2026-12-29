@@ -1503,6 +1503,9 @@ def _p3_render_18w_timeline_chart(
     stop20_px: float,
     sched: dict[str, Any],
     chart_key: str,
+    sched: dict[str, Any],
+    chart_key: str,
+    factor_tilt: float = 0.0,
 ) -> None:
     if not HAS_PLOTLY:
         return
@@ -1512,7 +1515,20 @@ def _p3_render_18w_timeline_chart(
     anchor_idx = sched["anchor_idx"]
     best_entry = sched["best_entry"]
     best_exit = sched["best_exit"]
+    best_exit = sched["best_exit"]
 
+    tilt = max(-1.0, min(1.0, float(factor_tilt or 0.0)))
+    if abs(tilt) > 1e-6 and px_vals:
+        n_w = len(px_vals)
+        px_vals = [
+            round(
+                float(p) * (1.0 + tilt * 0.02 * (i / max(1, n_w - 1))),
+                2,
+            )
+            for i, p in enumerate(px_vals)
+        ]
+
+    fig = go.Figure()
     fig = go.Figure()
 
     fig.add_vrect(
