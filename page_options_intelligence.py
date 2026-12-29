@@ -2198,6 +2198,9 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         stop20_px=stop20_px,
         sched=sched_18w,
         chart_key=f"p3_18w_timeline_{chosen_sym}",
+        sched=sched_18w,
+        chart_key=f"p3_18w_timeline_{chosen_sym}",
+        factor_tilt=factor_tilt,
     )
 
     m_badges = [
