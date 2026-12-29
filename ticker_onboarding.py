@@ -571,7 +571,7 @@ def add_ticker_and_persist_profiles(
         user_wuxing=user_wuxing,
     )
     _write_json(factor_store_path, factor_store)
-if isinstance(factor_store.get(sym), dict):
+    if isinstance(factor_store.get(sym), dict):
         factor_store[sym]["composite"] = _calc_composite_from_factors(
             factor_store[sym].get("factors") or {}
         )
