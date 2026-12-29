@@ -2102,7 +2102,15 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         f"<span style='color:#f87171;'> · 最佳出场 {be_exit['label']} (${be_exit['price']:.2f})</span></div></div>",
         unsafe_allow_html=True,
     )
-
+    comp_21 = _get_21_factor_composite_for_oi(chosen_sym)
+    base_10 = float(comp_21.get("avg_10") or 5.5)
+    score_100 = float(comp_21.get("score_100") or base_10 * 10.0)
+    factor_tilt = max(-1.0, min(1.0, (base_10 - 5.5) / 4.5))
+    st.caption(
+        f"21因子总分：{base_10:.2f}/10（{score_100:.0f}分）· "
+        f"🟢 {comp_21.get('green', 0)} / 🟡 {comp_21.get('yellow', 0)} / 🔴 {comp_21.get('red', 0)} · "
+        f"倾向：{comp_21.get('bias', '中性')}（倾斜系数 {factor_tilt:+.2f}）"
+    )
     _p3_render_18w_timeline_chart(
         symbol=chosen_sym,
         spot=spot,
