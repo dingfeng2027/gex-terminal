@@ -571,9 +571,113 @@ def add_ticker_and_persist_profiles(
         user_wuxing=user_wuxing,
     )
     _write_json(factor_store_path, factor_store)
-
+if isinstance(factor_store.get(sym), dict):
+        factor_store[sym]["composite"] = _calc_composite_from_factors(
+            factor_store[sym].get("factors") or {}
+        )
+        _write_json(factor_store_path, factor_store)
     return {
         "symbol": sym,
         "registry_entry": registry[sym],
         "factor_profile": factor_store[sym],
     }
+
+def _calc_composite_from_factors(factors_map: dict) -> dict:
+    scores: list[float] = []
+    green = yellow = red = 0
+
+    for k in range(1, 22):
+        key = f"{k:02d}"
+        item = (factors_map or {}).get(key) or (factors_map or {}).get(k) or {}
+        raw = item.get("score") if isinstance(item, dict) else None
+        try:
+            val = float(raw)
+            if val > 10.0:
+                val /= 10.0
+            val = round(max(0.0, min(10.0, val)), 1)
+        except Exception:
+            val = 5.5
+
+        scores.append(val)
+        if val >= 7.0:
+            green += 1
+        elif val <= 4.3:
+            red += 1
+        else:
+            yellow += 1
+
+    avg_10 = round(sum(scores) / 21.0, 2)
+    score_100 = round(avg_10 * 10.0, 1)
+    bias = (
+        "偏多·可分批进场"
+        if avg_10 >= 6.3
+        else ("偏空·防守/减仓" if avg_10 <= 4.5 else "中性·等回踩或分批")
+    )
+    return {
+        "count": 21,
+        "avg_10": avg_10,
+        "score_100": score_100,
+        "green": green,
+        "yellow": yellow,
+        "red": red,
+        "bias": bias,
+    }
+
+
+def ensure_21_factor_profile(
+    symbol: str,
+    *,
+    reg_entry: dict | None = None,
+    cache_path: str = "factor_profiles_cache.json",
+    write_disk: bool = True,
+) -> dict:
+    sym_u = str(symbol or "").strip().upper()
+    if not sym_u:
+        return {}
+
+    fp = Path(cache_path)
+    all_cache: dict = {}
+    if fp.exists():
+        try:
+            loaded = json.loads(fp.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                all_cache = loaded
+        except Exception:
+            all_cache = {}
+
+    entry = dict(all_cache.get(sym_u) or {})
+    factors = dict(entry.get("factors") or {})
+
+    reg = dict(reg_entry or {})
+    bday = str(reg.get("birthday") or reg.get("founding_date") or "").strip()
+    ipo = str(reg.get("ipo_date") or "").strip()
+    name = str(reg.get("name") or reg.get("company_name") or sym_u).strip()
+
+    # 补齐 01-21 骨架（只用公司注册/IPO 信息，不混入个人生日）
+    for k in range(1, 22):
+        key = f"{k:02d}"
+        slot = dict(factors.get(key) or {})
+        if k == 1:
+            slot.setdefault("company_name", name)
+            if bday:
+                slot.setdefault("birthday", bday)
+            if ipo:
+                slot.setdefault("ipo_date", ipo)
+        elif k == 2 and bday:
+            slot.setdefault("registration_date", bday)
+        slot.setdefault("score", 5.5)
+        slot.setdefault("status", "待接入")
+        factors[key] = slot
+
+    composite = _calc_composite_from_factors(factors)
+    entry["symbol"] = sym_u
+    entry["factor_count"] = 21
+    entry["factors"] = factors
+    entry["composite"] = composite
+    entry["updated_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    all_cache[sym_u] = entry
+    if write_disk:
+        fp.write_text(json.dumps(all_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    return entry
