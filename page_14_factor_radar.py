@@ -1975,7 +1975,24 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     _cache_slot["factors_01_21_slots"] = _payloads_live
     _comp = compute_21_factor_composite(records=records, slots_map=_payloads_live)
     st.session_state.setdefault("p2_factor_summary_by_sym", {})[sym.upper()] = _comp
-    
+    _comp = compute_21_factor_composite(records=records, slots_map=_payloads_live)
+    st.session_state.setdefault("p2_factor_summary_by_sym", {})[sym.upper()] = _comp
+
+    # 同步把总分 summary 写进 factor_profiles_cache.json，防直接进第 3 页时没数据
+    try:
+        import json
+        from pathlib import Path
+
+        _fp = Path("factor_profiles_cache.json")
+        _all_cache = json.loads(_fp.read_text(encoding="utf-8")) if _fp.exists() else {}
+        if isinstance(_all_cache, dict):
+            _sym_u = sym.upper()
+            _entry = dict(_all_cache.get(_sym_u) or {"symbol": _sym_u, "factor_count": 21, "factors": {}})
+            _entry["composite"] = _comp
+            _all_cache[_sym_u] = _entry
+            _fp.write_text(json.dumps(_all_cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
     # 直接按 1-21 按钮切换渲染
     sel_idx = int(st.session_state.get("p2_selected_factor_idx", 1) or 1)
     sel_rec = next((r for r in records if int(r["idx"]) == sel_idx), records[0])
