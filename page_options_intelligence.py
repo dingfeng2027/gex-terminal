@@ -8,6 +8,66 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import streamlit as st
+import json
+from pathlib import Path
+
+def _get_21_factor_composite_for_oi(symbol: str) -> dict:
+    sym_u = str(symbol or "").strip().upper()
+    summary_map = st.session_state.get("p2_factor_summary_by_sym") or {}
+    if isinstance(summary_map.get(sym_u), dict):
+        return summary_map[sym_u]
+
+    p = Path("factor_profiles_cache.json")
+    data = {}
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    sym_entry = (data.get(sym_u) or {}) if isinstance(data, dict) else {}
+    if isinstance(sym_entry.get("composite"), dict):
+        return sym_entry["composite"]
+
+    slots = (
+        (st.session_state.get("p3_factors_21_cache") or {})
+        .get(sym_u, {})
+        .get("factors_01_21_slots")
+    ) or (sym_entry.get("factors") or {})
+
+    scores = []
+    green = yellow = red = 0
+    if isinstance(slots, dict) and slots:
+        for k in range(1, 22):
+            item = slots.get(k) or slots.get(f"{k:02d}") or {}
+            raw = item.get("score") if isinstance(item, dict) else None
+            try:
+                val = float(raw)
+                if val > 10.0:
+                    val /= 10.0
+                val = max(0.0, min(10.0, val))
+            except Exception:
+                val = 5.5
+            scores.append(val)
+            if val >= 7.0:
+                green += 1
+            elif val <= 4.3:
+                red += 1
+            else:
+                yellow += 1
+    else:
+        scores = [5.5] * 21
+        yellow = 21
+
+    avg_10 = round(sum(scores) / len(scores), 2)
+    return {
+        "count": len(scores),
+        "avg_10": avg_10,
+        "score_100": round(avg_10 * 10.0, 1),
+        "green": green,
+        "yellow": yellow,
+        "red": red,
+        "bias": "偏多·可分批进场" if avg_10 >= 6.3 else ("偏空·防守/减仓" if avg_10 <= 4.5 else "中性·等回踩或分批"),
+    }
 
 try:
     import yfinance as yf
