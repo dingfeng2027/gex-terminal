@@ -1532,7 +1532,53 @@ def _to_score_10(raw_score) -> float | None:
     if val > 10.0:
         val = val / 10.0
     return round(float(max(0.0, min(10.0, val))), 1)
+def compute_21_factor_composite(records: list[dict] | None = None, slots_map: dict | None = None) -> dict:
+    """汇总 21 因子总分（0-10 均分、0-100 综合分、绿/黄/红灯计数）。"""
+    scores: list[float] = []
+    green = yellow = red = 0
 
+    if records:
+        for r in records:
+            s = _to_score_10((r or {}).get("score"))
+            if s is None:
+                s = 5.5
+            scores.append(float(s))
+            if s >= 7.0:
+                green += 1
+            elif s <= 4.3:
+                red += 1
+            else:
+                yellow += 1
+    elif isinstance(slots_map, dict) and slots_map:
+        for k in range(1, 22):
+            payload = slots_map.get(k) or slots_map.get(f"{k:02d}") or {}
+            s = _to_score_10(payload.get("score")) if isinstance(payload, dict) else None
+            if s is None:
+                s = 5.5
+            scores.append(float(s))
+            if s >= 7.0:
+                green += 1
+            elif s <= 4.3:
+                red += 1
+            else:
+                yellow += 1
+    else:
+        scores = [5.5] * 21
+        yellow = 21
+
+    avg_10 = round(sum(scores) / len(scores), 2)
+    score_100 = round(max(0.0, min(100.0, avg_10 * 10.0)), 1)
+    bias = "偏多·可分批进场" if avg_10 >= 6.3 else ("偏空·防守/减仓" if avg_10 <= 4.5 else "中性·等回踩或分批")
+
+    return {
+        "count": len(scores),
+        "avg_10": avg_10,
+        "score_100": score_100,
+        "green": green,
+        "yellow": yellow,
+        "red": red,
+        "bias": bias,
+    }
 
 def _score_10_to_light_label(score_10: float) -> str:
     if score_10 >= 7.0:
@@ -1927,7 +1973,9 @@ def render_14_factor_radar_page(*args, **kwargs) -> None:
     )
     _cache_slot = st.session_state.setdefault("p3_factors_21_cache", {}).setdefault(sym.upper(), {})
     _cache_slot["factors_01_21_slots"] = _payloads_live
-
+    _comp = compute_21_factor_composite(records=records, slots_map=_payloads_live)
+    st.session_state.setdefault("p2_factor_summary_by_sym", {})[sym.upper()] = _comp
+    
     # 直接按 1-21 按钮切换渲染
     sel_idx = int(st.session_state.get("p2_selected_factor_idx", 1) or 1)
     sel_rec = next((r for r in records if int(r["idx"]) == sel_idx), records[0])
