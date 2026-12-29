@@ -1,5 +1,14 @@
 {
   "MSFT": {
+    "composite": {
+      "count": 21,
+      "avg_10": 5.5,
+      "score_100": 55.0,
+      "green": 0,
+      "yellow": 21,
+      "red": 0,
+      "bias": "中性·等回踩或分批"
+    },
     "factors": {
       "01": {
         "company_name": "Microsoft Corporation",
