@@ -1708,6 +1708,28 @@ def _p3_render_18w_timeline_chart(
             tickfont=dict(size=15),
         ),
     )
+    earnings_labels = [w["label"] for w in weeks if w.get("is_earnings")]
+    for e_lbl in earnings_labels:
+        fig.add_shape(
+            type="line",
+            x0=e_lbl,
+            x1=e_lbl,
+            y0=0,
+            y1=1,
+            xref="x",
+            yref="paper",
+            line=dict(color="#7c3aed", width=1.8, dash="dash"),
+        )
+        fig.add_annotation(
+            x=e_lbl,
+            y=1.0,
+            xref="x",
+            yref="paper",
+            text="财报日",
+            showarrow=False,
+            yshift=10,
+            font=dict(size=12, color="#7c3aed"),
+        )
     st.plotly_chart(fig, use_container_width=True, key=chart_key)
 
 
