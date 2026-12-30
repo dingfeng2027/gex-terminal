@@ -1378,6 +1378,7 @@ def _p3_build_18w_schedule(
     hist_df: pd.DataFrame | None = None,
     symbol: str = "",
     factors_21_cache: dict[str, dict[str, Any]] | None = None,
+    earnings_date_str: str = "",
 ) -> dict[str, Any]:
     combined_rows = list(dual_data.get("upper") or []) + list(dual_data.get("lower") or [])
     start_18w = today_dt - timedelta(weeks=2)
@@ -1467,6 +1468,8 @@ def _p3_build_18w_schedule(
             )
             proj_px = round(max(stop20_px * 0.85, prev_px * (1.0 + wk_ret)), 2)
 
+        earn_dt_obj = _p3_parse_date(earnings_date_str)
+        is_earnings_wk = (earn_dt_obj is not None) and (abs((w_dt - earn_dt_obj).days) <= 3)
         weeks_18.append({
             "idx": w_i,
             "dt": w_dt,
@@ -1480,6 +1483,7 @@ def _p3_build_18w_schedule(
             "dyn_price": dyn_price,
             "entry_score": entry_score,
             "exit_score": exit_score,
+            "is_earnings": is_earnings_wk,
         })
 
     future_pool = [r for r in weeks_18 if 3 <= r["idx"] <= 19] or [r for r in weeks_18 if r["idx"] >= 2]
