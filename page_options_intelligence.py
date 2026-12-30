@@ -2711,7 +2711,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             "is_hist": False,
             "has_repo_data": False,
             "is_today": (fwd_i == 0),
-                "is_today_exp": is_today_exp,
+                "is_today_exp": bool(fwd_i == 0 and parsed_f is not None and parsed_f == today_dt),
             "today_high": today_hi_val if fwd_i == 0 else None,
             "today_low": today_lo_val if fwd_i == 0 else None,
             "cw_val": cw_i,
