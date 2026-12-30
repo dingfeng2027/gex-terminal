@@ -2217,6 +2217,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         t3=t3,
         stop20_px=stop20_px,
         hist_df=hist_df,
+        earnings_date_str=earn_date_str,
     )
     be_entry = sched_18w["best_entry"]
     be_exit = sched_18w["best_exit"]
