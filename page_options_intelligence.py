@@ -1851,11 +1851,19 @@ def _p3_render_matrix_fig2_style(
     th_cells = [f"<th style='font-size:16px;'>{columns_spec[0]['corner_title']}</th>"]
     for col in columns_spec:
         cls = " class='sa-col-today'" if col.get("is_today") else ""
+        badge = ""
+        if col.get("is_today"):
+            badge = (
+                "<div style='font-size:12px;color:#15803d;font-weight:800;'>今日到期</div>"
+                if col.get("is_today_exp")
+                else "<div style='font-size:12px;color:#64748b;font-weight:700;'>非到期日</div>"
+            )
         th_cells.append(
             f"<th{cls}>"
             f"<div style='font-size:18px; font-weight:900;'>{col['date_label']}</div>"
             f"<div style='font-size:15px; font-weight:700; color:#334155;'>{col['sub_label']}</div>"
             f"<div style='font-size:15px; font-weight:900; color:#1d4ed8;'>{col['cw_label']}</div>"
+            f"{badge}"
             f"</th>"
         )
 
@@ -2693,7 +2701,8 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             em_m = round(spot * (0.968 - fwd_i * 0.012), 2)
             c_top3 = None
             p_top3 = None
-
+            is_today_exp = (fwd_i == 0) and (parsed_f == today_dt)
+        
         short_cols.append({
             "corner_title": "3日+今+4期",
             "date_label": d_f.strftime("%d/%m"),
@@ -2702,6 +2711,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             "is_hist": False,
             "has_repo_data": False,
             "is_today": (fwd_i == 0),
+                "is_today_exp": is_today_exp,
             "today_high": today_hi_val if fwd_i == 0 else None,
             "today_low": today_lo_val if fwd_i == 0 else None,
             "cw_val": cw_i,
