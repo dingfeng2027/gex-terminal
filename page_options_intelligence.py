@@ -1482,7 +1482,7 @@ def _p3_build_18w_schedule(
             "exit_score": exit_score,
         })
 
-    future_pool = [r for r in weeks_18 if 3 <= r["idx"] <= 19] or [r for r in weeks_18 if r["idx"] >= 2]
+future_pool = [r for r in weeks_18 if 3 <= r["idx"] <= 19] or [r for r in weeks_18 if r["idx"] >= 2]
 px_min = min(r["price"] for r in future_pool)
 px_max = max(r["price"] for r in future_pool)
 px_span = max(px_max - px_min, 1e-6)
@@ -1502,7 +1502,7 @@ def _adj_exit(r: dict[str, Any]) -> float:
     return float(r.get("exit_score", 0.0)) + high_bonus
 
 best_exit = max(exit_pool, key=_adj_exit)
-    return {
+return {
         "weeks": weeks_18,
         "anchor_idx": 2,
         "anchor_label": weeks_18[2]["label"],
