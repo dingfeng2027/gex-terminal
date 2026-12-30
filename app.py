@@ -31,9 +31,12 @@ try:
     from page_options_intelligence import render_options_intelligence_page
 
     HAS_P3_MODULE = True
-except Exception:
+except Exception as e:
     render_options_intelligence_page = None
     HAS_P3_MODULE = False
+    _P3_IMPORT_ERR = repr(e)
+    _P3_IMPORT_TB = traceback.format_exc()
+    print("P3_IMPORT_ERR:\n", _P3_IMPORT_TB)
 
 try:
     import yfinance as yf
@@ -1966,6 +1969,11 @@ def _render_options_page_bridge(symbol: str) -> None:
     else:
         st.markdown(f'<div class="cq-section-title">Options Intelligence — {sym or "未选择"}</div>', unsafe_allow_html=True)
         st.info("未检测到外部模块 `page_options_intelligence.py`，已展示仓库最新快照。")
+        st.info("未检测到外部模块 `page_options_intelligence.py`，已展示仓库最新快照。")
+        if "_P3_IMPORT_ERR" in globals() and _P3_IMPORT_ERR:
+            st.error(f"P3 导入失败: {_P3_IMPORT_ERR}")
+            st.code(_P3_IMPORT_TB)
+        dates = list_snapshot_dates()
         dates = list_snapshot_dates()
         if sym and dates:
             snap = load_snapshot_item(sym, dates[0])
