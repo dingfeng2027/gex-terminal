@@ -1502,7 +1502,7 @@ def _adj_exit(r: dict[str, Any]) -> float:
     return float(r.get("exit_score", 0.0)) + high_bonus
 
 best_exit = max(exit_pool, key=_adj_exit)
-return {
+    return {
         "weeks": weeks_18,
         "anchor_idx": 2,
         "anchor_label": weeks_18[2]["label"],
