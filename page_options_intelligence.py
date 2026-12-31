@@ -2870,20 +2870,20 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     )
 tab_chain, tab_strikes = st.tabs(["📊 远期矩阵总览", "🎯 期权行权价页（上10 / 下10）"])
 
-    with tab_chain:
-        st.caption(
-            f"当前标的：{chosen_sym} · 现价 ${spot:.2f} · 链来源：{chain_src_label} · "
-            f"下次财报：{earn_date_str}（距今 {days_to_earn} 天）"
-        )
+with tab_chain:
+    st.caption(
+        f"当前标的：{chosen_sym} · 现价 ${spot:.2f} · 链来源：{chain_src_label} · "
+        f"下次财报：{earn_date_str}（距今 {days_to_earn} 天）"
+    )
 
-    with tab_strikes:
-        exp_options = list(by_exp_map.keys())
-        sel_exp = (
-            st.selectbox(
-                "选择到期日查看行权价",
-                options=exp_options,
-                key=f"p3_strike_page_exp_{chosen_sym}",
-            )
+with tab_strikes:
+    exp_options = list(by_exp_map.keys())
+    sel_exp = (
+        st.selectbox(
+            "选择到期日查看行权价",
+             options=exp_options,
+             key=f"p3_strike_page_exp_{chosen_sym}",
+        )
             if exp_options
             else ""
         )
