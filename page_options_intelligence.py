@@ -2877,18 +2877,16 @@ with tab_chain:
     )
 
 with tab_strikes:
-    exp_options = list(by_exp_map.keys())
-    sel_exp = (
-        st.selectbox(
-            "选择到期日查看行权价",
-             options=exp_options,
-             key=f"p3_strike_page_exp_{chosen_sym}",
-        )
-            if exp_options
-            else ""
-        )
+        exp_options = list(by_exp_map.keys())
+        if exp_options:
+            sel_exp = st.selectbox(
+                "选择到期日查看行权价",
+                options=exp_options,
+                key=f"p3_strike_page_exp_{chosen_sym}",
+            )
+        else:
+            sel_exp = ""
         exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
-
         top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
         top10_p = list((exp_obj or {}).get("top10_puts") or opt.get("top10_puts") or opt.get("top3_puts") or [])[:10]
 
