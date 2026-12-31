@@ -2868,3 +2868,77 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         chart_key=f"p3_far_matrix_embedded_{chosen_sym}",
         include_past_ohlc=False,
     )
+tab_chain, tab_strikes = st.tabs(["📊 远期矩阵总览", "🎯 期权行权价页（上10 / 下10）"])
+
+    with tab_chain:
+        st.caption(
+            f"当前标的：{chosen_sym} · 现价 ${spot:.2f} · 链来源：{chain_src_label} · "
+            f"下次财报：{earn_date_str}（距今 {days_to_earn} 天）"
+        )
+
+    with tab_strikes:
+        exp_options = list(by_exp_map.keys())
+        sel_exp = (
+            st.selectbox(
+                "选择到期日查看行权价",
+                options=exp_options,
+                key=f"p3_strike_page_exp_{chosen_sym}",
+            )
+            if exp_options
+            else ""
+        )
+        exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
+
+        top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
+        top10_p = list((exp_obj or {}).get("top10_puts") or opt.get("top10_puts") or opt.get("top3_puts") or [])[:10]
+
+        def _render_strike_rows(rows: list[tuple[float, int]], bg_hi: str, fg_hi: str, tag: str) -> str:
+            if not rows:
+                return "<tr><td colspan='4' style='text-align:center;color:#94a3b8;padding:10px;'>暂无行权价数据</td></tr>"
+            html_rows = []
+            for i_r, (k_px, oi_n) in enumerate(rows, start=1):
+                k_f = float(k_px)
+                diff_pct = ((k_f - spot) / spot * 100.0) if spot > 0 else 0.0
+                hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
+                html_rows.append(
+                    f"<tr style='{hl}'>"
+                    f"<td style='padding:6px 8px;text-align:center;'>{tag}{i_r}</td>"
+                    f"<td style='padding:6px 8px;text-align:right;'>${k_f:,.2f}</td>"
+                    f"<td style='padding:6px 8px;text-align:right;'>{diff_pct:+.2f}%</td>"
+                    f"<td style='padding:6px 8px;text-align:right;'>{int(oi_n):,}</td>"
+                    f"</tr>"
+                )
+            return "".join(html_rows)
+
+        st.markdown(
+            f"<div class='sa-sub-header'>"
+            f"<div style='font-size:18px;font-weight:800;color:#f8fafc;'>"
+            f"🎯 {chosen_sym} 期权行权价独立页 {f'· 到期 {sel_exp}' if sel_exp else ''}</div>"
+            f"<div style='color:#93c5fd;font-size:14px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+        col_c, col_p = st.columns(2, gap="medium")
+        with col_c:
+            st.markdown(
+                "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
+                "<table class='sa-match-table'><thead>"
+                "<tr><th>档位</th><th style='text-align:right;'>Call 行权价</th>"
+                "<th style='text-align:right;'>距现价</th><th style='text-align:right;'>OI</th></tr>"
+                "</thead><tbody>"
+                + _render_strike_rows(top10_c, "#064e3b", "#a7f3d0", "C")
+                + "</tbody></table></div>",
+                unsafe_allow_html=True,
+            )
+        with col_p:
+            st.markdown(
+                "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
+                "<table class='sa-match-table'><thead>"
+                "<tr><th>档位</th><th style='text-align:right;'>Put 行权价</th>"
+                "<th style='text-align:right;'>距现价</th><th style='text-align:right;'>OI</th></tr>"
+                "</thead><tbody>"
+                + _render_strike_rows(top10_p, "#7f1d1d", "#fecaca", "P")
+                + "</tbody></table></div>",
+                unsafe_allow_html=True,
+            )
