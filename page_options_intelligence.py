@@ -939,6 +939,8 @@ def _p3_fetch_options_detail(symbol: str, spot_price: float, use_live: bool, non
                                 "max_pain": mp_e,
                                 "top3_calls": top3_c_e,
                                 "top3_puts": top3_p_e,
+                                "top10_calls": _p3_extract_side_top_n(chain.calls, 10),
+                                "top10_puts": _p3_extract_side_top_n(chain.puts, 10),
                                 "em_plus": round(spot_price + em_move, 2),
                                 "em_minus": round(max(0.5, spot_price - em_move), 2),
                             }
@@ -956,6 +958,8 @@ def _p3_fetch_options_detail(symbol: str, spot_price: float, use_live: bool, non
                         "max_pain": first_valid["max_pain"],
                         "top3_calls": first_valid["top3_calls"],
                         "top3_puts": first_valid["top3_puts"],
+                        "top10_calls": first_valid.get("top10_calls") or first_valid["top3_calls"],
+                        "top10_puts": first_valid.get("top10_puts") or first_valid["top3_puts"],
                         "expirations": target_exps,
                         "by_exp": by_exp,
                     }
