@@ -710,7 +710,15 @@ def _p3_extract_side_top3(df: pd.DataFrame | None) -> tuple[float | None, list[t
     wall = float(ranked.iloc[0]["strike"])
     top3 = [(float(r["strike"]), int(r["openInterest"])) for _, r in ranked.head(3).iterrows()]
     return wall, top3, sub
-
+def _p3_extract_side_top_n(df: pd.DataFrame | None, n: int = 10) -> list[tuple[float, int]]:
+    if df is None or df.empty or "strike" not in df or "openInterest" not in df:
+        return []
+    sub = df.copy()
+    sub["strike"] = pd.to_numeric(sub["strike"], errors="coerce")
+    sub["openInterest"] = pd.to_numeric(sub["openInterest"], errors="coerce").fillna(0)
+    sub = sub.dropna(subset=["strike"])
+    ranked = sub[sub["openInterest"] > 0].sort_values("openInterest", ascending=False)
+    return [(float(r["strike"]), int(r["openInterest"])) for _, r in ranked.head(n).iterrows()]
 
 def _p3_calc_max_pain(calls_df: pd.DataFrame, puts_df: pd.DataFrame, fallback_spot: float) -> float:
     strikes = sorted(
