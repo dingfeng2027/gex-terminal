@@ -710,16 +710,20 @@ def _p3_extract_side_top3(df: pd.DataFrame | None) -> tuple[float | None, list[t
     wall = float(ranked.iloc[0]["strike"])
     top3 = [(float(r["strike"]), int(r["openInterest"])) for _, r in ranked.head(3).iterrows()]
     return wall, top3, sub
-def _p3_extract_side_top_n(df: pd.DataFrame | None, n: int = 10) -> list[tuple[float, int]]:
+def _p3_extract_side_top_n(df: pd.DataFrame | None, n: int = 10) -> list[tuple[float, int, float, float]]:
     if df is None or df.empty or "strike" not in df or "openInterest" not in df:
         return []
     sub = df.copy()
     sub["strike"] = pd.to_numeric(sub["strike"], errors="coerce")
     sub["openInterest"] = pd.to_numeric(sub["openInterest"], errors="coerce").fillna(0)
+    sub["bid"] = pd.to_numeric(sub["bid"], errors="coerce").fillna(0.0) if "bid" in sub else 0.0
+    sub["ask"] = pd.to_numeric(sub["ask"], errors="coerce").fillna(0.0) if "ask" in sub else 0.0
     sub = sub.dropna(subset=["strike"])
     ranked = sub[sub["openInterest"] > 0].sort_values("openInterest", ascending=False)
-    return [(float(r["strike"]), int(r["openInterest"])) for _, r in ranked.head(n).iterrows()]
-
+    return [
+        (float(r["strike"]), int(r["openInterest"]), float(r["bid"]), float(r["ask"]))
+        for _, r in ranked.head(n).iterrows()
+    ]
 def _p3_calc_max_pain(calls_df: pd.DataFrame, puts_df: pd.DataFrame, fallback_spot: float) -> float:
     strikes = sorted(
         set(calls_df["strike"].dropna().tolist()) | set(puts_df["strike"].dropna().tolist())
@@ -2870,12 +2874,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     )
     tab_chain, tab_strikes = st.tabs(["📊 远期矩阵总览", "🎯 期权行权价页（上10 / 下10）"])
 
-    with tab_chain:
-        st.caption(
-            f"当前标的：{chosen_sym} · 现价 ${spot:.2f} · 链来源：{chain_src_label} · "
-            f"下次财报：{earn_date_str}（距今 {days_to_earn} 天）"
-        )
-
     with tab_strikes:
         exp_options = list(by_exp_map.keys())
         if exp_options:
@@ -2891,41 +2889,56 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
         top10_p = list((exp_obj or {}).get("top10_puts") or opt.get("top10_puts") or opt.get("top3_puts") or [])[:10]
 
-        def _render_strike_rows(rows: list[tuple[float, int]], bg_hi: str, fg_hi: str, tag: str) -> str:
+        def _fmt_px(v: float) -> str:
+            return f"${v:.2f}" if v > 0 else "—"
+
+        def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> str:
             if not rows:
-                return "<tr><td colspan='4' style='text-align:center;color:#94a3b8;padding:10px;'>暂无行权价数据</td></tr>"
+                return (
+                    "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
+                    "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
+                )
             html_rows = []
-            for i_r, (k_px, oi_n) in enumerate(rows, start=1):
-                k_f = float(k_px)
-                diff_pct = ((k_f - spot) / spot * 100.0) if spot > 0 else 0.0
+            for i_r, item in enumerate(rows, start=1):
+                k_px = float(item[0])
+                oi_n = int(item[1]) if len(item) > 1 else 0
+                bid_px = float(item[2]) if len(item) > 2 else 0.0
+                ask_px = float(item[3]) if len(item) > 3 else 0.0
+                diff_pct = ((k_px - spot) / spot * 100.0) if spot > 0 else 0.0
+                ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
                 hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
                 html_rows.append(
-                    f"<tr style='{hl}'>"
-                    f"<td style='padding:6px 8px;text-align:center;'>{tag}{i_r}</td>"
-                    f"<td style='padding:6px 8px;text-align:right;'>${k_f:,.2f}</td>"
-                    f"<td style='padding:6px 8px;text-align:right;'>{diff_pct:+.2f}%</td>"
-                    f"<td style='padding:6px 8px;text-align:right;'>{int(oi_n):,}</td>"
+                    f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
+                    f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
+                    f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
+                    f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
+                    f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
+                    f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
                     f"</tr>"
                 )
             return "".join(html_rows)
 
         st.markdown(
-            f"<div class='sa-sub-header'>"
-            f"<div style='font-size:18px;font-weight:800;color:#f8fafc;'>"
+            f"<div class='sa-sub-header' style='padding:14px 18px;'>"
+            f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
             f"🎯 {chosen_sym} 期权行权价独立页 {f'· 到期 {sel_exp}' if sel_exp else ''}</div>"
-            f"<div style='color:#93c5fd;font-size:14px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
+            f"<div style='color:#93c5fd;font-size:18px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
             f"</div>",
             unsafe_allow_html=True,
         )
 
+        th_style = "font-size:19px;padding:11px 10px;white-space:nowrap;"
         col_c, col_p = st.columns(2, gap="medium")
         with col_c:
             st.markdown(
                 "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
-                "<table class='sa-match-table'><thead>"
-                "<tr><th>档位</th><th style='text-align:right;'>Call 行权价</th>"
-                "<th style='text-align:right;'>距现价</th><th style='text-align:right;'>OI</th></tr>"
-                "</thead><tbody>"
+                "<table class='sa-match-table'><thead><tr>"
+                f"<th style='{th_style}'>档位</th>"
+                f"<th style='{th_style}text-align:right;'>Call 行权价</th>"
+                f"<th style='{th_style}text-align:right;'>距现价</th>"
+                f"<th style='{th_style}text-align:right;'>买卖价</th>"
+                f"<th style='{th_style}text-align:right;'>OI</th>"
+                "</tr></thead><tbody>"
                 + _render_strike_rows(top10_c, "#064e3b", "#a7f3d0", "C")
                 + "</tbody></table></div>",
                 unsafe_allow_html=True,
@@ -2933,10 +2946,13 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         with col_p:
             st.markdown(
                 "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
-                "<table class='sa-match-table'><thead>"
-                "<tr><th>档位</th><th style='text-align:right;'>Put 行权价</th>"
-                "<th style='text-align:right;'>距现价</th><th style='text-align:right;'>OI</th></tr>"
-                "</thead><tbody>"
+                "<table class='sa-match-table'><thead><tr>"
+                f"<th style='{th_style}'>档位</th>"
+                f"<th style='{th_style}text-align:right;'>Put 行权价</th>"
+                f"<th style='{th_style}text-align:right;'>距现价</th>"
+                f"<th style='{th_style}text-align:right;'>买卖价</th>"
+                f"<th style='{th_style}text-align:right;'>OI</th>"
+                "</tr></thead><tbody>"
                 + _render_strike_rows(top10_p, "#7f1d1d", "#fecaca", "P")
                 + "</tbody></table></div>",
                 unsafe_allow_html=True,
