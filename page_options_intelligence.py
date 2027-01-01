@@ -505,11 +505,14 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
         store = _p3_load_oi_snapshot_store()
         if store:
             try:
-                adapted = build_past3_records_from_store(
-                    store=store,
-                    ticker=sym,
-                    target_dates=target_dates,
-                )
+            adapted = build_past3_records_from_store(
+                store=store,
+                ticker=sym,
+                target_dates=target_dates,
+            )
+        except Exception as e:
+            st.caption(f"OI adapt err: {type(e).__name__}: {e}")
+            adapted = []
                 for rec in adapted or []:
                     if not isinstance(rec, dict):
                         continue
