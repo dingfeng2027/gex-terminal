@@ -474,23 +474,19 @@ _OI_REPO_RAW_URL = (
 
 
 def _p3_load_oi_snapshot_store() -> dict[str, Any]:
-    cached = st.session_state.get("_p3_oi_snapshot_store_cache")
-    if isinstance(cached, dict) and cached:
-        return cached
-
-    local_paths = [
-        Path("data/matrix_exp_oi_history.json"),
-        Path("oi_daily_snapshots.json"),
-    ]
-    for p in local_paths:
-        if p.is_file():
-            try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-                if isinstance(data, dict) and data:
-                    st.session_state["_p3_oi_snapshot_store_cache"] = data
-                    return data
-            except Exception:
-                continue
+    token = st.secrets.get("GITHUB_TOKEN", "")
+    repo = st.secrets.get("GITHUB_REPO", "dingfeng2027/gex-oi-snapshots")
+    # 排查期先跳过旧空缓存，确认通了再恢复缓存
+    url = f"https://api.github.com/repos/{repo}/contents/oi_daily_snapshots.json"
+    headers = {"Accept": "application/vnd.github.v3.raw"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    resp = requests.get(url, headers=headers, timeout=10)
+    if resp.status_code != 200:
+        st.caption(f"OI fetch err: {resp.status_code}")
+        return {}
+    data = resp.json()
+    return data.get("_matrix_exp_oi_history", data) if isinstance(data, dict) else {}
 
     try:
         req = urllib.request.Request(_OI_REPO_RAW_URL, headers={"User-Agent": "gex-terminal/1.0"})
