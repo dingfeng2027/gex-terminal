@@ -505,7 +505,6 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
         store = _p3_load_oi_snapshot_store()
         if store:
             _root = store.get("_matrix_exp_oi_history", store) if isinstance(store, dict) else {}
-            st.caption(f"STORE_CHK keys={list(_root.keys())[:8]} has_MSFT={'MSFT' in _root} dates={list((_root.get('MSFT') or {}).keys())[-5:]}")
             try:
                 adapted = build_past3_records_from_store(
                     store=store,
@@ -2662,7 +2661,6 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         unsafe_allow_html=True,
     )
 
-    repo_past3 = _p3_load_repo_past3_days(chosen_sym, today_dt)
     repo_past3 = _p3_load_repo_past3_days(chosen_sym, today_dt)
     st.caption(f"DEBUG past3: sym={chosen_sym} len={len(repo_past3)} keys={[r.get('dt') or r.get('date') for r in repo_past3]}")
     short_cols: list[dict[str, Any]] = []
