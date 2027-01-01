@@ -520,27 +520,40 @@ def _fetch_company_weekly_data(
         if reg_year is None and len(reg_dt) >= 4 and reg_dt[:4].isdigit():
             reg_year = int(reg_dt[:4])
 
-    if manual_ipo_y:
-        ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
-    elif reg_year is not None:
-        ipo_y, ipo_dt_str = reg_year, reg_dt
-    else:
-        ipo_y, ipo_dt_str = int(hist.index[0].year), f"{hist.index[0].year}年"
-        if t_obj is not None:
-            try:
-                ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
-                if ipo_ts:
-                    ipo_dt = datetime.datetime.fromtimestamp(float(ipo_ts), tz=datetime.timezone.utc).date()
-                    ipo_y, ipo_dt_str = ipo_dt.year, str(ipo_dt)
-            except Exception:
-                pass
+    anchor_source = "registry"
+if manual_ipo_y:
+    ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
+    anchor_source = "manual"
+elif reg_year is not None:
+    ipo_y, ipo_dt_str = reg_year, reg_dt
+    anchor_source = "registry"
+else:
+    # 仅在 registry 完全缺失时，才允许从 Yahoo 补抓上市时间（不再用 hist.index[0].year 盲猜）
+    ipo_y, ipo_dt_str = None, "未登記"
+    anchor_source = "missing"
+    if t_obj is not None:
+        try:
+            ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
+            if ipo_ts:
+                ipo_dt = datetime.datetime.fromtimestamp(float(ipo_ts), tz=datetime.timezone.utc).date()
+                ipo_y, ipo_dt_str = ipo_dt.year, str(ipo_dt)
+                anchor_source = "yf_first_trade"
+        except Exception:
+            pass
+
+if ipo_y is None:
+    ipo_y = int(hist.index[0].year)
+    ipo_dt_str = f"{ipo_y}年(缺基準)"
+    anchor_source = "hist_fallback"
 
     ipo_st = _P9_STEMS[(ipo_y - 4) % 10]
     ipo_br = _P9_BRANCHES[(ipo_y - 4) % 12]
     ipo_zod = _P9_ZODIAC_NAMES[(ipo_y - 4) % 12]
     ipo_el = _P9_STEM_EL[ipo_st]
-    bg_desc = f"上市基準 {ipo_dt_str} | 公司年柱【{ipo_st}{ipo_br}・屬{ipo_zod}・先天{ipo_el}】"
-
+bg_desc = (
+    f"上市基準 {ipo_dt_str} [{anchor_source}] | "
+    f"公司年柱【{ipo_st}{ipo_br}・屬{ipo_zod}・先天{ipo_el}】"
+)
     w_close = hist.resample("W-SUN").last().dropna()
     w_ret = w_close.pct_change().dropna()
     iso_w_map = w_ret.groupby(w_ret.index.isocalendar().week).mean().to_dict() if not w_ret.empty else {}
