@@ -487,7 +487,7 @@ def _p3_load_oi_snapshot_store() -> dict[str, Any]:
         st.caption(f"OI fetch err: {resp.status_code}")
         return {}
     data = resp.json()
-    return data.get("_matrix_exp_oi_history", data) if isinstance(data, dict) else {}
+    return data if isinstance(data, dict) else {}
 
 
 # ---------------- 仓库快照读取（过去3个交易日，无则留空） ----------------
