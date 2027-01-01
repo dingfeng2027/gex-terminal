@@ -488,18 +488,6 @@ def _p3_load_oi_snapshot_store() -> dict[str, Any]:
     data = resp.json()
     return data.get("_matrix_exp_oi_history", data) if isinstance(data, dict) else {}
 
-    try:
-        req = urllib.request.Request(_OI_REPO_RAW_URL, headers={"User-Agent": "gex-terminal/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if isinstance(data, dict) and data:
-                st.session_state["_p3_oi_snapshot_store_cache"] = data
-                return data
-    except Exception:
-        pass
-
-    return {}
-
 
 # ---------------- 仓库快照读取（过去3个交易日，无则留空） ----------------
 def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]]:
