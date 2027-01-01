@@ -504,6 +504,8 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
     if callable(build_past3_records_from_store):
         store = _p3_load_oi_snapshot_store()
         if store:
+            _root = store.get("_matrix_exp_oi_history", store) if isinstance(store, dict) else {}
+st.caption(f"STORE_CHK keys={list(_root.keys())[:8]} has_MSFT={'MSFT' in _root} dates={list((_root.get('MSFT') or {}).keys())[-5:]}")
             try:
                 adapted = build_past3_records_from_store(
                     store=store,
