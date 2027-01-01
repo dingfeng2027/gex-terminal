@@ -90,14 +90,15 @@ def build_past3_records_from_store(
         pw = top3_p[0][0] if top3_p else None
         mp_fallback = round((cw + pw) * 0.5, 2) if (cw is not None and pw is not None) else None
 
+        snap_meta = snap_node.get("_meta") if isinstance(snap_node.get("_meta"), dict) else {}
         exp_meta = exp_map.get("_meta") if isinstance(exp_map.get("_meta"), dict) else {}
-        spot_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("spot", "close", "price", "last"))
-        high_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("high", "day_high", "h"))
-        low_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("low", "day_low", "l"))
-        close_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("close", "spot", "c"))
-        em_plus_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("em_plus", "em+", "expected_move_up"))
-        em_minus_val = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("em_minus", "em-", "expected_move_down"))
-        mp_real = _pick_num(sides, exp_meta, snap_node, tk_meta, keys=("max_pain", "mp"))
+        spot_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("spot", "close", "price", "last"))
+        high_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("high", "day_high", "h"))
+        low_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("low", "day_low", "l"))
+        close_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("close", "spot", "c"))
+        em_plus_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("em_plus", "em+", "expected_move_up"))
+        em_minus_val = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("em_minus", "em-", "expected_move_down"))
+        mp_real = _pick_num(sides, exp_meta, snap_meta, snap_node, tk_meta, keys=("max_pain", "mp"))
         mp_final = mp_real if mp_real is not None else mp_fallback
 
         records.append({
