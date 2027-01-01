@@ -21,6 +21,17 @@ def _pick_num(*sources: Any, keys: tuple[str, ...]) -> Optional[float]:
     return None
 
 
+def _to_oi_int(val: Any) -> Optional[int]:
+    if isinstance(val, dict):
+        for k in ("oi", "open_interest", "value", "count"):
+            if k in val and val[k] is not None and _is_float(val[k]):
+                return int(float(val[k]))
+        return None
+    if val is not None and _is_float(val):
+        return int(float(val))
+    return None
+
+
 def build_past3_records_from_store(
     store: Dict[str, Any],
     ticker: str,
@@ -54,16 +65,24 @@ def build_past3_records_from_store(
             continue
         exp_key = exp_hint if (exp_hint and exp_hint in exp_keys) else sorted(exp_keys)[0]
         sides = exp_map.get(exp_key) or {}
-        calls = sides.get("c") or {}
-        puts = sides.get("p") or {}
+        calls = sides.get("c") if isinstance(sides.get("c"), dict) else {}
+        puts = sides.get("p") if isinstance(sides.get("p"), dict) else {}
 
         top3_c = sorted(
-            ((float(k), int(v)) for k, v in calls.items() if _is_float(k)),
+            (
+                (float(k), oi_val)
+                for k, v in calls.items()
+                if _is_float(k) and (oi_val := _to_oi_int(v)) is not None
+            ),
             key=lambda x: x[1],
             reverse=True,
         )[:3]
         top3_p = sorted(
-            ((float(k), int(v)) for k, v in puts.items() if _is_float(k)),
+            (
+                (float(k), oi_val)
+                for k, v in puts.items()
+                if _is_float(k) and (oi_val := _to_oi_int(v)) is not None
+            ),
             key=lambda x: x[1],
             reverse=True,
         )[:3]
