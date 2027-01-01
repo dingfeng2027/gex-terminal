@@ -1,85 +1,181 @@
- {
+{
   "VUAG.L": {
     "name": "Vanguard S&P 500 UCITS ETF (USD) Accumulating",
     "symbol": "VUAG.L",
+    "asset_type": "etf",
+    "anchor_mode": "ipo_date",
+    "wuxing": "金",
     "birthday": "",
     "ipo_date": "2019-05-14"
   },
   "EQQQ.L": {
     "name": "Invesco EQQQ Nasdaq-100 UCITS ETF (Dist)",
     "symbol": "EQQQ.L",
+    "asset_type": "etf",
+    "anchor_mode": "ipo_date",
+    "wuxing": "木",
     "birthday": "",
     "ipo_date": "2002-12-02"
   },
   "NG.L": {
     "name": "National Grid plc",
-    "symbol": "NG.",
+    "symbol": "NG.L",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "水",
     "birthday": "2000-07-10",
     "ipo_date": "2002-01-31"
   },
   "NVDA": {
     "name": "NVIDIA Corporation",
     "symbol": "NVDA",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "火",
     "birthday": "1993-04-05",
     "ipo_date": "1999-01-22"
   },
   "MSFT": {
     "name": "Microsoft Corporation",
     "symbol": "MSFT",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "金",
     "birthday": "1975-04-04",
     "ipo_date": "1986-03-13"
   },
   "GOOGL": {
     "name": "Alphabet Inc.",
     "symbol": "GOOGL",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "木",
     "birthday": "1998-09-04",
     "ipo_date": "2004-08-19"
   },
   "META": {
     "name": "Meta Platforms, Inc.",
     "symbol": "META",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "水",
     "birthday": "2004-02-04",
     "ipo_date": "2012-05-18"
   },
   "AMZN": {
     "name": "Amazon.com, Inc.",
     "symbol": "AMZN",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "土",
     "birthday": "1994-07-05",
     "ipo_date": "1997-05-15"
   },
   "AAPL": {
     "name": "Apple Inc.",
     "symbol": "AAPL",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "金",
     "birthday": "1976-04-01",
     "ipo_date": "1980-12-12"
   },
   "TSM": {
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "symbol": "TSM",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "火",
     "birthday": "1987-02-21",
     "ipo_date": "1997-10-08"
   },
   "TSLA": {
     "name": "Tesla, Inc.",
     "symbol": "TSLA",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "火",
     "birthday": "2003-07-01",
     "ipo_date": "2010-06-29"
   },
   "AMD": {
     "name": "Advanced Micro Devices, Inc.",
     "symbol": "AMD",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "火",
     "birthday": "1969-05-01",
     "ipo_date": "1979-09-20"
+  },
+  "PLTR": {
+    "name": "Palantir Technologies Inc.",
+    "symbol": "PLTR",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "金",
+    "birthday": "2003-05-01",
+    "ipo_date": "2020-09-30"
+  },
+  "AVGO": {
+    "name": "Broadcom Inc.",
+    "symbol": "AVGO",
+    "asset_type": "equity",
+    "anchor_mode": "ipo_date",
+    "wuxing": "火",
+    "birthday": "",
+    "ipo_date": "2009-08-06"
+  },
+  "BMRN": {
+    "name": "BioMarin Pharmaceutical Inc.",
+    "symbol": "BMRN",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "木",
+    "birthday": "1997-03-21",
+    "ipo_date": "1999-07-23"
+  },
+  "ZTS": {
+    "name": "Zoetis Inc.",
+    "symbol": "ZTS",
+    "asset_type": "equity",
+    "anchor_mode": "ipo_date",
+    "wuxing": "木",
+    "birthday": "",
+    "ipo_date": "2013-02-01"
+  },
+  "IONQ": {
+    "name": "IonQ, Inc.",
+    "symbol": "IONQ",
+    "asset_type": "equity",
+    "anchor_mode": "birthday",
+    "wuxing": "水",
+    "birthday": "2015-09-01",
+    "ipo_date": "2021-10-01"
+  },
+  "ANT": {
+    "name": "Ant International / Placeholder",
+    "symbol": "ANT",
+    "asset_type": "equity",
+    "anchor_mode": "ipo_date",
+    "wuxing": "土",
+    "birthday": "",
+    "ipo_date": "2026-01-01"
   },
   "ANTHROPIC": {
     "name": "Anthropic, PBC",
     "symbol": "ANTHROPIC",
+    "asset_type": "private",
+    "anchor_mode": "birthday",
+    "wuxing": "木",
     "birthday": "2021-05-01",
     "ipo_date": ""
   },
   "CBRS": {
     "name": "Cerebras Systems, Inc.",
     "symbol": "CBRS",
+    "asset_type": "private",
+    "anchor_mode": "birthday",
+    "wuxing": "火",
     "birthday": "2016-01-01",
     "ipo_date": ""
   }
