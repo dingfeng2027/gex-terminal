@@ -503,28 +503,29 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
     # 1) 优先走 oi_snapshot_store 适配器（本地文件 -> Raw JSON）
     if callable(build_past3_records_from_store):
         store = _p3_load_oi_snapshot_store()
-        if store:
-            _root = store.get("_matrix_exp_oi_history", store) if isinstance(store, dict) else {}
+        if isinstance(store, dict) and store:
+            adapted: list[Any] = []
             try:
                 adapted = build_past3_records_from_store(
                     store=store,
                     ticker=sym,
                     target_dates=target_dates,
-                )
+                ) or []
             except Exception as e:
                 st.caption(f"OI adapt err: {type(e).__name__}: {e}")
                 adapted = []
-                for rec in adapted or []:
-                    if not isinstance(rec, dict):
-                        continue
-                    dt_obj = _p3_parse_date(str(rec.get("dt") or rec.get("date") or ""))
-                    if dt_obj is None:
-                        continue
-                    item = dict(rec)
-                    item["dt"] = dt_obj
-                    records.append(item)
-                if records:
-                    return records
+
+            for rec in adapted:
+                if not isinstance(rec, dict):
+                    continue
+                dt_obj = _p3_parse_date(str(rec.get("dt") or rec.get("date") or ""))
+                if dt_obj is None:
+                    continue
+                item = dict(rec)
+                item["dt"] = dt_obj
+                records.append(item)
+            if records:
+                return records
             except Exception:
                 pass
 
