@@ -550,10 +550,10 @@ if ipo_y is None:
     ipo_br = _P9_BRANCHES[(ipo_y - 4) % 12]
     ipo_zod = _P9_ZODIAC_NAMES[(ipo_y - 4) % 12]
     ipo_el = _P9_STEM_EL[ipo_st]
-bg_desc = (
-    f"上市基準 {ipo_dt_str} [{anchor_source}] | "
-    f"公司年柱【{ipo_st}{ipo_br}・屬{ipo_zod}・先天{ipo_el}】"
-)
+    bg_desc = (
+        f"上市基準 {ipo_dt_str} [{anchor_source}] | "
+        f"公司年柱【{ipo_st}{ipo_br}・屬{ipo_zod}・先天{ipo_el}】"
+    )
     w_close = hist.resample("W-SUN").last().dropna()
     w_ret = w_close.pct_change().dropna()
     iso_w_map = w_ret.groupby(w_ret.index.isocalendar().week).mean().to_dict() if not w_ret.empty else {}
