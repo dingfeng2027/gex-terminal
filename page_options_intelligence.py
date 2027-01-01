@@ -526,9 +526,7 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
                 records.append(item)
             if records:
                 return records
-            except Exception:
-                pass
-
+          
     # 2) 兜底保留原本地目录扫描逻辑
     candidate_dirs = [
         Path("data/gex-oi-snapshots"),
