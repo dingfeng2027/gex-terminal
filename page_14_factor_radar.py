@@ -521,30 +521,29 @@ def _fetch_company_weekly_data(
             reg_year = int(reg_dt[:4])
 
     anchor_source = "registry"
-if manual_ipo_y:
-    ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
-    anchor_source = "manual"
-elif reg_year is not None:
-    ipo_y, ipo_dt_str = reg_year, reg_dt
-    anchor_source = "registry"
-else:
-    # 仅在 registry 完全缺失时，才允许从 Yahoo 补抓上市时间（不再用 hist.index[0].year 盲猜）
-    ipo_y, ipo_dt_str = None, "未登記"
-    anchor_source = "missing"
-    if t_obj is not None:
-        try:
-            ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
-            if ipo_ts:
-                ipo_dt = datetime.datetime.fromtimestamp(float(ipo_ts), tz=datetime.timezone.utc).date()
-                ipo_y, ipo_dt_str = ipo_dt.year, str(ipo_dt)
-                anchor_source = "yf_first_trade"
-        except Exception:
-            pass
+    if manual_ipo_y:
+        ipo_y, ipo_dt_str = int(manual_ipo_y), f"{manual_ipo_y}年"
+        anchor_source = "manual"
+    elif reg_year is not None:
+        ipo_y, ipo_dt_str = reg_year, reg_dt
+        anchor_source = "registry"
+    else:
+        ipo_y, ipo_dt_str = None, "未登記"
+        anchor_source = "missing"
+        if t_obj is not None:
+            try:
+                ipo_ts = (t_obj.info or {}).get("firstTradeDateEpochUtc")
+                if ipo_ts:
+                    ipo_dt = datetime.datetime.fromtimestamp(float(ipo_ts), tz=datetime.timezone.utc).date()
+                    ipo_y, ipo_dt_str = ipo_dt.year, str(ipo_dt)
+                    anchor_source = "yf_first_trade"
+            except Exception:
+                pass
 
-if ipo_y is None:
-    ipo_y = int(hist.index[0].year)
-    ipo_dt_str = f"{ipo_y}年(缺基準)"
-    anchor_source = "hist_fallback"
+    if ipo_y is None:
+        ipo_y = int(hist.index[0].year)
+        ipo_dt_str = f"{ipo_y}年(缺基準)"
+        anchor_source = "hist_fallback"
 
     ipo_st = _P9_STEMS[(ipo_y - 4) % 10]
     ipo_br = _P9_BRANCHES[(ipo_y - 4) % 12]
