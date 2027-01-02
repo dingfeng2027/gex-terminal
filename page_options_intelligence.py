@@ -2938,7 +2938,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         sel_exp = st.selectbox(
             "选择到期日查看行权价",
             options=exp_options,
-            key=f"p3_strike_page_exp_{chosen_sym}",
+            key=f"p3_strike_page_exp_{symbol}",
         )
     else:
         sel_exp = ""
@@ -2979,7 +2979,7 @@ def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> st
 st.markdown(
     f"<div class='sa-sub-header' style='padding:14px 18px;'>"
     f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
-    f"🎯 {chosen_sym} 期权行权价独立页 {f'· 到期 {sel_exp}' if sel_exp else ''}</div>"
+    f"🎯 {symbol} 期权行权价独立页 {f'· 到期 {sel_exp}' if sel_exp else ''}</div>"
     f"<div style='color:#93c5fd;font-size:18px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
     f"</div>",
     unsafe_allow_html=True,
