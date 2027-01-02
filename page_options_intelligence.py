@@ -2977,99 +2977,99 @@ def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> st
     return "".join(html_rows)
 
 _p_sym = (
-        locals().get("chosen_sym")
-        or locals().get("symbol")
-        or locals().get("sym")
-        or st.session_state.get("selected_ticker")
-        or ""
-    )
-    _p_exp = locals().get("sel_exp") or ""
-    _p_spot = float(locals().get("spot") or 0.0)
-    _p_opt = locals().get("opt") or {}
-    _p_by_exp = locals().get("by_exp_map") or {}
-    _p_exp_obj = _p_by_exp.get(_p_exp) if _p_exp else None
+    locals().get("chosen_sym")
+    or locals().get("symbol")
+    or locals().get("sym")
+    or st.session_state.get("selected_ticker")
+    or ""
+)
+_p_exp = locals().get("sel_exp") or ""
+_p_spot = float(locals().get("spot") or 0.0)
+_p_opt = locals().get("opt") or {}
+_p_by_exp = locals().get("by_exp_map") or {}
+_p_exp_obj = _p_by_exp.get(_p_exp) if _p_exp else None
 
-    top10_c = list(
-        locals().get("top10_c")
-        or (_p_exp_obj or {}).get("top10_calls")
-        or _p_opt.get("top10_calls")
-        or _p_opt.get("top3_calls")
-        or []
-    )[:10]
-    top10_p = list(
-        locals().get("top10_p")
-        or (_p_exp_obj or {}).get("top10_puts")
-        or _p_opt.get("top10_puts")
-        or _p_opt.get("top3_puts")
-        or []
-    )[:10]
+top10_c = list(
+    locals().get("top10_c")
+    or (_p_exp_obj or {}).get("top10_calls")
+    or _p_opt.get("top10_calls")
+    or _p_opt.get("top3_calls")
+    or []
+)[:10]
+top10_p = list(
+    locals().get("top10_p")
+    or (_p_exp_obj or {}).get("top10_puts")
+    or _p_opt.get("top10_puts")
+    or _p_opt.get("top3_puts")
+    or []
+)[:10]
 
-    def _fmt_px(v: float) -> str:
-        return f"${v:.2f}" if v > 0 else "—"
+def _fmt_px(v: float) -> str:
+    return f"${v:.2f}" if v > 0 else "—"
 
-    def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> str:
-        if not rows:
-            return (
-                "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
-                "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
-            )
-        html_rows = []
-        for i_r, item in enumerate(rows, start=1):
-            k_px = float(item[0])
-            oi_n = int(item[1]) if len(item) > 1 else 0
-            bid_px = float(item[2]) if len(item) > 2 else 0.0
-            ask_px = float(item[3]) if len(item) > 3 else 0.0
-            diff_pct = ((k_px - _p_spot) / _p_spot * 100.0) if _p_spot > 0 else 0.0
-            ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
-            hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
-            html_rows.append(
-                f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
-                f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
-                f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
-                f"</tr>"
-            )
-        return "".join(html_rows)
+def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> str:
+    if not rows:
+        return (
+            "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
+            "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
+        )
+    html_rows = []
+    for i_r, item in enumerate(rows, start=1):
+        k_px = float(item[0])
+        oi_n = int(item[1]) if len(item) > 1 else 0
+        bid_px = float(item[2]) if len(item) > 2 else 0.0
+        ask_px = float(item[3]) if len(item) > 3 else 0.0
+        diff_pct = ((k_px - _p_spot) / _p_spot * 100.0) if _p_spot > 0 else 0.0
+        ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
+        hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
+        html_rows.append(
+            f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
+            f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
+            f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
+            f"</tr>"
+        )
+    return "".join(html_rows)
 
-    _exp_suffix = f" · 到期 {_p_exp}" if _p_exp else ""
+_exp_suffix = f" · 到期 {_p_exp}" if _p_exp else ""
+st.markdown(
+    f"<div class='sa-sub-header' style='padding:14px 18px;'>"
+    f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
+    f"🎯 {_p_sym} 期权行权价独立页{_exp_suffix}</div>"
+    f"<div style='color:#93c5fd;font-size:18px;'>现价 ${_p_spot:.2f} · 前 3 档高亮</div>"
+    f"</div>",
+    unsafe_allow_html=True,
+)
+
+th_style = "font-size:19px;padding:11px 10px;white-space:nowrap;"
+col_c, col_p = st.columns(2, gap="medium")
+with col_c:
     st.markdown(
-        f"<div class='sa-sub-header' style='padding:14px 18px;'>"
-        f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
-        f"🎯 {_p_sym} 期权行权价独立页{_exp_suffix}</div>"
-        f"<div style='color:#93c5fd;font-size:18px;'>现价 ${_p_spot:.2f} · 前 3 档高亮</div>"
-        f"</div>",
+        "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
+        "<table class='sa-match-table'><thead><tr>"
+        f"<th style='{th_style}'>档位</th>"
+        f"<th style='{th_style}text-align:right;'>Call 行权价</th>"
+        f"<th style='{th_style}text-align:right;'>距现价</th>"
+        f"<th style='{th_style}text-align:right;'>买卖价</th>"
+        f"<th style='{th_style}text-align:right;'>OI</th>"
+        "</tr></thead><tbody>"
+        + _render_strike_rows(top10_c, "#064e3b", "#a7f3d0", "C")
+        + "</tbody></table></div>",
         unsafe_allow_html=True,
     )
-
-    th_style = "font-size:19px;padding:11px 10px;white-space:nowrap;"
-    col_c, col_p = st.columns(2, gap="medium")
-    with col_c:
-        st.markdown(
-            "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
-            "<table class='sa-match-table'><thead><tr>"
-            f"<th style='{th_style}'>档位</th>"
-            f"<th style='{th_style}text-align:right;'>Call 行权价</th>"
-            f"<th style='{th_style}text-align:right;'>距现价</th>"
-            f"<th style='{th_style}text-align:right;'>买卖价</th>"
-            f"<th style='{th_style}text-align:right;'>OI</th>"
-            "</tr></thead><tbody>"
-            + _render_strike_rows(top10_c, "#064e3b", "#a7f3d0", "C")
-            + "</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
-    with col_p:
-        st.markdown(
-            "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
-            "<table class='sa-match-table'><thead><tr>"
-            f"<th style='{th_style}'>档位</th>"
-            f"<th style='{th_style}text-align:right;'>Put 行权价</th>"
-            f"<th style='{th_style}text-align:right;'>距现价</th>"
-            f"<th style='{th_style}text-align:right;'>买卖价</th>"
-            f"<th style='{th_style}text-align:right;'>OI</th>"
-            "</tr></thead><tbody>"
-            + _render_strike_rows(top10_p, "#7f1d1d", "#fecaca", "P")
-            + "</tbody></table></div>",
-            unsafe_allow_html=True,
-        )
+with col_p:
+    st.markdown(
+        "<div style='overflow-x:auto;border-radius:8px;border:1px solid #1e293b;'>"
+        "<table class='sa-match-table'><thead><tr>"
+        f"<th style='{th_style}'>档位</th>"
+        f"<th style='{th_style}text-align:right;'>Put 行权价</th>"
+        f"<th style='{th_style}text-align:right;'>距现价</th>"
+        f"<th style='{th_style}text-align:right;'>买卖价</th>"
+        f"<th style='{th_style}text-align:right;'>OI</th>"
+        "</tr></thead><tbody>"
+        + _render_strike_rows(top10_p, "#7f1d1d", "#fecaca", "P")
+        + "</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
