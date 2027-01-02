@@ -2932,7 +2932,10 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         chart_key=f"p3_far_matrix_embedded_{chosen_sym}",
         include_past_ohlc=False,
     )
-
+    st.session_state["p3_chosen_sym"] = locals().get("chosen_sym", "")
+    st.session_state["p3_spot"] = locals().get("spot", 0.0)
+    st.session_state["p3_by_exp_map"] = locals().get("by_exp_map", {})
+    st.session_state["p3_opt"] = locals().get("opt", {})
     from typing import Any
 
 
