@@ -2986,7 +2986,8 @@ _page_sym = (
 st.markdown(
     f"<div class='sa-sub-header' style='padding:14px 18px;'>"
     f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
-    f"🎯 {locals().get('chosen_sym') or locals().get('symbol') or st.session_state.get('selected_ticker') or ''} 期权行权价独立页 {f\"· 到期 {locals().get('sel_exp')}\" if locals().get('sel_exp') else ''}</div>"
+    _exp_txt = f"· 到期 {locals().get('sel_exp')}" if locals().get("sel_exp") else ""
+    f"🎯 {locals().get('chosen_sym') or locals().get('symbol') or st.session_state.get('selected_ticker') or ''} 期权行权价独立页 {_exp_txt}</div>"
     f"<div style='color:#93c5fd;font-size:18px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
     f"</div>",
     unsafe_allow_html=True,
