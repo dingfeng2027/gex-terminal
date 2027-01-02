@@ -2030,8 +2030,8 @@ def _p3_render_matrix_fig2_style(
         include_past_ohlc=include_past_ohlc,
     )
 
-   em_minus_cells = ["<td class='sa-em-minus'>EM -</td>"] + [
-       _fmt_em_cell(col, "minus") for col in columns_spec
+    em_minus_cells = ["<td class='sa-em-minus'>EM -</td>"] + [
+        _fmt_em_cell(col, "minus") for col in columns_spec
     ]
             "<td style='color:#64748b; font-weight:700;'>—</td>"
             if (col.get("is_hist") and not col.get("has_repo_data"))
