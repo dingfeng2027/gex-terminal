@@ -2932,16 +2932,14 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         chart_key=f"p3_far_matrix_embedded_{chosen_sym}",
         include_past_ohlc=False,
     )
-    tab_chain, tab_strikes = st.tabs(["📊 远期矩阵总览", "🎯 期权行权价页（上10 / 下10）"])
-
-    with tab_strikes:
-        exp_options = list(by_exp_map.keys())
-        if exp_options:
-            sel_exp = st.selectbox(
-                "选择到期日查看行权价",
-                options=exp_options,
-                key=f"p3_strike_page_exp_{chosen_sym}",
-            )
+    
+    exp_options = list(by_exp_map.keys())
+    if exp_options:
+        sel_exp = st.selectbox(
+            "选择到期日查看行权价",
+            options=exp_options,
+            key=f"p3_strike_page_exp_{chosen_sym}",
+        )
         else:
             sel_exp = ""
         exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
