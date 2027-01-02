@@ -2942,10 +2942,10 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         )
     else:
         sel_exp = ""
-        exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
+    exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
 
-top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
-top10_p = list((exp_obj or {}).get("top10_puts") or opt.get("top10_puts") or opt.get("top3_puts") or [])[:10]
+   top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
+   top10_p = list((exp_obj or {}).get("top10_puts") or opt.get("top10_puts") or opt.get("top3_puts") or [])[:10]
 
 def _fmt_px(v: float) -> str:
     return f"${v:.2f}" if v > 0 else "—"
