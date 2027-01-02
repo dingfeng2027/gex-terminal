@@ -1972,7 +1972,7 @@ def _p3_render_matrix_fig2_style(
                     )
             call_cells.append(f"<td{cls}>{''.join(lines)}</td>")
 
-    def _fmt_em_cell(col: dict[str, Any], side: str) -> str:
+def _fmt_em_cell(col: dict[str, Any], side: str) -> str:
     if col.get("is_hist") and not col.get("has_repo_data"):
         return "<td style='color:#64748b; font-weight:700'>—</td>"
 
