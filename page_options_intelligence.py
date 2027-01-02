@@ -2950,38 +2950,101 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     def _fmt_px(v: float) -> str:
         return f"${v:.2f}" if v > 0 else "—"
 
-    def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> str:
-        if not rows:
-            return (
-                "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
-                "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
-            )
-        html_rows = []
-        for i_r, item in enumerate(rows, start=1):
-            k_px = float(item[0])
-            oi_n = int(item[1]) if len(item) > 1 else 0
-            bid_px = float(item[2]) if len(item) > 2 else 0.0
-            ask_px = float(item[3]) if len(item) > 3 else 0.0
-            diff_pct = ((k_px - spot) / spot * 100.0) if spot > 0 else 0.0
-            ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
-            hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
-            html_rows.append(
-                f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
-                f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
-                f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
-                f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
-                f"</tr>"
-            )
-        return "".join(html_rows)
+    from typing import Any
 
-    _exp_suffix = f" · 到期 {sel_exp}" if sel_exp else ""
+
+def _strike_fmt_px(val: Any) -> str:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return "—"
+    return f"${num:,.2f}" if num > 0 else "—"
+
+
+def _strike_rows_html(rows: Any, spot_px: float, bg_hi: str, fg_hi: str, tag: str) -> str:
+    items = list(rows or [])[:10]
+    if not items:
+        return (
+            "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
+            "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
+        )
+    out: list[str] = []
+    for idx, row in enumerate(items, start=1):
+        if isinstance(row, dict):
+            k_px = float(row.get("strike") or row.get("price") or 0.0)
+            oi_n = int(row.get("oi") or row.get("open_interest") or 0)
+            bid_px = float(row.get("bid") or 0.0)
+            ask_px = float(row.get("ask") or 0.0)
+        else:
+            seq = list(row) if isinstance(row, (list, tuple)) else [row]
+            k_px = float(seq[0]) if len(seq) > 0 else 0.0
+            oi_n = int(seq[1]) if len(seq) > 1 else 0
+            bid_px = float(seq[2]) if len(seq) > 2 else 0.0
+            ask_px = float(seq[3]) if len(seq) > 3 else 0.0
+
+        diff_pct = ((k_px - spot_px) / spot_px * 100.0) if spot_px > 0 else 0.0
+        ba_txt = f"{_strike_fmt_px(bid_px)} / {_strike_fmt_px(ask_px)}"
+        hi_css = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if idx <= 3 else ""
+        out.append(
+            f"<tr style='{hi_css}font-size:19px;line-height:1.45;'>"
+            f"<td style='padding:9px 10px;text-align:center;'>{tag}{idx}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
+            f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
+            f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
+            f"</tr>"
+        )
+    return "".join(out)
+
+
+def render_strike_matrix_page(
+    symbol: str,
+    spot: float,
+    by_exp_map: dict[str, Any] | None = None,
+    opt: dict[str, Any] | None = None,
+    selected_exp: str = "",
+) -> None:
+    exp_map = by_exp_map or {}
+    opt_map = opt or {}
+    spot_px = float(spot or 0.0)
+
+    exp_options = list(exp_map.keys())
+    if exp_options:
+        default_idx = exp_options.index(selected_exp) if selected_exp in exp_options else 0
+        sel_exp = st.selectbox(
+            "选择到期日查看行权价",
+            options=exp_options,
+            index=default_idx,
+            key=f"p3_strike_page_exp_{symbol}",
+        )
+    else:
+        sel_exp = selected_exp or ""
+
+    exp_obj = exp_map.get(sel_exp) if sel_exp else {}
+    if not isinstance(exp_obj, dict):
+        exp_obj = {}
+
+    top10_c = (
+        exp_obj.get("top10_calls")
+        or exp_obj.get("top3_calls")
+        or opt_map.get("top10_calls")
+        or opt_map.get("top3_calls")
+        or []
+    )
+    top10_p = (
+        exp_obj.get("top10_puts")
+        or exp_obj.get("top3_puts")
+        or opt_map.get("top10_puts")
+        or opt_map.get("top3_puts")
+        or []
+    )
+
+    exp_suffix = f" · 到期 {sel_exp}" if sel_exp else ""
     st.markdown(
         f"<div class='sa-sub-header' style='padding:14px 18px;'>"
         f"<div style='font-size:23px;font-weight:800;color:#f8fafc;'>"
-        f"🎯 {chosen_sym} 期权行权价独立页{_exp_suffix}</div>"
-        f"<div style='color:#93c5fd;font-size:18px;'>现价 ${spot:.2f} · 前 3 档高亮</div>"
+        f"🎯 {symbol} 期权行权价独立页{exp_suffix}</div>"
+        f"<div style='color:#93c5fd;font-size:18px;'>现价 ${spot_px:,.2f} · 前 3 档高亮</div>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -2998,7 +3061,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             f"<th style='{th_style}text-align:right;'>买卖价</th>"
             f"<th style='{th_style}text-align:right;'>OI</th>"
             "</tr></thead><tbody>"
-            + _render_strike_rows(top10_c, "#064e3b", "#a7f3d0", "C")
+            + _strike_rows_html(top10_c, spot_px, "#064e3b", "#a7f3d0", "C")
             + "</tbody></table></div>",
             unsafe_allow_html=True,
         )
@@ -3012,7 +3075,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             f"<th style='{th_style}text-align:right;'>买卖价</th>"
             f"<th style='{th_style}text-align:right;'>OI</th>"
             "</tr></thead><tbody>"
-            + _render_strike_rows(top10_p, "#7f1d1d", "#fecaca", "P")
+            + _strike_rows_html(top10_p, spot_px, "#7f1d1d", "#fecaca", "P")
             + "</tbody></table></div>",
             unsafe_allow_html=True,
         )
