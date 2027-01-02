@@ -2002,7 +2002,6 @@ def _p3_render_matrix_fig2_style(
             return f"<td class='{cls}'>{label} —</td>"
         return f"<td class='{cls}'>{label} ${val:.2f}</td>"
 
-
     em_plus_cells = ["<td class='sa-em-plus'>EM +</td>"] + [
         _fmt_em_cell(col, "plus") for col in columns_spec
     ]
@@ -2019,12 +2018,11 @@ def _p3_render_matrix_fig2_style(
         "<table class='sa-matrix-table' style='table-layout:fixed; margin:0; border:none;'>"
         + colgroup_html
         + "<thead><tr>" + "".join(th_cells) + "</tr></thead><tbody>"
-        "<tr>" + "".join(call_cells) + "</tr>"
-        "<tr>" + "".join(em_plus_cells) + "</tr>"
-        "</tbody></table></div>"
+        + "<tr>" + "".join(call_cells) + "</tr>"
+        + "<tr>" + "".join(em_plus_cells) + "</tr>"
+        + "</tbody></table></div>"
     )
     st.markdown(top_html, unsafe_allow_html=True)
-
     _p3_render_embedded_matrix_line_chart(
         columns_spec,
         spot,
