@@ -3069,11 +3069,42 @@ if "render_options_intelligence_page" in globals():
 
     def render_options_intelligence_page(*args, **kwargs):
         res = _orig_render_p3(*args, **kwargs)
-        _g = globals()
-        _exp_map = _g.get("by_exp_map") or {}
-        _opt_map = _g.get("opt") or {}
-        _sym = _g.get("chosen_sym") or _g.get("symbol") or ""
-        _spot = float(_g.get("spot") or 0.0)
+        _payload = (
+            st.session_state.get("p3_latest_payload")
+            or st.session_state.get("options_intelligence_data")
+            or st.session_state.get("p3_payload")
+            or {}
+        )
+        _exp_map = (
+            st.session_state.get("p3_by_exp_map")
+            or (_payload.get("by_exp") if isinstance(_payload, dict) else None)
+            or (_payload.get("by_exp_map") if isinstance(_payload, dict) else None)
+            or {}
+        )
+        _opt_map = (
+            st.session_state.get("p3_opt")
+            or (_payload.get("opt") if isinstance(_payload, dict) else None)
+            or (_payload.get("summary") if isinstance(_payload, dict) else None)
+            or {}
+        )
+        _sym = (
+            st.session_state.get("p3_chosen_sym")
+            or st.session_state.get("p3_selected_symbol")
+            or (kwargs.get("symbol") if kwargs else "")
+            or (args[0] if args else "")
+            or ""
+        )
+        _raw_spot = (
+            st.session_state.get("p3_spot")
+            or (_payload.get("spot") if isinstance(_payload, dict) else None)
+            or (_opt_map.get("spot") if isinstance(_opt_map, dict) else None)
+            or 0.0
+        )
+        try:
+            _spot = float(_raw_spot or 0.0)
+        except (TypeError, ValueError):
+            _spot = 0.0
+
         _exp_keys = list(_exp_map.keys()) if isinstance(_exp_map, dict) else []
         _sel_exp = (
             st.selectbox(
@@ -3084,11 +3115,12 @@ if "render_options_intelligence_page" in globals():
             if _exp_keys
             else ""
         )
-        render_strike_matrix_page(
-            symbol=_sym,
-            spot=_spot,
-            by_exp_map=_exp_map if isinstance(_exp_map, dict) else {},
-            opt=_opt_map if isinstance(_opt_map, dict) else {},
-            selected_exp=_sel_exp,
-        )
+        if _exp_keys or _spot > 0 or _opt_map:
+            render_strike_matrix_page(
+                symbol=str(_sym),
+                spot=_spot,
+                by_exp_map=_exp_map if isinstance(_exp_map, dict) else {},
+                opt=_opt_map if isinstance(_opt_map, dict) else {},
+                selected_exp=_sel_exp,
+            )
         return res
