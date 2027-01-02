@@ -3108,14 +3108,14 @@ if "render_options_intelligence_page" in globals():
         except (TypeError, ValueError):
             _spot = 0.0
 
-        _exp_keys = list(_exp_map.keys()) if isinstance(_exp_map, dict) else []
+       _exp_keys = list(_exp_map.keys()) if isinstance(_exp_map, dict) else []
         _sel_exp = st.session_state.get(f"p3_strike_matrix_exp_{_sym}", "")
-        if _exp_keys or _spot > 0 or _opt_map:
-            render_strike_matrix_page(
-                symbol=str(_sym),
-                spot=_spot,
-                by_exp_map=_exp_map if isinstance(_exp_map, dict) else {},
-                opt=_opt_map if isinstance(_opt_map, dict) else {},
-                selected_exp=_sel_exp,
-            )
+        st.caption(f"keys={len(_exp_keys)} spot={_spot} opt={bool(_opt_map)}")
+        render_strike_matrix_page(
+            symbol=str(_sym),
+            spot=_spot,
+            by_exp_map=_exp_map if isinstance(_exp_map, dict) else {},
+            opt=_opt_map if isinstance(_opt_map, dict) else {},
+            selected_exp=_sel_exp,
+        )
         return res
