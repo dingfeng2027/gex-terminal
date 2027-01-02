@@ -1973,12 +1973,31 @@ def _p3_render_matrix_fig2_style(
             call_cells.append(f"<td{cls}>{''.join(lines)}</td>")
 
     em_plus_cells = ["<td class='sa-em-plus'>EM +</td>"] + [
-        (
-            "<td style='color:#64748b; font-weight:700;'>—</td>"
-            if (col.get("is_hist") and not col.get("has_repo_data"))
-           else (f"<td class='sa-em-plus'>EM+ ${float(v):.2f}</td>" if (v := col.get("em_plus")) is not None and str(v).strip() != "" and str(v).lower() != "none" else "<td class='sa-em-plus'>EM+ —</td>")
+    (
+        "<td style='color:#64748b; font-weight:700'>—</td>"
+        if (col.get("is_hist") and not col.get("has_repo_data"))
+        else (
+            f"<td class='sa-em-plus'>EM+ ${float(_em_v):.2f}</td>"
+            if (
+                (_em_v := (
+                    col.get("em_plus")
+                    if col.get("em_plus") not in (None, "", "none", "None")
+                    else (
+                        col.get("em_up")
+                        if col.get("em_up") not in (None, "", "none", "None")
+                        else (
+                            (float(col["close"]) + float(col["em_move"]))
+                            if col.get("close") is not None and col.get("em_move") is not None
+                            else None
+                        )
+                    )
+                )) is not None
+            )
+            else "<td class='sa-em-plus'>EM+ —</td>"
         )
-        for col in columns_spec
+    )
+    for col in columns_spec
+]
     ]
 
     colgroup_html = (
