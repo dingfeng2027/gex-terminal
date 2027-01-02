@@ -2033,12 +2033,6 @@ def _p3_render_matrix_fig2_style(
     em_minus_cells = ["<td class='sa-em-minus'>EM -</td>"] + [
         _fmt_em_cell(col, "minus") for col in columns_spec
     ]
-            "<td style='color:#64748b; font-weight:700;'>—</td>"
-            if (col.get("is_hist") and not col.get("has_repo_data"))
-            else (f"<td class='sa-em-minus'>EM- ${float(col['em_minus']):.2f}</td>" if isinstance(col.get('em_minus'), (int, float)) and not isinstance(col.get('em_minus'), bool) else "<td class='sa-em-minus'>EM- —</td>")
-        )
-        for col in columns_spec
-    ]
     put_cells = ["<td style='font-weight:900; background:#f8fafc; font-size:16px;'>下3档 Put</td>"]
     for idx, col in enumerate(columns_spec):
         cls = " class='sa-col-today'" if col.get("is_today") else ""
