@@ -2693,7 +2693,7 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     short_cols: list[dict[str, Any]] = []
     _fallback_rec = repo_past3[-1] if (isinstance(repo_past3, list) and repo_past3) else None
     for back_i in range(3, 0, -1):
-        ...
+        d_b = today_dt - timedelta(days=back_i)
         matched_rec = next(
             (
                 r for r in repo_past3
