@@ -2940,8 +2940,8 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
             options=exp_options,
             key=f"p3_strike_page_exp_{chosen_sym}",
         )
-        else:
-            sel_exp = ""
+    else:
+        sel_exp = ""
         exp_obj = by_exp_map.get(sel_exp) if sel_exp else None
 
         top10_c = list((exp_obj or {}).get("top10_calls") or opt.get("top10_calls") or opt.get("top3_calls") or [])[:10]
