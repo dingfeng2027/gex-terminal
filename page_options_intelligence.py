@@ -1780,10 +1780,11 @@ def _p3_render_embedded_matrix_line_chart(
                     mode="lines+markers+text",
                     name="收",
                     text=[f"收{v:.1f}" for v in hist_c],
-                    textposition="top center",
-                    textfont=dict(size=16, color="#0f172a"),
+                    textposition="top left",
+                    textfont=dict(size=14, color="#0f172a"),
                     line=dict(color="#0f172a", width=2.2),
                     marker=dict(size=7, color="#0f172a"),
+                    cliponaxis=False,
                 )
             )
             fig.add_trace(
