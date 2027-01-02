@@ -3013,25 +3013,25 @@ def _render_strike_rows(rows: list[Any], bg_hi: str, fg_hi: str, tag: str) -> st
             "<tr><td colspan='5' style='text-align:center;color:#94a3b8;"
             "padding:14px;font-size:19px;'>暂无行权价数据</td></tr>"
         )
-    html_rows = []
-    for i_r, item in enumerate(rows, start=1):
-        k_px = float(item[0])
-        oi_n = int(item[1]) if len(item) > 1 else 0
-        bid_px = float(item[2]) if len(item) > 2 else 0.0
-        ask_px = float(item[3]) if len(item) > 3 else 0.0
-        diff_pct = ((k_px - _p_spot) / _p_spot * 100.0) if _p_spot > 0 else 0.0
-        ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
-        hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
-        html_rows.append(
-            f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
-            f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
-            f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
-            f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
-            f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
-            f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
-            f"</tr>"
-        )
-    return "".join(html_rows)
+html_rows = []
+for i_r, item in enumerate(rows, start=1):
+    k_px = float(item[0])
+    oi_n = int(item[1]) if len(item) > 1 else 0
+    bid_px = float(item[2]) if len(item) > 2 else 0.0
+    ask_px = float(item[3]) if len(item) > 3 else 0.0
+    diff_pct = ((k_px - _p_spot) / _p_spot * 100.0) if _p_spot > 0 else 0.0
+    ba_txt = f"{_fmt_px(bid_px)} / {_fmt_px(ask_px)}"
+    hl = f"background:{bg_hi};color:{fg_hi};font-weight:800;" if i_r <= 3 else ""
+    html_rows.append(
+        f"<tr style='{hl}font-size:19px;line-height:1.45;'>"
+        f"<td style='padding:9px 10px;text-align:center;'>{tag}{i_r}</td>"
+        f"<td style='padding:9px 10px;text-align:right;'>${k_px:,.2f}</td>"
+        f"<td style='padding:9px 10px;text-align:right;'>{diff_pct:+.2f}%</td>"
+        f"<td style='padding:9px 10px;text-align:right;white-space:nowrap;'>{ba_txt}</td>"
+        f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
+        f"</tr>"
+    )
+return "".join(html_rows)
 
 _exp_suffix = f" · 到期 {_p_exp}" if _p_exp else ""
 st.markdown(
