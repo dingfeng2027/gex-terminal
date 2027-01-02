@@ -2691,7 +2691,19 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
     repo_past3 = _p3_load_repo_past3_days(chosen_sym, today_dt)
     st.caption(f"DEBUG past3: sym={chosen_sym} len={len(repo_past3)} keys={[r.get('dt') or r.get('date') for r in repo_past3]}")
     short_cols: list[dict[str, Any]] = []
+    fallback_rec = repo_past3[-1] if repo_past3 else None
     for back_i in range(3, 0, -1):
+        if matched_rec is None and back_i == 1 and isinstance(fallback_rec, dict):
+        matched_rec = {
+            "dt": fallback_rec.get("dt") or fallback_rec.get("date") or d_b,
+            "close": fallback_rec.get("close") if fallback_rec.get("close") is not None else fallback_rec.get("spot"),
+            "high": fallback_rec.get("high"),
+            "low": fallback_rec.get("low"),
+            "max_pain": fallback_rec.get("max_pain"),
+            "em_plus": fallback_rec.get("em_plus"),
+            "em_minus": fallback_rec.get("em_minus"),
+            "_is_fallback": True,
+        }
         d_b = today_dt - timedelta(days=back_i)
         matched_rec = next(
             (
