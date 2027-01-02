@@ -527,6 +527,32 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
             if records:
                 return records
           
+    # 1.5) 兜底直接读取 _matrix_exp_oi_history（兼容周六/新入库快照如 2027-01-02）
+    if isinstance(store, dict):
+        hist_map = store.get("_matrix_exp_oi_history")
+        sym_hist = hist_map.get(sym) if isinstance(hist_map, dict) else None
+        if isinstance(sym_hist, dict) and sym_hist:
+            for dt_str in sorted(sym_hist.keys())[-3:]:
+                day_obj = sym_hist.get(dt_str)
+                if not isinstance(day_obj, dict):
+                    continue
+                dt_obj = _p3_parse_date(str(dt_str)[:10])
+                if dt_obj is None:
+                    continue
+                meta = day_obj.get("_meta") if isinstance(day_obj.get("_meta"), dict) else {}
+                records.append({
+                    "dt": dt_obj,
+                    "date": str(dt_str)[:10],
+                    "spot": meta.get("spot"),
+                    "close": meta.get("close"),
+                    "high": meta.get("high"),
+                    "low": meta.get("low"),
+                    "max_pain": meta.get("max_pain"),
+                    "em_plus": meta.get("em_plus"),
+                    "em_minus": meta.get("em_minus"),
+                })
+            if records:
+                return records
     # 2) 兜底保留原本地目录扫描逻辑
     candidate_dirs = [
         Path("data/gex-oi-snapshots"),
