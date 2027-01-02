@@ -1972,33 +1972,40 @@ def _p3_render_matrix_fig2_style(
                     )
             call_cells.append(f"<td{cls}>{''.join(lines)}</td>")
 
-    em_plus_cells = ["<td class='sa-em-plus'>EM +</td>"] + [
-    (
-        "<td style='color:#64748b; font-weight:700'>—</td>"
-        if (col.get("is_hist") and not col.get("has_repo_data"))
-        else (
-            f"<td class='sa-em-plus'>EM+ ${float(_em_v):.2f}</td>"
-            if (
-                (_em_v := (
-                    col.get("em_plus")
-                    if col.get("em_plus") not in (None, "", "none", "None")
-                    else (
-                        col.get("em_up")
-                        if col.get("em_up") not in (None, "", "none", "None")
-                        else (
-                            (float(col["close"]) + float(col["em_move"]))
-                            if col.get("close") is not None and col.get("em_move") is not None
-                            else None
-                        )
-                    )
-                )) is not None
-            )
-            else "<td class='sa-em-plus'>EM+ —</td>"
-        )
-    )
-    for col in columns_spec
+    def _fmt_em_cell(col: dict[str, Any], side: str) -> str:
+    if col.get("is_hist") and not col.get("has_repo_data"):
+        return "<td style='color:#64748b; font-weight:700'>—</td>"
+
+    cls = "sa-em-plus" if side == "plus" else "sa-em-minus"
+    label = "EM+" if side == "plus" else "EM-"
+    keys = ("em_plus", "em_up") if side == "plus" else ("em_minus", "em_down")
+
+    val = None
+    for k in keys:
+        raw = col.get(k)
+        if raw is not None and str(raw).strip().lower() not in ("", "none", "null", "nan"):
+            try:
+                val = float(raw)
+                break
+            except (TypeError, ValueError):
+                pass
+
+    if val is None and col.get("close") is not None and col.get("em_move") is not None:
+        try:
+            close_v = float(col["close"])
+            move_v = float(col["em_move"])
+            val = close_v + move_v if side == "plus" else close_v - move_v
+        except (TypeError, ValueError):
+            val = None
+
+    if val is None:
+        return f"<td class='{cls}'>{label} —</td>"
+    return f"<td class='{cls}'>{label} ${val:.2f}</td>"
+
+
+em_plus_cells = ["<td class='sa-em-plus'>EM +</td>"] + [
+    _fmt_em_cell(col, "plus") for col in columns_spec
 ]
-    ]
 
     colgroup_html = (
         "<colgroup>"
@@ -2025,8 +2032,9 @@ def _p3_render_matrix_fig2_style(
         include_past_ohlc=include_past_ohlc,
     )
 
-    em_minus_cells = ["<td class='sa-em-minus'>EM -</td>"] + [
-        (
+   em_minus_cells = ["<td class='sa-em-minus'>EM -</td>"] + [
+    _fmt_em_cell(col, "minus") for col in columns_spec
+]
             "<td style='color:#64748b; font-weight:700;'>—</td>"
             if (col.get("is_hist") and not col.get("has_repo_data"))
             else (f"<td class='sa-em-minus'>EM- ${float(col['em_minus']):.2f}</td>" if isinstance(col.get('em_minus'), (int, float)) and not isinstance(col.get('em_minus'), bool) else "<td class='sa-em-minus'>EM- —</td>")
