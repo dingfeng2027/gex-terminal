@@ -2933,22 +2933,8 @@ def render_options_intelligence_page(symbol: str, quote_row: dict[str, Any] | No
         include_past_ohlc=False,
     )
 
-    exp_options = list(by_exp_map.keys())
-    if exp_options:
-        sel_exp = st.selectbox(
-            "选择到期日查看行权价",
-            options=exp_options,
-            key=f"p3_strike_page_exp_{symbol}",
-        )
-    else:
-        sel_exp = ""
-render_strike_matrix_page(
-    symbol=chosen_sym,
-    spot=spot,
-    by_exp_map=by_exp_map,
-    opt=opt,
-    selected_exp=sel_exp,
-)
+    from typing import Any
+
 
 def _strike_fmt_px(val: Any) -> str:
     try:
@@ -3012,7 +2998,7 @@ def render_strike_matrix_page(
             "选择到期日查看行权价",
             options=exp_options,
             index=default_idx,
-            key=f"p3_strike_page_exp_{symbol}",
+            key=f"p3_strike_matrix_exp_{symbol}",
         )
     else:
         sel_exp = selected_exp or ""
@@ -3076,3 +3062,14 @@ def render_strike_matrix_page(
             + "</tbody></table></div>",
             unsafe_allow_html=True,
         )
+
+
+_g = globals()
+if all(k in _g for k in ("chosen_sym", "spot", "by_exp_map", "opt")):
+    render_strike_matrix_page(
+        symbol=_g["chosen_sym"],
+        spot=_g["spot"],
+        by_exp_map=_g["by_exp_map"],
+        opt=_g["opt"],
+        selected_exp=_g.get("sel_exp", ""),
+    )
