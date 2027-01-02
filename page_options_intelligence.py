@@ -3031,7 +3031,6 @@ for i_r, item in enumerate(rows, start=1):
         f"<td style='padding:9px 10px;text-align:right;'>{oi_n:,}</td>"
         f"</tr>"
     )
-return "".join(html_rows)
 
 _exp_suffix = f" · 到期 {_p_exp}" if _p_exp else ""
 st.markdown(
