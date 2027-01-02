@@ -528,20 +528,21 @@ def _p3_load_repo_past3_days(symbol: str, today_dt: date) -> list[dict[str, Any]
                 return records
           
     # 1.5) 兜底直接读取 _matrix_exp_oi_history（兼容周六/新入库快照如 2027-01-02）
-    if isinstance(store, dict):
-        hist_map = store.get("_matrix_exp_oi_history")
+    _store_obj = store if "store" in locals() else _p3_load_oi_snapshot_store()
+    if isinstance(_store_obj, dict):
+        hist_map = _store_obj.get("_matrix_exp_oi_history")
         sym_hist = hist_map.get(sym) if isinstance(hist_map, dict) else None
         if isinstance(sym_hist, dict) and sym_hist:
             for dt_str in sorted(sym_hist.keys())[-3:]:
                 day_obj = sym_hist.get(dt_str)
                 if not isinstance(day_obj, dict):
                     continue
-                dt_obj = _p3_parse_date(str(dt_str)[:10])
-                if dt_obj is None:
+                parsed_dt = _p3_parse_date(str(dt_str)[:10])
+                if parsed_dt is None:
                     continue
                 meta = day_obj.get("_meta") if isinstance(day_obj.get("_meta"), dict) else {}
                 records.append({
-                    "dt": dt_obj,
+                    "dt": parsed_dt,
                     "date": str(dt_str)[:10],
                     "spot": meta.get("spot"),
                     "close": meta.get("close"),
