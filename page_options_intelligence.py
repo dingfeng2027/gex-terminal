@@ -3064,12 +3064,31 @@ def render_strike_matrix_page(
         )
 
 
-_g = globals()
-if all(k in _g for k in ("chosen_sym", "spot", "by_exp_map", "opt")):
-    render_strike_matrix_page(
-        symbol=_g["chosen_sym"],
-        spot=_g["spot"],
-        by_exp_map=_g["by_exp_map"],
-        opt=_g["opt"],
-        selected_exp=_g.get("sel_exp", ""),
-    )
+if "render_options_intelligence_page" in globals():
+    _orig_render_p3 = render_options_intelligence_page
+
+    def render_options_intelligence_page(*args, **kwargs):
+        res = _orig_render_p3(*args, **kwargs)
+        _g = globals()
+        _exp_map = _g.get("by_exp_map") or {}
+        _opt_map = _g.get("opt") or {}
+        _sym = _g.get("chosen_sym") or _g.get("symbol") or ""
+        _spot = float(_g.get("spot") or 0.0)
+        _exp_keys = list(_exp_map.keys()) if isinstance(_exp_map, dict) else []
+        _sel_exp = (
+            st.selectbox(
+                "选择到期日查看行权价",
+                options=_exp_keys,
+                key=f"p3_strike_matrix_exp_{_sym}",
+            )
+            if _exp_keys
+            else ""
+        )
+        render_strike_matrix_page(
+            symbol=_sym,
+            spot=_spot,
+            by_exp_map=_exp_map if isinstance(_exp_map, dict) else {},
+            opt=_opt_map if isinstance(_opt_map, dict) else {},
+            selected_exp=_sel_exp,
+        )
+        return res
